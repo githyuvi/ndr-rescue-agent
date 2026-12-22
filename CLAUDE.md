@@ -1,0 +1,46 @@
+# CLAUDE.md — rules for working in ndr-rescue-agent
+
+These rules apply to every change Claude makes in this repo.
+
+## 1. No secrets in the repo or its history
+
+- Never write API keys, tokens, passwords, private keys, connection strings with credentials, or any real credential into a tracked file, commit message, fixture, test, log, screenshot or doc.
+- Config comes from environment variables only. Real values live in `.env` (gitignored). `.env.example` holds placeholders only and is the single source of truth for which variables exist.
+- Never commit: `.env`, `.env.*` (except `.env.example`), `*.pem`, `*.key`, service-account or `credentials*.json` files.
+- Before every commit, inspect `git diff --cached` for secret-looking strings (`key`, `token`, `secret`, `password`, `AKIA`, `BEGIN ... PRIVATE KEY`, long random strings). If anything looks real, stop and tell the user.
+- If a secret is ever found in history: stop, tell the user, and say it must be rotated first. Rewriting history or force-pushing needs the user's explicit approval.
+- When adding a new env var, add it to `.env.example` in the same change, with a comment and a placeholder value.
+- Test/demo logins must be fake and clearly labelled as demo-only. Never reuse a real password.
+
+## 2. README.md must always contain
+
+- **Setup**: prerequisites, install, `cp .env.example .env`, run, test.
+- **`.env.example`**: link to it and describe each variable.
+- **Test logins**: demo-only accounts (role, username, fake password).
+- **Feature status**: table of feature / status (✅ done, 🚧 in progress, ⬜ planned) / notes.
+- **AI usage log**: one entry per material AI contribution (code, design, docs), appended whenever Claude contributes. Each entry has these fields:
+
+  | Field | Example |
+  |-------|---------|
+  | Date | 2026-12-22 |
+  | Tool | Claude Code (Sonnet 5.5) |
+  | Used for | Planning the data model, writing the auth endpoints |
+  | What I did myself | Rewrote the query logic, fixed bugs |
+  | Human review | Reviewed all code; rejected the suggested caching approach because X |
+
+Update the README in the same change as any feature, config, setup or login change. Do not remove sections; mark them "TBD" instead.
+
+## 3. ARCHITECTURE.md must always contain
+
+- **Diagram**: Mermaid system diagram of components and data flow.
+- **Data model**: entities, key fields and relationships (Mermaid ER or table).
+- **Trade-offs**: table of decision / chosen / alternatives / why.
+
+Update it in the same change whenever components, schema or a key design decision changes. Keep it accurate; mark unknowns as "TBD" rather than guessing.
+
+## 4. General
+
+- Commit only when the user asks. Keep commits small, with clear messages.
+- Never force-push, rewrite history or delete branches without explicit approval.
+- Prefer editing existing files over creating new ones. Don't add features beyond what was asked.
+- Do not invent facts about the stack, APIs or credentials; ask or mark TBD.
