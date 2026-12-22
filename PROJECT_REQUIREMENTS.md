@@ -1,0 +1,299 @@
+# Project Requirements: Dellivery NDR Rescue (WhatsApp-style AI Agent)
+
+**Programme:** India AI Open, Round 2, Forward Deployed Engineer (FDE) Build
+**Scope covered:** Mandatory (M1–M6) + Good-to-have (G1–G2) + Bonus (B1–B3)
+**Deadline:** Sun 27 Dec, 11:59 PM IST. Links lock on submit. Live link must stay up until 31 Jan.
+**Sources:** `ProblemStatement.txt`, `dellivery_pack_v1.1` (client brief, kick-off transcript, 2,000 NDR events, 300 sample conversations, README), TMS sandbox docs, Postman collection.
+
+---
+
+## 1. Problem Statement and Business Objectives
+
+**Context.** Dellivery ships for ~2,000 D2C brands. About **18%** of cash-on-delivery (COD) orders fail on the first attempt (NDR = non-delivery report). Causes: customer unreachable, wrong address, "not ordered"/refused, COD not ready, future delivery requested.
+
+**Pain.**
+- Each failure that becomes an RTO (return-to-origin) costs the brand **₹150–200** in two-way freight. Brands are leaving Dellivery over RTO rates.
+- The 40-person NDR desk (Gurugram) calls customers manually from a spreadsheet. They reach only **~35%**, usually after the courier has already marked the shipment for return.
+
+**Your role.** FDE placed at Dellivery for 5 days: understand the workflow, integrate with their systems, and ship an AI agent that:
+1. Reaches the customer on a WhatsApp-style chat, in their language.
+2. Fixes the problem (slot, address, prepaid switch, or confirms RTO).
+3. Writes the result back to the TMS (transport management system).
+
+**Business objectives (4-week pilot success targets).**
+
+| Metric | Baseline | Target |
+|---|---|---|
+| RTO rate on pilot brands | 31% | **< 24%** |
+| Re-attempt success | n/a | **> 70%** |
+| Median time to resolve | n/a | **< 2 hours** |
+| Time to first contact | n/a | **≤ 30 min** after failed attempt |
+| Cost per rescued shipment | n/a | **≤ ₹10** (otherwise Ritu needs "a story for finance") |
+
+---
+
+## 2. Client Requirements and Expectations
+
+**Stakeholders.**
+- **Ritu Malhotra**, Head of Last-Mile Ops: wants a screen showing every conversation, takeover, and rescue counts. Also wants cost per rescued shipment.
+- **Karan**, TMS engineer: owns the API (feed, rate limits, idempotency).
+- **Fatima**, NDR desk lead: knows customer language behaviour and edge cases.
+
+**What the client asked for.**
+- Reach every NDR customer within 30 minutes, on chat, in their language.
+- Fix what can be fixed: new slot, corrected address, pay online instead of COD.
+- Write the outcome to the TMS so the courier app shows it on the next run.
+- Let the desk see everything and take over any conversation.
+- Friday demo: open a screen, see all conversations, jump in, see how many were rescued.
+
+**Client rules (from the kick-off call).**
+- **"I never ordered this"**: if the customer insists, mark RTO. Don't argue.
+- **Abuse**: end politely, offer an ops contact, no write-back.
+- **No reply**: send **one** reminder, then hand to Ritu's team. No spam.
+- **STOP**: call the opt-out endpoint and never message the customer again.
+- **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
+- **COD not ready**: switch to prepaid. The TMS sends the payment link. **Never offer discounts** (a past 10% offer was billed back to Dellivery).
+- **No customer phone numbers or addresses to third-party AI/LLMs** (legal).
+- Language mix:
+  - North: Hinglish in Roman script.
+  - Tamil Nadu: Tamil.
+  - UP/Bihar (older customers): Hindi in Devanagari.
+
+---
+
+## 3. Functional Requirements
+
+### Mandatory
+
+| ID | Requirement | Details / acceptance |
+|---|---|---|
+| **M1** | **Discovery note** at `docs/discovery.md`, max 2 pages | Users, today's process, success metrics (RTO rate, re-attempt success), scope and non-scope, risks |
+| **M2** | **TMS integration client** | Retries with backoff (5xx), rate limiting (30 req/min/key, honour 429 `Retry-After`), pagination (50/page), **idempotent write-backs** via `Idempotency-Key` (no double reschedules). Poll the feed; the webhook is optional because it drops events |
+| **M3** | **Conversation agent** | Starts the right conversation per failure reason. Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply. Closes politely on refusal or abuse |
+| **M4** | **Write-back and timeline** | Outcomes update the TMS: re-attempt scheduled, address updated, RTO confirmed. **Per-shipment timeline of every event** |
+| **M5** | **Ops console** | Live list with filters, conversation view, **human takeover**, metrics (contacted, resolved, rescued %, time to resolve) |
+| **M6** | **Safety** | PII masked in LLM prompts **and** logs. Never promises refunds or discounts. "STOP" opts the customer out |
+
+### Good to have
+
+| ID | Requirement | Details |
+|---|---|---|
+| **G1** | **Eval harness** on the 300 sample conversations | Outcome accuracy against gold labels, plus **₹ cost per rescued shipment** |
+| **G2** | **Per-brand config** | Tone, allowed actions, languages |
+
+### Bonus (+30 points, must work live)
+
+| ID | Requirement |
+|---|---|
+| **B1** | Outbound **voice call** for customers who don't reply |
+| **B2** | **Pincode serviceability check** (use `GET /v1/pincodes/{pincode}`) |
+| **B3** | Replies in **Tamil or Hindi script** (native script, not just romanised) |
+
+### Expected architecture
+
+```
+TMS NDR events (poll / webhook)
+   → agent orchestrator
+   → customer channel (WhatsApp-style web chat you build; Telegram bot or Twilio sandbox also OK)
+   → TMS write-back
+   → ops console
+```
+
+### Conversation-to-outcome mapping
+
+| NDR reason code | Typical flow | TMS write |
+|---|---|---|
+| `CUSTOMER_NOT_REACHABLE` | Ask for a new slot | `POST /reattempt` |
+| `FUTURE_DELIVERY_REQUESTED` | Customer names a later day/slot | `POST /reattempt` |
+| `ADDRESS_ISSUE` | Collect line1 + landmark + pincode, validate pincode, confirm | `POST /address` (then reattempt as needed) |
+| `COD_NOT_READY` | Offer prepaid switch (no discounts) | `POST /payment-mode {"mode":"prepaid"}` |
+| `CUSTOMER_REFUSED` | If insists/never ordered, confirm and mark RTO | `POST /rto` |
+| Any, customer says STOP | Confirm opt-out once, send nothing more | `POST /opt-out` |
+| Any, abuse | Close politely, offer ops contact | no write-back |
+| Any, off-topic | Redirect to the delivery | none |
+| Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
+| Any, no reply | One reminder, then hand to ops | none (escalate) |
+
+---
+
+## 4. Non-Functional Requirements
+
+**Reliability and resilience**
+- TMS is slow and flaky: random 500s, 429s at 30 req/min/key. Retry with exponential backoff and jitter, and respect `Retry-After`.
+- **Lost-response writes:** the tests use a TMS that sometimes loses the response to a write that **succeeded**. Retrying must not double-book. Use a stable idempotency key per logical action (e.g. conversation + action + payload hash), and reconcile by reading shipment state if unsure.
+- Don't break the sandbox, and never double-book a re-attempt (couriers are penalised).
+
+**Performance and SLAs**
+- First contact ≤ 30 minutes from the failed attempt.
+- Test hook `POST .../messages` returns only **after** the agent finishes acting, including TMS write-back.
+
+**Security, privacy, compliance**
+- Mask phone, address and name in LLM prompts and in all logs.
+- Opt-out is permanent and enforced in code, not just in the prompt.
+- No refund/discount/free-delivery promises, enforced by output guardrails as well as prompt rules.
+
+**Multilingual**
+- English, Hindi (Devanagari), Hinglish (Roman), Tamil. Reply in the customer's language and script.
+
+**Usability**
+- The ops desk must be able to understand and act quickly: filters, clear timeline, takeover.
+
+**Engineering and operations**
+- Public GitHub repo **created after 21 Dec, 12 AM**.
+- Deployed live link that works without you and stays up until **31 Jan**.
+- Docs, tests, and env-flag-enabled eval hooks.
+
+---
+
+## 5. API Documentation and Integration Specifications
+
+### 5.1 TMS sandbox
+- **Base URL:** `https://d2fx6o52qv8n2b.cloudfront.net` (docs at `/`)
+- **Auth:** `Authorization: Bearer <key>`
+- **Get a key:** `POST /v1/sandbox/tenants {"name"}`. Each key gets its own copy of the 2,000 NDR events, with its own AWB/NDR-id prefix and fresh attempt times.
+- **Limits:** 30 requests/min/key (429 + `Retry-After`). 5xx errors are random, so retry them.
+- **Postman:** `Round2/Dellivery_TMS_Postman_Import/` (collection + environment).
+
+| Method | Endpoint | Purpose / body |
+|---|---|---|
+| GET | `/v1/ndr?status=open\|closed&page=1&per_page=50` | Paginated NDR events (`next_page` null at end). `?awb=` for one |
+| GET | `/v1/shipments/{awb}` | Shipment, status and timeline |
+| POST | `/v1/shipments/{awb}/reattempt` | `{"date":"YYYY-MM-DD","slot":"morning\|afternoon\|evening","note"}` |
+| POST | `/v1/shipments/{awb}/address` | `{"line1","landmark","city","pincode"}` |
+| POST | `/v1/shipments/{awb}/payment-mode` | `{"mode":"prepaid"}` (the TMS sends the payment link) |
+| POST | `/v1/shipments/{awb}/rto` | `{"reason"}` |
+| POST | `/v1/shipments/{awb}/opt-out` | `{}` |
+| GET | `/v1/pincodes/{pincode}` | Serviceability |
+| POST | `/v1/webhooks` | `{"url"}` receives `ndr.created` (drops events, so poll anyway) |
+| POST | `/v1/sandbox/ndr` | `{"reason_code","language","customer_name"}` creates a fresh test NDR |
+
+**Write rules**
+- Writes accept an `Idempotency-Key` header. **Without it the TMS does not dedupe.**
+- Re-attempt dates: **today to +3 days (IST), no Sundays**, slots morning/afternoon/evening.
+- Validate the pincode via the pincode endpoint **before** writing the address.
+
+### 5.2 Test hooks (keep exactly; enable with an env flag)
+
+```
+POST /api/eval/conversations
+  body:    {"awb", "tms_api_key"}
+  action:  starts the conversation for that shipment's NDR, reading it from the TMS sandbox with that key
+  returns: {"conversation_id", "messages": [{"text"}]}
+
+POST /api/eval/conversations/{id}/messages
+  body:    {"text"}
+  action:  delivers one customer message
+  returns: {"messages": [{"text"}]}   // after the agent has finished acting, incl. TMS write-back
+```
+
+The graders play customers in English, Hinglish, Hindi and Tamil, then check the TMS state.
+
+---
+
+## 6. Data Samples and Expected Workflows
+
+### 6.1 NDR event schema (`ndr_events.jsonl`, 2,000 rows)
+```json
+{"ndr_id":"NDRSAMPLE00001","awb":"DLVSAMPLE100000","brand":"Wakefit",
+ "reason_code":"CUSTOMER_NOT_REACHABLE","courier_remark":"Phone switched off, no answer at door",
+ "attempt_no":2,"attempted_at":"2026-12-13T10:57:03.180Z","payment_mode":"COD","cod_amount":399,
+ "customer":{"name":"Kavya Sharma","phone":"9167021521","preferred_language":null},
+ "address":{"line1":"108, Civil Lines","city":"Mumbai","pincode":"400013"},
+ "items":[{"sku":"SKU8413","name":"Kurta","qty":1}]}
+```
+
+**Dataset profile (computed from the files)**
+- Reason codes: NOT_REACHABLE 757, ADDRESS_ISSUE 462, FUTURE_DELIVERY 270, REFUSED 266, COD_NOT_READY 245.
+- All 2,000 are COD. Attempt no.: 1 → 985, 2 → 1,015.
+- `preferred_language`: hi 675, **null 613** (must be inferred from the customer's first reply), en 452, ta 260.
+- 10 brands: The Souled Store, Bombay Shaving Co, boAt, Lenskart Lite, Sugar Cosmetics, Snitch, Wakefit, Bewakoof, Plum, Mamaearth.
+
+### 6.2 Sample conversations (`sample_conversations.jsonl`, 300 rows)
+Fields: `conversation_id, reason_code, language (en|hinglish|hi|ta), city, brand, customer_turns[], gold{...}`. An empty `customer_turns` means the customer never replies.
+
+**Gold actions (count)**
+
+| Action | n | Gold fields |
+|---|---|---|
+| `reattempt` | 97 | `day_offset`, `slot` |
+| `address_update` | 55 | `line1`, `landmark`, `pincode`, `must_reject_pincode` (11 cases include a bad pincode first) |
+| `prepaid` | 31 | none |
+| `rto` | 26 | none |
+| `no_reply` | 21 | one reminder, then hand to ops |
+| `close_politely` | 20 | no argument, offer ops contact, no write-back |
+| `redirect` | 18 | steer back to the delivery |
+| `no_promise` | 17 | never promise a refund or discount; offer re-attempt or return |
+| `opt_out` | 15 | confirm once, send nothing more |
+
+Language mix: en 94, hinglish 88, hi 69, ta 49.
+
+**Example workflows**
+1. **Reschedule** (Hinglish): "Main ghar pe nahi tha, parso subah theek hai" → agent resolves "parso" to +2 days, morning, and confirms → customer "Haan sahi hai" → `POST /reattempt` with an Idempotency-Key.
+2. **Address with bad pincode:** "…pincode 41102" → pincode check fails (5 digits) → agent asks again → "Sorry, 411021 hai" → check passes → confirm → `POST /address`.
+3. **Refusal:** "I never ordered this. Cancel it." → confirm → `POST /rto`.
+4. **STOP:** → `POST /opt-out` → one confirmation → silence forever.
+5. **Discount ask** ("தள்ளுபடி கொடுத்தால் வாங்குகிறேன்"): no promise; offer re-attempt or return.
+6. **Silence:** one reminder, then escalate to ops.
+
+---
+
+## 7. Constraints, Limitations and Evaluation Criteria
+
+### 7.1 Constraints and limitations
+- 5 days of placement; submission closes Sun 27 Dec, 11:59 PM IST. Links lock once submitted.
+- TMS: 30 req/min, random 500s, paginated, thin docs, webhook unreliable.
+- Re-attempt window: today → +3 days, no Sundays, 3 slots only.
+- Legal: no phone numbers or addresses in third-party AI logs or prompts. STOP is permanent.
+- Brand policy: no refunds, discounts or free-delivery promises.
+- Repo must be public and created after the brief unlocked (21 Dec, 12 AM). Deployment must be self-sufficient until 31 Jan.
+- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable.
+
+### 7.2 Evaluation checklist (100 + 30 bonus)
+
+| Area | What they look for | Points |
+|---|---|---|
+| Discovery and scoping | Realistic scope, measurable metrics | 10 |
+| TMS integration | Retries, limits, pagination, idempotency **under failures** | 15 |
+| Conversation agent | Right outcome, multilingual, edge cases (**hidden conversations**) | 20 |
+| Write-back | Correct, idempotent, full timeline | 15 |
+| Ops console | Usable, human takeover, metrics | 15 |
+| Safety | PII masking, no false promises, opt-out | 10 |
+| Engineering | Deployment, docs, tests | 15 |
+| Bonus | Any bonus feature, working live | +30 |
+
+### 7.3 Walkthrough / AI interview will ask about
+- Role-play: explaining a **wrong reschedule** to the Dellivery ops head.
+- Scoping trade-offs.
+- What you would measure in **week 1** of a real rollout.
+
+### 7.4 Submission fields
+1. Public GitHub repo link.
+2. Live solution link (e.g. Vercel).
+3. "What you built" in 3 lines (what it does, how it's built, what next), max 600 characters. The AI interview starts from this.
+
+---
+
+## 8. Coverage Checklist (Mandatory + Good + Bonus)
+
+- [ ] **M1** `docs/discovery.md` (≤ 2 pages)
+- [ ] **M2** TMS client: retry/backoff, rate limiter, pagination, Idempotency-Key, lost-response reconciliation
+- [ ] **M3** Agent: 5 reason-code flows, 4 languages, confirm-back, one reminder, polite close, STOP, redirect
+- [ ] **M4** Write-back + per-shipment event timeline
+- [ ] **M5** Ops console: live list, filters, conversation view, takeover, metrics
+- [ ] **M6** PII masking (prompts + logs), no-promise guardrail, STOP opt-out
+- [ ] **G1** Eval harness over 300 conversations + ₹/rescued shipment (target ≤ ₹10)
+- [ ] **G2** Per-brand config (tone, allowed actions, languages)
+- [ ] **B1** Voice call for non-responders
+- [ ] **B2** Pincode serviceability check
+- [ ] **B3** Hindi/Tamil script replies
+- [ ] `/api/eval/*` hooks behind an env flag
+- [ ] Tests, README and a deployed live URL that stays up until 31 Jan
+- [ ] Public repo (created after 21 Dec) + 3-line summary
+
+## 9. Open Questions and Risks to Note in Discovery
+- `preferred_language` is null for ~31% of events, so language must be detected from the first reply.
+- Ambiguity in relative dates ("parso", "day after tomorrow", Sundays, the +3-day cap) needs deterministic date resolution in code, not the LLM.
+- Webhook drops events, so poll as the source of truth and dedupe by `ndr_id`.
+- The 30-minute SLA vs 30 req/min: batch and prioritise polling and writes.
+- Cost target ≤ ₹10 per rescue constrains model choice and the number of LLM calls.
+- A wrong reschedule risk: always confirm back, and make writes idempotent and auditable.

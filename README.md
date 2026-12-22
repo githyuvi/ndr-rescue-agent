@@ -26,10 +26,12 @@ Demo-only accounts with fake credentials.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| TBD     | ⬜     |       |
+| Requirements doc (`PROJECT_REQUIREMENTS.md`) | ✅ | Drafted; needs checking against the original brief |
+| M1–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
 
 | Date | Tool | Used for | What I did myself | Human review |
 |------|------|----------|-------------------|--------------|
 | 2026-12-22 | Claude Code (Sonnet 5.5) | Scaffolded CLAUDE.md, .gitignore, .env.example, README and ARCHITECTURE skeletons | TBD | Reviewed by repo owner |
+| 2026-12-23 | Claude (model TBD) | Drafted `PROJECT_REQUIREMENTS.md` (requirements, API spec, checklist) from the hackathon content | Extracted the hackathon website content and supplied it as input | TBD — owner to confirm review against the original brief |
