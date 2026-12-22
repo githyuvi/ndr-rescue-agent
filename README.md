@@ -34,4 +34,5 @@ Demo-only accounts with fake credentials.
 | Date | Tool | Used for | What I did myself | Human review |
 |------|------|----------|-------------------|--------------|
 | 2026-12-22 | Claude Code (Sonnet 5.5) | Scaffolded CLAUDE.md, .gitignore, .env.example, README and ARCHITECTURE skeletons | TBD | Reviewed by repo owner |
-| 2026-12-23 | Claude (model TBD) | Drafted `PROJECT_REQUIREMENTS.md` (requirements, API spec, checklist) from the hackathon content | Extracted the hackathon website content and supplied it as input | TBD — owner to confirm review against the original brief |
+| 2026-12-23 | Claude (model TBD) | Drafted `PROJECT_REQUIREMENTS.md` (requirements, API spec, checklist) from the hackathon content | Extracted the hackathon website content and supplied it as input | Reviewed by Yuvraj Singh; see next entry |
+| 2026-12-23 | Claude Code (Sonnet 5.5) | Applied review feedback to `PROJECT_REQUIREMENTS.md` | Wrote the review points; will define the cost-metric inputs and "rescued" criteria | Yuvraj Singh removed informal wording and hackathon dates/repo rules from the main body, required names to live in one stakeholder table, supplied the cost-metric definitions, and had hackathon-only requirements moved into a separate section (§10) |
