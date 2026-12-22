@@ -54,10 +54,10 @@ Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 |---|---|
 | Wrong reschedule ("parso", Sundays, +3-day cap) | Resolve dates in code, confirm back, log every write |
 | Lost write response causes a double booking | Stable idempotency key; read shipment state before retrying |
-| 30-min first contact vs 30 req/min | Prioritise newest NDRs, budget writes |
+| 30-min first contact vs 30 req/min | SLA-aware prioritisation: rank NDRs by time left to the 30-min deadline, spend the request budget on first contacts before follow-ups |
 | Language null for about 31% of events | Detect from the first reply |
 | Bad or unserved pincodes | Check the pincode endpoint before any address write |
-| ₹10 per rescue limits LLM use | Templates for simple turns, few LLM calls, track cost per conversation |
+| ₹10 per rescue limits LLM use | Templates for simple turns, few LLM calls, prompt and response caching for repeated prompts and queries, track cost per conversation |
 | PII leak or false promise | Mask before prompts and logs; output guardrail |
 | "Rescued" undefined | Agree the definition before reporting cost |
 
