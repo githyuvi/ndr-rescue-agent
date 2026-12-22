@@ -30,6 +30,6 @@ Demo-only accounts with fake credentials.
 
 ## AI usage log
 
-| Date | Tool / model | Used for | Human review |
-|------|--------------|----------|--------------|
-| 2026-12-22 | Claude Code (Sonnet 5.5) | Scaffolded CLAUDE.md, .gitignore, .env.example, README and ARCHITECTURE skeletons | Reviewed by repo owner |
+| Date | Tool | Used for | What I did myself | Human review |
+|------|------|----------|-------------------|--------------|
+| 2026-12-22 | Claude Code (Sonnet 5.5) | Scaffolded CLAUDE.md, .gitignore, .env.example, README and ARCHITECTURE skeletons | TBD | Reviewed by repo owner |

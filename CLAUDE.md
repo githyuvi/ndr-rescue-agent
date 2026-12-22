@@ -1,6 +1,5 @@
 # CLAUDE.md — rules for working in ndr-rescue-agent
 
-Hackathon project (Accio India AI Open 2026-27): an agent that solves the NDR/RTO problem for Delhivery.
 These rules apply to every change Claude makes in this repo.
 
 ## 1. No secrets in the repo or its history
@@ -19,7 +18,15 @@ These rules apply to every change Claude makes in this repo.
 - **`.env.example`**: link to it and describe each variable.
 - **Test logins**: demo-only accounts (role, username, fake password).
 - **Feature status**: table of feature / status (✅ done, 🚧 in progress, ⬜ planned) / notes.
-- **AI usage log**: table of date / tool and model / what it was used for / human review. Append an entry whenever Claude materially contributes (code, design, docs).
+- **AI usage log**: one entry per material AI contribution (code, design, docs), appended whenever Claude contributes. Each entry has these fields:
+
+  | Field | Example |
+  |-------|---------|
+  | Date | 2026-12-22 |
+  | Tool | Claude Code (Sonnet 5.5) |
+  | Used for | Planning the data model, writing the auth endpoints |
+  | What I did myself | Rewrote the query logic, fixed bugs |
+  | Human review | Reviewed all code; rejected the suggested caching approach because X |
 
 Update the README in the same change as any feature, config, setup or login change. Do not remove sections; mark them "TBD" instead.
 
