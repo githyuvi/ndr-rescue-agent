@@ -1,6 +1,6 @@
 # Architecture: Dellivery NDR Rescue Agent
 
-**Status:** Proposed (greenfield, nothing built yet). The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
+**Status:** Approved by the project owner on 2026-12-24 (greenfield, nothing built yet). The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
 **Source of requirements:** [`PROJECT_REQUIREMENTS.md`](PROJECT_REQUIREMENTS.md) (requirement IDs M1–M6, G1–G2, B1–B3) and [`docs/discovery.md`](docs/discovery.md).
 **Scope of this document:** system structure, components, data flows and key decisions. It does not cover API contracts, database schemas or code-level design.
 **Business decisions:** recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx. Entries marked *proposed* are not yet decided.
