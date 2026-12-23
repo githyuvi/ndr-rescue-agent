@@ -26,7 +26,7 @@ The courier marks the attempt failed and the NDR lands in the TMS. The desk call
 | Time to first contact | n/a | ≤ 30 min |
 | Effective cost per rescue | n/a | ≤ ₹10 |
 
-Effective cost per rescue = total agent cost (including failed attempts) ÷ rescued shipments. "Rescued" means a conversation that ended in a TMS write-back avoiding RTO. Whether the delivery must also succeed is TBD. Unit prices for LLM, messaging and voice are TBD.
+Effective cost per rescue = total agent cost (including failed attempts) ÷ rescued shipments. "Rescued" means a conversation that ended in a successful TMS write-back avoiding RTO: a re-attempt booked, an address updated or a prepaid switch. The delivery outcome is out of scope and not measured; a real deployment could later add a "delivered" metric from courier data (see SD-01 in `STAKEHOLDERS_SIMULATION.md`). Unit prices for LLM, messaging and voice are TBD.
 
 Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 
@@ -59,11 +59,10 @@ Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 | Bad or unserved pincodes | Check the pincode endpoint before any address write |
 | ₹10 per rescue limits LLM use | Templates for simple turns, few LLM calls, prompt and response caching for repeated prompts and queries, track cost per conversation |
 | PII leak or false promise | Mask before prompts and logs; output guardrail |
-| "Rescued" undefined | Agree the definition before reporting cost |
+| "Rescued" counts write-backs, not deliveries | Agreed definition (SD-01); add a "delivered" metric from courier data in a real rollout |
 
 ## 6. Open questions
 
-- Exact "rescued" criteria, and whether the delivery must also succeed.
 - Unit prices for LLM tokens, messages and voice minutes.
 - Hosting and uptime commitment for the live instance.
 - First pilot brands, and any per-brand tone or action limits.

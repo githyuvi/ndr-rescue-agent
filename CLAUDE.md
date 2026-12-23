@@ -38,7 +38,18 @@ Update the README in the same change as any feature, config, setup or login chan
 
 Update it in the same change whenever components, schema or a key design decision changes. Keep it accurate; mark unknowns as "TBD" rather than guessing.
 
-## 4. General
+## 4. Stakeholder decisions go in STAKEHOLDERS_SIMULATION.md
+
+This is a hackathon, so there are no real stakeholders (client, project owner, Ops Head) to ask. `STAKEHOLDERS_SIMULATION.md` stands in for those conversations.
+
+- Whenever something needs a business or stakeholder decision (scope, policy, metric definitions, customer-facing behaviour, anything marked "TBD: owner" or "to be confirmed"), record it there. Don't decide it silently in code or docs.
+- Technical choices stay in ARCHITECTURE.md (trade-offs table). Only decisions a stakeholder would own go in STAKEHOLDERS_SIMULATION.md.
+- Each entry has: ID (`SD-01`, `SD-02`, …), date, stakeholder role, question, context and evidence, options, recommendation, decision, status, and where it is applied.
+- Status is one of: **Open** (question only), **Proposed** (Claude's recommendation, not yet accepted), **Decided** (the user, acting as the stakeholder, accepted, changed or rejected it).
+- Claude may propose, but only the user can mark an entry Decided. Never record a decision the user didn't make.
+- Docs and code that depend on a decision cite its ID (e.g. "see SD-03"). When a decision changes, update every place that cites it in the same change.
+
+## 5. General
 
 - Commit only when the user asks. Keep commits small, with clear messages.
 - Never force-push, rewrite history or delete branches without explicit approval.
