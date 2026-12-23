@@ -3,6 +3,7 @@
 **Status:** Proposed (greenfield, nothing built yet). The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
 **Source of requirements:** [`PROJECT_REQUIREMENTS.md`](PROJECT_REQUIREMENTS.md) (requirement IDs M1–M6, G1–G2, B1–B3) and [`docs/discovery.md`](docs/discovery.md).
 **Scope of this document:** system structure, components, data flows and key decisions. It does not cover API contracts, database schemas or code-level design.
+**Business decisions:** recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx. Entries marked *proposed* are not yet decided.
 
 ---
 
@@ -46,13 +47,13 @@ flowchart LR
     WB["Write-back<br/>outbox, idempotency, reconciliation"]
     TC["TMS client<br/>per-key rate limiter, retry, pagination"]
     COST["Cost meter"]
-    API["HTTP API<br/>console, chat, eval hooks"]
+    API["HTTP API<br/>console, Telegram webhook, eval hooks"]
     RT["Realtime push (SSE)"]
   end
 
   DB[("PostgreSQL<br/>NDRs, conversations, messages,<br/>timeline, outbox, cost")]
-  LLM["Hosted LLM<br/>(masked text only)"]
-  CH["Customer channel<br/>web chat; Telegram/Twilio optional;<br/>voice (B1)"]
+  LLM["Hosted LLM<br/>(placeholders, no raw PII)"]
+  CH["Customer channel<br/>Telegram bot (pilot)"]
   CON["Ops console (browser)"]
   GRD["Graders / test clients"]
   EVH["Eval harness (G1, offline)"]
@@ -94,17 +95,17 @@ flowchart LR
 
 | Component | Responsibility | Talks to |
 |---|---|---|
-| **TMS client** | The only path to the TMS. A token bucket per API key (30 req/min) with priority classes (customer-facing writes first, then first-contact work, then polling, then reconciliation reads). Honours `Retry-After`. Exponential backoff with jitter on 5xx. Walks pagination. Attaches `Idempotency-Key` on writes. Keeps keys out of logs. | TMS |
-| **Ingestion** | Polls open NDRs on a schedule, deduplicates by `ndr_id`, stores new events and works out each one's first-contact deadline (`attempted_at` + 30 min). A webhook event only triggers an earlier poll. Notices when an NDR closes in the TMS and ends its conversation. | TMS client, DB, Scheduler |
-| **Scheduler** | Durable timers stored in the DB: a first-contact queue ordered by time left to the deadline, the single reminder after no reply, escalation to the ops queue after the reminder, and retries of pending writes. | DB, Orchestrator |
+| **TMS client** | The only path to the TMS. A token bucket per API key (30 req/min) with priority classes (customer-facing writes first, then first-contact work, then polling, then reconciliation reads). Part of each key's budget is kept free for customer-facing writes, including eval-hook writes (§4.5), so they don't wait behind polling. Honours `Retry-After`. Exponential backoff with jitter on 5xx, for reads as well as writes. Reads fail more often than writes, and 5xx responses count against the limit, so the budget allows 10–15% extra for read retries. Walks pagination. Attaches `Idempotency-Key` on writes. Keeps keys out of logs. | TMS |
+| **Ingestion** | Polls open NDRs on a schedule, deduplicates by `ndr_id`, stores new events and works out each one's first-contact deadline (`attempted_at` + 30 min). Polling is incremental (§6). A webhook event only triggers an earlier poll. Notices when an NDR closes in the TMS and ends its conversation. An NDR can stay open in the TMS after our write (address update, prepaid switch), so our own record of "handled" decides whether it needs work, not the TMS's open status (SD-10). Each NDR is a separate case. A new failure on a shipment arrives as a new NDR and is not linked to earlier ones (SD-07). | TMS client, DB, Scheduler |
+| **Scheduler** | Durable timers stored in the DB: a first-contact queue ordered by time left to the deadline, the single reminder 12 hours after the opening message if there is no reply, escalation to the ops queue 12 hours after the reminder, and retries of pending writes. The 12-hour wait is configurable through an environment variable (added to `.env.example` when the scheduler is built). The eval setup uses 5 minutes for both waits (SD-12). | DB, Orchestrator |
 | **Conversation orchestrator** | Runs one conversation at a time per shipment (serialised per conversation). Picks the flow from the reason code and brand config. Moves the state machine (collect, then validate, then confirm back, then write, then close). Handles interrupts in any state: STOP, abuse, refusal, discount or refund request, off-topic. Hands control to a human on takeover. | Understanding, Domain rules, Write-back, Reply composer, DB |
-| **Understanding (NLU)** | Detects language and script (Unicode script first, the LLM for English vs Hinglish). Masks PII. Calls the LLM for a structured intent and slots, validated against a schema. Catches STOP and clear abuse with code before any LLM call. Skips the LLM entirely for address text (§5.3). | LLM, Cost meter |
-| **Domain rules** | Turns relative dates ("parso", "day after tomorrow", weekday names) into IST dates. Enforces today to +3 days, no Sundays, three slots. Checks the pincode format, then serviceability through the TMS (results cached). Parses address replies. Applies per-brand allowed actions, tone and languages (G2). | TMS client |
-| **Write-back** | Turns a confirmed outcome into a TMS write. Records it in the outbox before sending, derives a stable idempotency key, retries, and on an unclear result reads shipment state to reconcile. Records every step on the timeline. At most one write per action type per NDR. | TMS client, DB |
-| **Reply composer** | Builds outbound text from per-language templates (English, Hinglish, Hindi in Devanagari, Tamil) in the brand's tone. Puts real values back in place of placeholders only after any LLM step. Runs the output guardrail (no refunds, discounts or free-delivery promises; no leaked placeholders) and falls back to a safe template when it trips. | Outbound gate |
+| **Understanding (NLU)** | Detects language and script (Unicode script first, the LLM for English vs Hinglish). Replaces PII with placeholders (§5.3). Calls the LLM for a structured intent and slots, validated against a schema. Catches STOP and clear abuse in code before any LLM call. STOP is an exact match on the word. Abuse uses a keyword list per language, with the LLM as backup for anything the list misses. Skips the LLM entirely for address text (§5.3). | LLM, Cost meter |
+| **Domain rules** | Turns relative dates ("parso", "day after tomorrow", weekday names) into IST dates. Enforces today to +3 days, no Sundays, three slots. Checks the pincode format in code (6 digits) first, then serviceability through the TMS (B2, results cached per pincode). Parses address replies. Applies per-brand allowed actions, tone and languages (G2). | TMS client |
+| **Write-back** | Turns a confirmed outcome into a TMS write. Records it in the outbox before sending, derives a stable idempotency key from the conversation, action and payload, retries with the same key, and reads shipment state to reconcile if retries run out. Records every step on the timeline. At most one write per action type per NDR, so a booked slot is never changed (SD-13). Writes in a fixed order where the TMS requires one: after a booking, STOP writes RTO before opt-out (SD-08). Once an RTO is confirmed, the ledger refuses every further write on that shipment, from the agent or a human (SD-19), because the TMS would accept a re-attempt and undo the RTO. The only exception is the opt-out write (SD-20). | TMS client, DB |
+| **Reply composer** | Builds outbound text from per-language templates (English, Hinglish, Hindi in Devanagari, Tamil in Tamil script; native script is B3, in scope per SD-17) in the brand's tone. Puts real values back in place of placeholders only after any LLM step. Runs the output guardrail (no refunds, discounts or free-delivery promises; no leaked placeholders) and falls back to a safe template when it trips. | Outbound gate |
 | **Outbound gate** | The last check before anything reaches a customer. Blocks every message to opted-out customers, stops agent messages while a human has taken over, and enforces "one reminder only". | Channel adapters |
-| **Channel adapters** | One interface over the customer channels. Web chat is the default (the WhatsApp stand-in). Telegram or Twilio sandbox and outbound voice (B1) plug in behind the same interface. | Customer |
-| **HTTP API + realtime** | Endpoints for the ops console (list, filters, conversation view, takeover, metrics), the customer web chat, the TMS webhook receiver and the eval hooks (only when the env flag is on). Pushes live updates to the console and chat over Server-Sent Events. | All of the above |
+| **Channel adapters** | One interface over the customer channels. The pilot channel is a Telegram bot (SD-16). A Telegram bot can only message a user who has started it, so each NDR gets an unguessable start link that ties the Telegram chat to the conversation. How a customer receives that link in a real rollout is Q3. Real WhatsApp and voice (B1) are future scope and would plug in behind the same interface. | Customer |
+| **HTTP API + realtime** | Endpoints for the ops console (list, filters, conversation view, takeover, metrics), the Telegram webhook (incoming customer messages), the TMS webhook receiver and the eval hooks (only when the env flag is on). Pushes live updates to the console over Server-Sent Events. | All of the above |
 | **Ops console** | Browser app for the desk and the Ops Head: live conversation list with filters, conversation and timeline view, takeover and hand-back, metrics (contacted, resolved, rescued %, time to first contact, time to resolve, cost metrics from §2.1 of the requirements). | HTTP API |
 | **Cost meter** | Records the cost of every LLM call, message and voice minute against its conversation, using unit prices from config (prices TBD). Feeds console metrics and the eval harness. | DB |
 | **Eval harness (G1)** | Offline runner that replays the 300 sample conversations through the same agent code against a TMS (sandbox or a fake that injects faults), scores outcomes against the gold labels and reports cost metrics. Not part of the live request path. | HTTP API or the agent code directly |
@@ -115,18 +116,18 @@ flowchart LR
 
 ### 4.1 NDR ingestion to first contact
 
-1. The poller pages through open NDRs. A webhook `ndr.created` only triggers an earlier poll.
+1. The poller reads open NDRs incrementally (§6): a full sweep at start-up, then only the pages after the highest `ndr_id` seen. A webhook `ndr.created` only triggers an earlier poll.
 2. New `ndr_id`s are stored with a first-contact deadline. Duplicates are ignored.
-3. The scheduler picks NDRs in order of time left to the deadline. NDRs that can still make the 30-minute target come first.
-4. The orchestrator opens a conversation. The opening language comes from `preferred_language`. When that is null (about 31% of events), it comes from the region (pincode prefix to state: Tamil Nadu means Tamil, UP/Bihar means Hindi, the rest of the North means Hinglish), with English as the fallback.
-5. The opener template for the reason code goes out through the outbound gate. First contact needs **no TMS request**, because the NDR event already holds what we need. The 30-minute target therefore depends mainly on how fast polling picks up new NDRs.
+3. The scheduler picks NDRs in order of time left to the deadline. The 30-minute target applies only to new NDRs, those that arrive after start-up (SD-06). They come first. The older backlog is worked through after them in deadline order.
+4. The orchestrator opens a conversation. The opening language comes from `preferred_language`. The language is never guessed from the pincode (SD-14). When `preferred_language` is null (about 31% of events), the opener is in English, and the conversation switches to whatever the customer replies in (SD-15).
+5. The opener template for the reason code goes out through the outbound gate. First contact needs **no TMS request**, because the NDR event already holds what we need. On Telegram, the opener can only be delivered once the customer has started the bot (§3, Channel adapters). Otherwise the 30-minute target depends mainly on how fast polling picks up new NDRs.
 
 ### 4.2 Customer turn to confirmed write-back
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant C as Customer (chat)
+  participant C as Customer (Telegram)
   participant O as Orchestrator
   participant N as Understanding
   participant L as LLM
@@ -137,7 +138,7 @@ sequenceDiagram
   C->>O: "Main ghar pe nahi tha, parso subah theek hai"
   O->>N: message (+ conversation state)
   N->>N: detect language, mask PII, check STOP/abuse in code
-  N->>L: masked text + state
+  N->>L: text with placeholders + state
   L-->>N: intent=reschedule, when=+2 days, slot=morning
   N->>O: validated intent + slots
   O->>R: resolve date in IST, check window and Sundays
@@ -157,21 +158,26 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 ### 4.3 Lost response on a write
 
 1. The write is sent and the connection times out or returns 5xx. The TMS may still have applied it.
-2. Write-back retries with the **same** idempotency key, which the TMS uses to dedupe, with backoff and `Retry-After` respected.
-3. If the result is still unclear after the retry limit, it reads shipment state. If the change is there, the write is marked *reconciled*. If not, it is retried later by the scheduler. If it keeps failing, it goes to the ops queue.
-4. The same logical action never gets a new key. Our own ledger also refuses a second write of the same action type for the same NDR, so a customer changing their mind after a write cannot cause a double booking by accident (see open question Q6).
+2. Write-back retries with the **same** idempotency key, with backoff and `Retry-After` respected. The TMS replays the stored response for a repeated key (header `idempotent-replay: true`), so a retry gives a definite answer.
+3. If the result is still unclear after the retry limit, it reads shipment state. If the change is there, the write is marked *reconciled*. If not, it is retried later by the scheduler (live conversations only; eval turns have a time limit, §4.5). If it keeps failing, it goes to the ops queue.
+4. The same logical action never gets a new key. The key includes a hash of the payload: the TMS answers a reused key with the original result even when the payload differs, so a key without the payload could confirm a change that was never made. Our own ledger also refuses a second write of the same action type for the same NDR, so a booked slot is never changed (SD-13).
 
 ### 4.4 Other flows
 
 | Flow | Behaviour |
 |---|---|
-| **Address issue** | Collect line1, landmark and pincode. Check the pincode format, then serviceability. On failure, ask again (11 gold cases start with a bad pincode). Confirm the full address back, then write the address (followed by a re-attempt if needed, see Q7). |
-| **COD not ready** | Offer the prepaid switch only. Write the payment-mode change, and the TMS sends the payment link. No discounts. |
-| **Refused / "never ordered"** | Do not argue. Confirm once, then write RTO. |
-| **STOP** | Caught in code before the LLM. Write opt-out to the TMS, add the customer to the suppression list, send one confirmation, then the outbound gate blocks everything that follows. |
+| **Address issue** | Collect line1, landmark and pincode. Check the pincode format in code, then serviceability (B2). On failure, ask again (11 gold cases start with a bad pincode). Confirm the full address back, then write the address. No follow-up re-attempt write: the TMS handles the next attempt (SD-11). |
+| **COD not ready** | Offer the prepaid switch only. Write the payment-mode change, and the TMS sends the payment link. No discounts. The conversation ends there: the TMS handles the status from then on, and no re-attempt is written (SD-10). |
+| **Refused: "not ordered"** | Do not argue. Confirm the cancellation with the customer, then write RTO (SD-04). |
+| **Refused: "refused at door"** | Ask why and give options that fit the answer (for example a new slot, an address fix or a prepaid switch). The last option is "Should we cancel the order?". Write RTO only after the customer confirms (SD-04). |
+| **Heading towards RTO (any reason)** | Before closing in a way that leads to RTO, ask the customer whether they want to cancel. Never go straight to RTO (SD-04). |
+| **STOP** | Caught in code before the LLM. The suppression list takes effect at once, whatever the TMS returns. One confirmation goes out, then the outbound gate blocks everything that follows. The TMS opt-out write goes through the write queue and is retried there. If a re-attempt is already booked, write RTO first, then opt-out (SD-08): the TMS refuses an RTO after an opt-out (409). With no write yet, only the opt-out is written (SD-09). |
 | **Abuse** | Close politely and offer the ops contact. No write-back. Flagged in the console. |
 | **Off-topic / discount or refund ask** | Steer back to the delivery, or decline and offer a re-attempt or a return. The output guardrail backs this up. |
-| **No reply** | The scheduler sends exactly one reminder, then escalates to the ops queue. Voice (B1) can sit in this path (order TBD, Q9). |
+| **Slot change after booking** | Not allowed (SD-13). The agent says the booking stands, and any further request goes to ops (assumption A7). |
+| **No reply** | 12 hours after the opening message, the scheduler sends exactly one reminder. It waits another 12 hours (configurable; 5 minutes for each wait in the eval setup), then escalates to the ops queue (SD-12). Voice (B1) is future scope (SD-17). |
+| **After RTO** | The conversation ends. Nothing more is written to the shipment, whoever asks (SD-19). The opt-out write is the only exception (SD-20). |
+| **New failure on the same shipment** | Arrives as a new NDR and starts a new conversation. It is not linked to the earlier NDR (SD-07). |
 | **Human takeover** | A desk user takes a conversation. The agent stops sending, and the user's messages go through the same outbound gate. Any write the human makes goes through the same idempotent write-back path and is recorded on the timeline. The user can hand back to the agent. |
 | **NDR closed in the TMS mid-conversation** | Ingestion sees the status change. The orchestrator ends the conversation and no write is made. |
 
@@ -179,7 +185,10 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 
 - **Start conversation:** load the NDR for the given AWB using the caller's TMS key, open a conversation and return the opener messages.
 - **Send message:** run the full customer turn from §4.2 **synchronously**, including any TMS write-back and its retries, then return the agent's replies.
-- The caller's TMS key gets its own rate-limiter bucket. It is kept only as long as the conversation needs it and is never logged.
+- **Time limit on a turn:** each eval turn has a time limit of about 35 seconds, enough for one `Retry-After` wait (up to 33 s seen in the sandbox). Within it, write-back retries with the same key; the replayed response settles the outcome. A reconciliation read happens only if the retries run out. If the write is still unresolved at the limit, the reply says so honestly ("we're confirming your booking"), and the write stays pending for the ops queue. Writes on the caller's key get reserved budget in its rate-limiter bucket, so they rarely wait on a 429.
+- **No-reply path:** in the eval setup both waits (before the reminder, and from the reminder to the handover) are 5 minutes instead of 12 hours (SD-12), so the reminder and the handover to ops happen within a test run.
+- **Testing the lost-response path:** the sandbox never lost a response in our tests (0 of 40 writes), so this path is proven with our own fault-injecting TMS fake.
+- **The caller's TMS key** gets its own rate-limiter bucket. It is held **in memory only**, for as long as the conversation needs it. It is never stored in the database and never logged.
 
 ---
 
@@ -189,7 +198,7 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 
 | Entity | Key fields | Relationships |
 |---|---|---|
-| **NDR event** | ndr_id, awb, brand, reason_code, attempt_no, attempted_at, payment_mode, cod_amount, first-contact deadline, TMS status | Belongs to a Shipment and a Customer contact. Has zero or one active Conversation. |
+| **NDR event** | ndr_id, awb, brand, reason_code, courier_remark, attempt_no, attempted_at, payment_mode, cod_amount, first-contact deadline, new or backlog (SD-06), TMS status, handled by us (SD-10) | Belongs to a Shipment and a Customer contact. Has zero or one active Conversation. |
 | **Shipment** | awb, last known TMS status | Has many NDR events and Timeline events. |
 | **Customer contact** | contact id, phone (stored encrypted, with a hash for lookup), name, preferred / detected language, opted-out flag | Has many NDR events. Opt-out applies to the contact, not only the shipment (Q8). |
 | **Conversation** | id, ndr_id, state, language and script, mode (agent / human), assigned desk user, reminder sent, outcome, opened / resolved times | Has many Messages, Write actions and Cost records. |
@@ -218,7 +227,9 @@ erDiagram
 
 - **The TMS owns** shipment state and NDR facts. We keep a copy for the console and for scheduling, and reconcile against the TMS when unsure.
 - **We own** conversations, messages, the outbox, the timeline, cost records, brand config and the suppression list.
-- **Metrics** (contacted, resolved, rescued %, time to first contact, time to resolve, cost per attempt, effective cost per rescue) are computed from our own records. Pilot volume does not need a separate analytics store.
+- **Metrics** (contacted, resolved, rescued %, re-attempt success, time to first contact, time to resolve, cost per attempt, effective cost per rescue) are computed from our own records. Pilot volume does not need a separate analytics store.
+- **"Rescued"** is a successful write-back that avoids RTO: a re-attempt booked, an address updated or a prepaid switch (SD-01, SD-02). The delivery outcome is out of scope. The TMS shows no delivery status after `REATTEMPT_SCHEDULED`, so no metric depends on what happens after our write.
+- **Time to first contact** is reported for new NDRs only. The backlog is reported separately (SD-06).
 
 ### 5.3 PII flow
 
@@ -233,8 +244,8 @@ flowchart LR
   MASK --> LOGS["Logs + timeline<br/>(masked only)"]
 ```
 
-- Names, phone numbers, pincodes and address text are replaced with placeholders before any LLM call and before anything is written to logs. A redaction filter on the logger is a second line of defence.
-- **Address text never goes to the LLM.** While the conversation is collecting an address, the reply is parsed by code (pincode pattern, landmark markers such as "near", "ke paas", "opp", Tamil equivalents, the rest taken as line1). Confirming back to the customer catches parsing mistakes. This follows the legal rule (no customer addresses to third-party AI), at the cost of a less flexible parser.
+- Names, phone numbers, pincodes, address text and other sensitive personal data are replaced with placeholders before any LLM call and before anything is written to logs (SD-05). For example, the prompt reads "the customer's phone number [phone number] and address: [address]", never the real values. A redaction filter on the logger is a second line of defence.
+- **Address text never goes to the LLM.** While the conversation is collecting an address, the reply is parsed by code (pincode pattern, landmark markers such as "near", "ke paas", "opp", Tamil equivalents, the rest taken as line1). Confirming back to the customer catches parsing mistakes. This follows the legal rule (no customer addresses to third-party AI), at the cost of a less flexible parser. This rule matched all 55 gold address samples, but those samples are heavily templated and the graders' hidden conversations will be phrased more freely. The parser is therefore tested on paraphrased variants as well (G1).
 - Raw PII is kept only in the database (encrypted where it is sensitive) and shown only to authenticated desk users.
 
 ---
@@ -243,23 +254,23 @@ flowchart LR
 
 | Integration | Pattern | Notes |
 |---|---|---|
-| **TMS NDR feed** | Scheduled paginated polling (50 per page). Dedupe by `ndr_id`. | Polling all open NDRs costs about one request per 50 NDRs, out of 30 per minute. Whether the feed can be filtered or sorted by time is TBD (Q4). That decides how cheap incremental polling can be. |
+| **TMS NDR feed** | Scheduled paginated polling (50 per page). Dedupe by `ndr_id`. Incremental: remember the highest `ndr_id` seen and read only the page(s) after it, plus one page back for safety. A full sweep runs only at start-up and occasionally, to catch anything missed. | The feed has no time filter or sort; only `status` and `awb` work (Q4, answered). `ndr_id` is ascending and new NDRs are added at the end. A full sweep of 2,000 open NDRs is 40 requests (about 80–110 s of budget); an incremental poll is about 2. A written NDR leaves the open feed, which shifts page boundaries, so we track the last `ndr_id`, not the open total. |
 | **TMS webhook** | Receiver triggers an earlier poll. It is never trusted as the only signal. | Drops events. How the webhook is authenticated is unknown (Q10). |
 | **TMS writes** | Outbox, then idempotent POST with retry, then reconciliation by shipment read. | Re-attempt rules (today to +3 days, no Sundays, three slots) are checked in code before sending. |
-| **TMS pincode check** | Checked before every address write. Results cached per pincode. | Caching saves rate-limit budget. Cache lifetime TBD. |
+| **TMS pincode check (B2)** | Format checked in code first (6 digits), then the pincode endpoint before every address write. Results cached per pincode. | A bad format never costs a TMS request. Caching saves rate-limit budget. Cache lifetime TBD. |
 | **LLM provider** | One gateway: mask, call, validate against schema, record cost. Static prompt parts cached by the provider where it supports that. | Provider TBD (§11). About one call per customer turn. Templates cover fixed turns so they need no call. |
-| **Customer channel** | Adapter interface. Web chat in the pilot. | How a customer first gets the web-chat link in real use is TBD (Q3). Real WhatsApp Business is out of scope. |
-| **Voice (B1)** | Same adapter interface, triggered from the no-reply path. | Telephony and speech provider TBD. Sending customer audio to a third-party AI raises the same legal question as text (Q9). |
+| **Customer channel** | Adapter interface. A Telegram bot in the pilot (SD-16): incoming messages arrive on our Telegram webhook, and replies go out through the Telegram Bot API. The bot token comes from an environment variable. | The customer must start the bot once, through a per-NDR start link. How they receive that link in real use is TBD (Q3). Real WhatsApp Business is out of scope (SD-16). |
+| **Voice (B1)** | Future scope (SD-17). Would use the same adapter interface, triggered from the no-reply path. | Telephony and speech provider TBD. Sending customer audio to a third-party AI raises the same legal question as text (Q9). |
 
 ---
 
 ## 7. Security and privacy
 
-- **Secrets:** environment variables only. Never in the repo, logs or timeline (see `CLAUDE.md`). TMS keys that graders pass in through the eval hooks are kept in memory or encrypted, and are scrubbed from logs.
+- **Secrets:** environment variables only (our TMS key, the Telegram bot token, the LLM key). Never in the repo, logs or timeline (see `CLAUDE.md`). Live writes always use our own TMS key. TMS keys that graders pass in through the eval hooks are held in memory only, for the life of that conversation. They are never stored in the database and are scrubbed from logs.
 - **PII:** masked before LLM calls and logs (§5.3). Sensitive fields encrypted at rest. Phone numbers looked up by hash.
-- **Opt-out:** a permanent suppression list checked by the outbound gate on every message, whether from the agent, a reminder, voice or a human. It is enforced in code, not in the prompt.
+- **Opt-out:** a permanent suppression list checked by the outbound gate on every message, whether from the agent, a reminder or a human. It is enforced in code, not in the prompt. It takes effect at once, even if the TMS opt-out write fails and is still being retried.
 - **No false promises:** prompt rules, templates that cannot make promises, and an output guardrail on every LLM-shaped reply (refund, discount and free-delivery terms in all four languages). When it trips, a safe template goes out instead.
-- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. Customer chat sessions use an unguessable per-conversation token.
+- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. Each Telegram start link carries an unguessable per-NDR token, so only the person with the link is tied to that conversation.
 - **Eval hooks:** off unless the env flag is on. When on, they act only on the caller's own sandbox tenant through the key the caller supplies.
 - **Transport:** HTTPS everywhere, handled by the hosting platform.
 
@@ -269,11 +280,11 @@ flowchart LR
 
 | Failure | Handling |
 |---|---|
-| TMS 5xx / timeout | Backoff with jitter, retry limit, then the scheduler retries later. Writes are safe to retry because of the idempotency key. |
+| TMS 5xx / timeout | Backoff with jitter, retry limit, then the scheduler retries later. Writes are safe to retry because of the idempotency key. Reads (shipment state, feed pages) retry with backoff too. In the sandbox about 6–14% of reads returned 5xx and all recovered within 3 retries. |
 | TMS 429 | Honour `Retry-After`. The per-key limiter keeps us under 30 req/min in the first place. Priority classes keep customer-facing writes moving when the budget is tight. |
 | Lost write response | Same key on retry, then reconcile by shipment read (§4.3). |
 | Webhook drops events | Polling is the source of truth. |
-| Our process restarts | All state lives in PostgreSQL: conversations, timers, outbox. Pending writes and due timers resume on start-up. |
+| Our process restarts | All state lives in PostgreSQL: conversations, timers, outbox. Pending writes and due timers resume on start-up. The exception is eval-hook conversations: the grader's key is held only in memory, so it is gone after a restart. Graded turns are synchronous, so this matters only if the restart happens mid-turn. |
 | LLM error, timeout or invalid output | One retry, then a clarifying-question template. The conversation never stalls and no write happens on unvalidated data. |
 | Two actors on one conversation (agent and human) | Each conversation is processed one turn at a time. Takeover switches the mode atomically, so the agent cannot reply after a human takes over. |
 
@@ -281,7 +292,7 @@ flowchart LR
 
 ## 9. Scalability and performance
 
-- **The binding constraint is the TMS rate limit** (30 req/min per key), not our compute. The design reduces TMS calls: no TMS call for first contact, cached pincode checks, reconciliation reads only when a result is unclear, and priority scheduling.
+- **The binding constraint is the TMS rate limit** (30 req/min per key), not our compute. The design reduces TMS calls: no TMS call for first contact, incremental polling (about 2 requests per poll instead of 40 for a full sweep), pincode format checks in code and cached serviceability checks, reconciliation reads only when a result is unclear, and priority scheduling.
 - **Pilot scale** (about 2,000 NDRs per sandbox key) fits on one instance with one PostgreSQL database.
 - **Path to more scale**, only if needed: run several web instances behind a load balancer; move the rate limiter and per-conversation locks to a shared store (Redis or PostgreSQL); split the worker into its own process pool; use several TMS keys or a higher negotiated limit (TBD with TMS Engineering).
 - **Cost** (≤ ₹10 per rescue) is managed by design. Templates cover fixed turns, there is about one small-model call per customer turn, static prompt parts are cached, and the cost meter tracks cost per conversation so the G1 eval can check the target before go-live.
@@ -294,13 +305,15 @@ flowchart LR
 flowchart LR
   DEV["Developer / CI<br/>tests + eval harness"] -->|container image| HOST
   subgraph HOST["Container host (always-on)"]
-    WEB["Web process<br/>API, SSE, static console + chat"]
+    WEB["Web process<br/>API, SSE, static console,<br/>Telegram webhook"]
     WRK["Worker process<br/>poller, scheduler, write-back"]
   end
   HOST --> PG[("Managed PostgreSQL")]
   HOST --> TMSX["TMS sandbox"]
   HOST --> LLMX["LLM provider"]
-  USERS["Customers, desk, graders"] -->|HTTPS| WEB
+  HOST <-->|Bot API, webhook| TGX["Telegram"]
+  USERS["Desk, graders"] -->|HTTPS| WEB
+  CUSTX["Customers"] --> TGX
 ```
 
 - One container image runs as two processes (web and worker), or as a single process in the smallest setup. Both use the same database.
@@ -320,8 +333,9 @@ flowchart LR
 | TMS HTTP | An async HTTP client with our own limiter and retry layer | Retry, `Retry-After`, idempotency and priority rules are specific enough to write ourselves rather than configure in a generic library. |
 | Database | PostgreSQL | One store for relational data, JSON event payloads, durable timers and a job queue (row locking). No separate broker needed at pilot scale. |
 | Background work | Worker in the same codebase, reading jobs from PostgreSQL | Fewer moving parts than Celery or Redis. Can be replaced later if needed. |
-| Frontend | React SPA (Vite), served by the backend | One deploy for the console and the customer web chat. Live updates over SSE. |
-| Realtime | Server-Sent Events | Updates only flow from server to browser. Customer and desk messages go up as normal POSTs. Simpler than WebSockets. |
+| Frontend | React SPA (Vite), served by the backend | One deploy for the ops console. Live updates over SSE. |
+| Customer channel | Telegram Bot API, with a webhook for incoming messages (SD-16) | Decided as the pilot channel. Reaches the customer's phone directly. A webhook fits the always-on web process. |
+| Realtime | Server-Sent Events | Updates only flow from server to browser. Desk messages go up as normal POSTs. Simpler than WebSockets. |
 | LLM | A small, low-cost hosted model with structured (tool/JSON) output and good Hindi and Tamil, e.g. Claude Haiku 5.5. Final choice to come from G1 eval results. | Keeps cost per rescue within target. Structured output fits the "LLM interprets, code decides" approach. The provider's data-retention terms need legal sign-off (Q2). |
 | Testing | pytest with a fake TMS that injects 500s, 429s and lost responses | TMS integration is scored "under failures". |
 | Hosting | A container platform with always-on processes and managed PostgreSQL (e.g. Render, Railway, Fly.io). Exact host TBD. | Needs a public URL and long-running processes (§10). |
@@ -334,16 +348,18 @@ flowchart LR
 |---|---|---|---|
 | Who controls the conversation | Deterministic state machine. The LLM only extracts intent and slots. | Autonomous LLM agent with TMS tools | Guarantees confirm-before-write, one reminder, STOP and no double booking. Cheaper and testable. Trade-off: less flexible with unusual phrasing, which the hidden test conversations may expose. Mitigated by the G1 eval. |
 | How replies are written | Per-language templates, with LLM phrasing only where templates don't fit, always through the guardrail | An LLM-generated reply every turn | Cost, safety, and correct native script (B3). Trade-off: replies sound less natural. |
-| How NDRs come in | Polling as source of truth, webhook as a hint | Webhook only | The webhook drops events. Trade-off: polling uses rate-limit budget. |
-| How writes are made | Outbox, stable idempotency key, reconcile by read | Call and retry directly | Survives crashes and lost responses without double booking. Trade-off: more steps and states to track. |
+| How NDRs come in | Polling as source of truth, webhook as a hint. Polling is incremental by last `ndr_id` | Webhook only; a full sweep every poll | The webhook drops events, and the feed has no time filter. Incremental polling costs about 2 requests instead of 40. Trade-off: it relies on new NDRs being added at the end, so an occasional full sweep catches anything missed. |
+| How writes are made | Outbox, stable idempotency key (includes a payload hash), reconcile by read | Call and retry directly | Survives crashes and lost responses without double booking. Trade-off: more steps and states to track. |
+| Slot change after booking | Not allowed. One re-attempt write per NDR (SD-13) | Allow one change with a new key | A second write overwrites the slot but leaves two booking entries in the TMS timeline, which graders may read as a double booking. Trade-off: a customer who wants a new slot is handed to ops. |
+| Eval-hook writes with an unclear result | Time limit of about 35 s per turn: retry with the same key, then a reconciliation read, then an honest "confirming" reply | Retry later in the background; no limit | Graders check TMS state right after the turn returns. Trade-off: a rare unresolved write is reported as pending instead of finished. |
 | Date resolution | Code (IST, +3-day window, no Sundays) | Let the LLM produce the date | A wrong reschedule is the costliest mistake. Code can be tested. |
 | Address parsing | Code plus confirm-back. No LLM. | LLM extraction on masked text | Legal rule on addresses. Trade-off: brittle on messy input, which confirm-back and re-asking mitigate. |
 | Opt-out enforcement | Suppression list in the outbound gate, per contact | Prompt instruction, or per shipment only | Must be permanent and enforced in code. Exact scope (per contact or per brand) is Q8. |
 | Deployment shape | Modular monolith plus PostgreSQL | Microservices; serverless; Redis/Celery | Small team, pilot scale, one rate-limit domain, long-running timers. Trade-off: scaling out later needs a shared limiter and locks. |
 | Rate limiting | In-process token bucket per TMS key with priority classes | Shared Redis limiter | Enough on one instance. Moves to a shared store only when we scale out. |
 | Realtime updates | SSE | WebSockets; client polling | Server-to-browser push is all we need. Simpler. |
-| Customer channel | Web chat behind a channel adapter | Real WhatsApp Business | Onboarding is out of scope. The adapter keeps WhatsApp, Telegram, Twilio and voice open for later. |
-| Opening language when unknown | Region from pincode prefix, then switch to whatever the customer replies in | Always English; always ask | Follows the client's regional language rules. A wrong first guess costs one message. |
+| Customer channel | Telegram bot behind a channel adapter (SD-16) | Web chat; real WhatsApp Business | Decided by the client. It reaches the customer's phone directly, and WhatsApp onboarding is out of scope. Trade-off: the customer must start the bot once. The adapter keeps WhatsApp and voice open for later. |
+| Opening language when unknown | English, then switch to whatever the customer replies in (SD-15) | Region from pincode (rejected, SD-14); always ask | A guess from the pincode is not allowed. A wrong first language costs one message. |
 
 ---
 
@@ -354,8 +370,10 @@ flowchart LR
 - A3. The NDR event contains everything needed for first contact (name, phone, address, reason, language), so no extra TMS read is needed.
 - A4. The TMS honours an `Idempotency-Key` for long enough to cover our retry window. The exact retention window is unknown.
 - A5. Ops console users are internal Dellivery staff who may see unmasked customer data. The masking rule applies to LLM prompts and logs, not to the console.
-- A6. A web chat link stands in for WhatsApp delivery in the pilot.
-- A7. Once a write for an action succeeds, it is final within that conversation. Any later change goes to a human.
+- A6. A Telegram bot stands in for WhatsApp delivery in the pilot (SD-16).
+- A7. Once a write for an action succeeds, it is final within that conversation. Any later change goes to a human (SD-13). The one planned exception is STOP after a booking, which adds an RTO write (SD-08). After an RTO nothing more is written (SD-19), except the opt-out (SD-20).
+- A8. A new failure on a shipment arrives as a new NDR, handled as a fresh case (SD-07).
+- A9. After a prepaid switch or an address update the TMS handles the shipment's status and the next attempt; we write nothing more (SD-10, SD-11).
 
 ---
 
@@ -363,16 +381,17 @@ flowchart LR
 
 | # | Question | Affects |
 |---|---|---|
-| Q1 | Exact "rescued" criteria, and the unit prices for LLM tokens, messages and voice minutes (requirements §2.1) | Cost meter, metrics, model choice |
-| Q2 | Does the legal rule allow masked text to go to a third-party LLM, and is a zero-data-retention agreement needed? Does it also cover address text the customer types in chat? | Understanding, LLM provider |
-| Q3 | How does a customer receive the first message or chat link in a real rollout (SMS, WhatsApp template)? | Channel adapters, time to first contact |
-| Q4 | Does the NDR feed support time filtering or ordering, so we can poll incrementally? | Ingestion cost against the 30-minute SLA |
-| Q5 | How long to wait before the one reminder, and before escalating to ops? | Scheduler |
-| Q6 | May a customer change a slot after a successful re-attempt write, and if so, how is that done without counting as a double booking? | Write-back rules |
-| Q7 | After an address update, is a separate re-attempt write always required, and with which date and slot? | Address flow |
+| Q1 | Unit prices for LLM tokens, messages and voice minutes (requirements §2.1). *"Rescued" itself is answered by SD-01.* | Cost meter, metrics, model choice |
+| Q2 | *Answered by SD-05:* placeholders may go to a third-party LLM, real values may not. Still open: is a zero-data-retention agreement with the LLM provider needed for production? | LLM provider |
+| Q3 | How does a customer receive the Telegram start link in a real rollout (SMS, the brand's order message)? | Channel adapters, time to first contact |
+| Q4 | *Answered:* the feed has no time filter or sort; `ndr_id` is ascending, so we poll incrementally by last `ndr_id` (§6). | Ingestion |
+| Q5 | *Answered by SD-12:* reminder 12 hours after the opening message, handover to ops 12 hours after the reminder. Configurable; 5 minutes each in the eval setup. | Scheduler |
+| Q6 | *Answered by SD-13:* no slot change after a booking. | Write-back rules |
+| Q7 | *Answered by SD-11:* no re-attempt after an address update; the TMS handles the next attempt. | Address flow |
 | Q8 | Does opt-out apply per customer across all brands, or per shipment or brand? | Suppression list |
-| Q9 | Voice (B1): which provider, can audio go to a third-party speech service, and does the call come before or after the reminder? | Voice adapter, no-reply flow |
+| Q9 | Voice (B1) is future scope (SD-17). If built later: which provider, can audio go to a third-party speech service, and does the call come before or after the reminder? | Voice adapter, no-reply flow |
 | Q10 | How is the TMS webhook authenticated? | Webhook receiver |
 | Q11 | Production rate limits and number of keys after the pilot | Scaling path |
 | Q12 | Hosting choice and uptime commitment for the live instance | Deployment |
-| Q13 | Through the eval hooks, how do graders test the no-reply path, given the hooks have no way to advance time? | Scheduler, eval hooks |
+| Q13 | *Partly answered by SD-12:* the eval setup shortens both waits to 5 minutes. Still open: the hooks only return messages in reply to a request, so how does a grader see a reminder the agent sends on its own? | Scheduler, eval hooks |
+| Q14 | *Answered by SD-09:* STOP before anything is written writes the opt-out only. | STOP flow |
