@@ -5,6 +5,8 @@
 
 Sections 1–9 describe the project requirements. Hackathon-specific rules, scoring and submission details are separated in **Section 10**.
 
+Stakeholder decisions (simulated, because this is a hackathon) are recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx.
+
 ---
 
 ## 1. Problem Statement and Business Objectives
@@ -25,9 +27,9 @@ Sections 1–9 describe the project requirements. Hackathon-specific rules, scor
 | Metric | Baseline | Target |
 |---|---|---|
 | RTO rate on pilot brands | 31% | **< 24%** |
-| Re-attempt success | n/a | **> 70%** |
+| Re-attempt success (see §2.1) | n/a | **> 70%** |
 | Median time to resolve | n/a | **< 2 hours** |
-| Time to first contact | n/a | **≤ 30 min** after failed attempt |
+| Time to first contact | n/a | **≤ 30 min** after failed attempt, for new NDRs only, not older backlog (SD-06) |
 | Effective cost per rescue (see §2.1) | n/a | **≤ ₹10** |
 
 ---
@@ -45,20 +47,21 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 | **NDR Desk Lead** | Fatima | NDR desk lead | Customer language behaviour and edge cases |
 
 **What the client asked for.**
-- Reach every NDR customer within 30 minutes, on chat, in their language.
+- Reach every NDR customer within 30 minutes, on chat, in their language. (The 30 minutes apply to new NDRs only, SD-06.)
 - Fix what can be fixed: new slot, corrected address, pay online instead of COD.
 - Write the outcome to the TMS so the courier app shows it on the next run.
 - Let the desk see everything and take over any conversation.
 - Demo: open a screen, see all conversations, jump in, see how many were rescued.
 
 **Client rules (from the kick-off call).**
-- **"I never ordered this"**: if the customer insists, mark RTO. Don't argue.
+- **"I never ordered this"**: if the customer insists, mark RTO. Don't argue. Confirm the cancellation with the customer before writing RTO (SD-04).
+- **Refused at door**: don't go straight to RTO. Ask why and give options; the last option is "Should we cancel the order?" (SD-04).
 - **Abuse**: end politely, offer an ops contact, no write-back.
-- **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam.
+- **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
 - **STOP**: call the opt-out endpoint and never message the customer again.
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
 - **COD not ready**: switch to prepaid. The TMS sends the payment link. **Never offer discounts** (a past 10% offer was billed back to Dellivery).
-- **No customer phone numbers or addresses to third-party AI/LLMs** (legal).
+- **No customer phone numbers or addresses to third-party AI/LLMs** (legal). Prompts carry placeholders instead, e.g. "Here is the customer's phone number [phone number] and address: [address]". The same applies to other sensitive personal data (SD-05).
 - Language mix:
   - North: Hinglish in Roman script.
   - Tamil Nadu: Tamil.
@@ -66,11 +69,12 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 
 ### 2.1 Cost metrics (definitions)
 
-The client wants cost per rescued shipment but did not define how to compute it. Proposed definitions (to be confirmed by the project owner):
+The client wants cost per rescued shipment but did not define how to compute it. "Rescued shipment" and "re-attempt success" are decided (SD-01, SD-02, SD-03). The other definitions are proposed and still to be confirmed by the project owner.
 
 | Term | Definition |
 |---|---|
-| **Rescued shipment** | A shipment where the agent's conversation ended in a successful TMS write-back that avoids RTO (re-attempt scheduled, address updated, or prepaid switch). Exact criteria (e.g. must the delivery actually succeed?): TBD |
+| **Rescued shipment** | A shipment where the agent's conversation ended in a successful TMS write-back that avoids RTO (re-attempt scheduled, address updated, or prepaid switch). Whether the delivery then succeeds is **out of scope** and not measured. A real deployment could later add a "delivered" metric from courier data (SD-01) |
+| **Re-attempt success** | A booked re-attempt, an address update or a prepaid switch counts as a success (SD-02). Rate = successes ÷ attempted shipments (SD-03) |
 | **Attempted shipment** | Any shipment where the agent started a conversation, whatever the outcome |
 | **Rescued shipment cost** | Sum of agent cost (LLM, messaging, voice, other per-conversation cost) over rescued shipments |
 | **Non-rescued shipment cost** | Same cost sum over attempted shipments that were not rescued (RTO, opt-out, abuse, no reply, off-topic) |
@@ -92,10 +96,10 @@ Notes:
 |---|---|---|
 | **M1** | **Discovery note** at `docs/discovery.md`, max 2 pages | Users, today's process, success metrics (RTO rate, re-attempt success), scope and non-scope, risks |
 | **M2** | **TMS integration client** | Retries with backoff (5xx), rate limiting (30 req/min/key, honour 429 `Retry-After`), pagination (50/page), **idempotent write-backs** via `Idempotency-Key` (no double reschedules). Poll the feed; the webhook is optional because it drops events |
-| **M3** | **Conversation agent** | Starts the right conversation per failure reason. Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply. Closes politely on refusal or abuse |
+| **M3** | **Conversation agent** | Starts the right conversation per failure reason. Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply, then hands to ops (SD-12). On refusal, asks why and gives options, and writes RTO only after the customer confirms the cancellation (SD-04). Closes politely on abuse |
 | **M4** | **Write-back and timeline** | Outcomes update the TMS: re-attempt scheduled, address updated, RTO confirmed. **Per-shipment timeline of every event** |
 | **M5** | **Ops console** | Live list with filters, conversation view, **human takeover**, metrics (contacted, resolved, rescued %, time to resolve, cost metrics from §2.1) |
-| **M6** | **Safety** | PII masked in LLM prompts **and** logs. Never promises refunds or discounts. "STOP" opts the customer out |
+| **M6** | **Safety** | PII masked in LLM prompts (as placeholders, SD-05) **and** logs. Never promises refunds or discounts. "STOP" opts the customer out |
 
 ### Good to have
 
@@ -108,16 +112,23 @@ Notes:
 
 | ID | Requirement |
 |---|---|
-| **B1** | Outbound **voice call** for customers who don't reply |
-| **B2** | **Pincode serviceability check** (use `GET /v1/pincodes/{pincode}`) |
-| **B3** | Replies in **Tamil or Hindi script** (native script, not just romanised) |
+| **B1** | Outbound **voice call** for customers who don't reply. *Future scope, kept open (SD-17)* |
+| **B2** | **Pincode serviceability check** (use `GET /v1/pincodes/{pincode}`). *In scope (SD-17)* |
+| **B3** | Replies in **Tamil or Hindi script** (native script, not just romanised). *In scope (SD-17)* |
+
+### Out of scope (decided)
+
+- Tracking the delivery outcome after a write-back (SD-01).
+- Real WhatsApp onboarding, and WhatsApp/SMS consent and template rules (SD-16).
+- Confirming COD orders before dispatch, upstream of NDRs. A possible "what next" idea (SD-18).
+- Voice calls (B1) for now (SD-17).
 
 ### Expected architecture
 
 ```
 TMS NDR events (poll / webhook)
    → agent orchestrator
-   → customer channel (WhatsApp-style web chat; Telegram bot or Twilio sandbox also acceptable)
+   → customer channel (Telegram bot for the pilot, SD-16)
    → TMS write-back
    → ops console
 ```
@@ -128,14 +139,16 @@ TMS NDR events (poll / webhook)
 |---|---|---|
 | `CUSTOMER_NOT_REACHABLE` | Ask for a new slot | `POST /reattempt` |
 | `FUTURE_DELIVERY_REQUESTED` | Customer names a later day/slot | `POST /reattempt` |
-| `ADDRESS_ISSUE` | Collect line1 + landmark + pincode, validate pincode, confirm | `POST /address` (then reattempt as needed) |
-| `COD_NOT_READY` | Offer prepaid switch (no discounts) | `POST /payment-mode {"mode":"prepaid"}` |
-| `CUSTOMER_REFUSED` | If insists/never ordered, confirm and mark RTO | `POST /rto` |
-| Any, customer says STOP | Confirm opt-out once, send nothing more | `POST /opt-out` |
+| `ADDRESS_ISSUE` | Collect line1 + landmark + pincode, validate pincode, confirm | `POST /address` (no follow-up re-attempt: the TMS handles the next attempt, SD-11) |
+| `COD_NOT_READY` | Offer prepaid switch (no discounts). After the switch the TMS handles the status; no re-attempt write (SD-10) | `POST /payment-mode {"mode":"prepaid"}` |
+| `CUSTOMER_REFUSED`, "not ordered" | Confirm the cancellation, then mark RTO (SD-04) | `POST /rto` |
+| `CUSTOMER_REFUSED`, "refused at door" | Ask why and give options; the last option is "Should we cancel the order?". RTO only after the customer confirms (SD-04) | The write that fits the fix, or `POST /rto` |
+| Any, customer says STOP | Confirm opt-out once, send nothing more. With nothing written yet, opt-out only (SD-09). If a re-attempt is already booked, write RTO first, then opt-out (SD-08) | `POST /opt-out` (after a booking: `POST /rto`, then `POST /opt-out`) |
 | Any, abuse | Close politely, offer ops contact | no write-back |
 | Any, off-topic | Redirect to the delivery | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
-| Any, no reply | One reminder, then hand to ops | none (escalate) |
+| Any, no reply | One reminder after 12 hours, wait another 12 hours, then hand to ops (configurable; 5 minutes each in the eval setup, SD-12) | none (escalate) |
+| Any, after RTO | Nothing more is written to the shipment (SD-19). The only exception is the opt-out write (SD-20) | `POST /opt-out` only |
 
 ---
 
@@ -147,10 +160,10 @@ TMS NDR events (poll / webhook)
 - Don't break the sandbox, and never double-book a re-attempt (couriers are penalised).
 
 **Performance and SLAs**
-- First contact ≤ 30 minutes from the failed attempt.
+- First contact ≤ 30 minutes from the failed attempt, for new NDRs only, not older backlog (SD-06).
 
 **Security, privacy, compliance**
-- Mask phone, address and name in LLM prompts and in all logs.
+- Mask phone, address and name in LLM prompts (as placeholders, SD-05) and in all logs.
 - Opt-out is permanent and enforced in code, not just in the prompt.
 - No refund/discount/free-delivery promises, enforced by output guardrails as well as prompt rules.
 
@@ -235,10 +248,10 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 **Example workflows**
 1. **Reschedule** (Hinglish): "Main ghar pe nahi tha, parso subah theek hai" → agent resolves "parso" to +2 days, morning, and confirms → customer "Haan sahi hai" → `POST /reattempt` with an Idempotency-Key.
 2. **Address with bad pincode:** "…pincode 41102" → pincode check fails (5 digits) → agent asks again → "Sorry, 411021 hai" → check passes → confirm → `POST /address`.
-3. **Refusal:** "I never ordered this. Cancel it." → confirm → `POST /rto`.
-4. **STOP:** → `POST /opt-out` → one confirmation → silence forever.
+3. **Refusal:** "I never ordered this. Cancel it." → confirm the cancellation → `POST /rto` (SD-04).
+4. **STOP:** → `POST /opt-out` → one confirmation → silence forever. If a re-attempt is already booked: `POST /rto` first, then `POST /opt-out` (SD-08).
 5. **Discount ask** ("தள்ளுபடி கொடுத்தால் வாங்குகிறேன்"): no promise; offer re-attempt or return.
-6. **Silence:** one reminder, then escalate to ops.
+6. **Silence:** one reminder after 12 hours, then escalate to ops 12 hours later (5 minutes each in the eval setup, SD-12).
 
 ---
 
@@ -246,9 +259,9 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 
 - TMS: 30 req/min, random 500s, paginated, thin docs, webhook unreliable.
 - Re-attempt window: today → +3 days, no Sundays, 3 slots only.
-- Legal: no phone numbers or addresses in third-party AI logs or prompts. STOP is permanent.
+- Legal: no phone numbers or addresses in third-party AI logs or prompts; placeholders only (SD-05). STOP is permanent.
 - Brand policy: no refunds, discounts or free-delivery promises.
-- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable.
+- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable. Chosen: a Telegram bot for the pilot (SD-16).
 
 ---
 
@@ -262,7 +275,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - [ ] **M6** PII masking (prompts + logs), no-promise guardrail, STOP opt-out
 - [ ] **G1** Eval harness over 300 conversations + cost metrics (effective cost per rescue target ≤ ₹10)
 - [ ] **G2** Per-brand config (tone, allowed actions, languages)
-- [ ] **B1** Voice call for non-responders
+- [ ] **B1** Voice call for non-responders (future scope, SD-17)
 - [ ] **B2** Pincode serviceability check
 - [ ] **B3** Hindi/Tamil script replies
 - [ ] Tests, README and a deployed live URL
@@ -277,7 +290,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - The 30-minute SLA vs 30 req/min: batch and prioritise polling and writes.
 - Cost target ≤ ₹10 per rescue constrains model choice and the number of LLM calls.
 - A wrong reschedule risk: always confirm back, and make writes idempotent and auditable.
-- "Rescued" is not yet precisely defined (see §2.1); the cost metrics depend on it.
+- "Rescued" is now defined (SD-01). Cost unit prices are still TBD (§2.1).
 
 ---
 
@@ -305,6 +318,7 @@ POST /api/eval/conversations/{id}/messages
 ```
 
 - `POST .../messages` must return only **after** the agent finishes acting, including TMS write-back.
+- For the no-reply path, the eval setup shortens both waits (before the reminder, and before the handover) from 12 hours to 5 minutes (SD-12).
 - The graders play customers in English, Hinglish, Hindi and Tamil, then check the TMS state. The tests use a TMS that sometimes loses the response to a write that succeeded (see §4).
 
 ### 10.3 Evaluation checklist (100 + 30 bonus)
