@@ -57,6 +57,7 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 - **"I never ordered this"**: if the customer insists, mark RTO. Don't argue. Confirm the cancellation with the customer before writing RTO (SD-04).
 - **Refused at door**: don't go straight to RTO. Ask why and give options; the last option is "Should we cancel the order?" (SD-04).
 - **Abuse**: end politely, offer an ops contact, no write-back.
+- **Fallbacks** (SD-22): if the customer declines the main fix, offer the other allowed fixes, with cancellation last. After 3 failed tries on the same question, hand over to ops. If the customer replies after a hand-over, the agent picks up again unless a desk user has taken over. The ops contact comes from brand config.
 - **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
 - **STOP**: call the opt-out endpoint and never message the customer again.
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
@@ -76,6 +77,8 @@ The client wants cost per rescued shipment but did not define how to compute it.
 | **Rescued shipment** | A shipment where the agent's conversation ended in a successful TMS write-back that avoids RTO (re-attempt scheduled, address updated, or prepaid switch). Whether the delivery then succeeds is **out of scope** and not measured. A real deployment could later add a "delivered" metric from courier data (SD-01) |
 | **Re-attempt success** | A booked re-attempt, an address update or a prepaid switch counts as a success (SD-02). Rate = successes ÷ attempted shipments (SD-03) |
 | **Attempted shipment** | Any shipment where the agent started a conversation, whatever the outcome |
+| **First contact** | The opener is delivered: WhatsApp reports it delivered, or the eval hook returns it (SD-23) |
+| **Resolved** | The conversation reached a final outcome: rescued, RTO, opted out, abuse-closed, or closed in the TMS. Hand-overs to ops are reported separately as "escalated". Time to resolve runs from first contact, with "from failed attempt" reported alongside (SD-23) |
 | **Rescued shipment cost** | Sum of agent cost (LLM, messaging, voice, other per-conversation cost) over rescued shipments |
 | **Non-rescued shipment cost** | Same cost sum over attempted shipments that were not rescued (RTO, opt-out, abuse, no reply, off-topic) |
 | **Total cost** | Rescued shipment cost + Non-rescued shipment cost |
@@ -98,7 +101,7 @@ Notes:
 | **M2** | **TMS integration client** | Retries with backoff (5xx), rate limiting (30 req/min/key, honour 429 `Retry-After`), pagination (50/page), **idempotent write-backs** via `Idempotency-Key` (no double reschedules). Poll the feed; the webhook is optional because it drops events |
 | **M3** | **Conversation agent** | Starts the right conversation per failure reason. Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply, then hands to ops (SD-12). On refusal, asks why and gives options, and writes RTO only after the customer confirms the cancellation (SD-04). Closes politely on abuse |
 | **M4** | **Write-back and timeline** | Outcomes update the TMS: re-attempt scheduled, address updated, RTO confirmed. **Per-shipment timeline of every event** |
-| **M5** | **Ops console** | Live list with filters, conversation view, **human takeover**, metrics (contacted, resolved, rescued %, time to resolve, cost metrics from §2.1) |
+| **M5** | **Ops console** | Live list with filters, conversation view, **human takeover**, metrics (contacted, resolved, rescued %, time to resolve, cost metrics from §2.1). Desk users can't change a booked slot, and the no-promise guardrail applies to their messages too. The ops lead can also release another user's takeover and edit brand config (SD-24) |
 | **M6** | **Safety** | PII masked in LLM prompts (as placeholders, SD-05) **and** logs. Never promises refunds or discounts. "STOP" opts the customer out |
 
 ### Good to have
@@ -106,7 +109,7 @@ Notes:
 | ID | Requirement | Details |
 |---|---|---|
 | **G1** | **Eval harness** on the 300 sample conversations | Outcome accuracy against gold labels, plus the cost metrics from §2.1 |
-| **G2** | **Per-brand config** | Tone, allowed actions, languages |
+| **G2** | **Per-brand config** | Tone, allowed actions, languages (these set the opener languages only; the agent always replies in the customer's language, SD-25), ops contact (SD-22) |
 
 ### Optional enhancements
 
@@ -119,7 +122,7 @@ Notes:
 ### Out of scope (decided)
 
 - Tracking the delivery outcome after a write-back (SD-01).
-- Real WhatsApp onboarding, and WhatsApp/SMS consent and template rules (SD-16).
+- SMS, and collecting WhatsApp opt-in ourselves (WhatsApp Cloud API is the pilot channel, SD-16; customers are treated as opted in at checkout by their brand, SD-27).
 - Confirming COD orders before dispatch, upstream of NDRs. A possible "what next" idea (SD-18).
 - Voice calls (B1) for now (SD-17).
 
@@ -128,7 +131,7 @@ Notes:
 ```
 TMS NDR events (poll / webhook)
    → agent orchestrator
-   → customer channel (Telegram bot for the pilot, SD-16)
+   → customer channel (WhatsApp Cloud API for the pilot, SD-16)
    → TMS write-back
    → ops console
 ```
@@ -143,7 +146,7 @@ TMS NDR events (poll / webhook)
 | `COD_NOT_READY` | Offer prepaid switch (no discounts). After the switch the TMS handles the status; no re-attempt write (SD-10) | `POST /payment-mode {"mode":"prepaid"}` |
 | `CUSTOMER_REFUSED`, "not ordered" | Confirm the cancellation, then mark RTO (SD-04) | `POST /rto` |
 | `CUSTOMER_REFUSED`, "refused at door" | Ask why and give options; the last option is "Should we cancel the order?". RTO only after the customer confirms (SD-04) | The write that fits the fix, or `POST /rto` |
-| Any, customer says STOP | Confirm opt-out once, send nothing more. With nothing written yet, opt-out only (SD-09). If a re-attempt is already booked, write RTO first, then opt-out (SD-08) | `POST /opt-out` (after a booking: `POST /rto`, then `POST /opt-out`) |
+| Any, customer says STOP | Confirm opt-out once, send nothing more. With nothing written yet, opt-out only (SD-09). If a re-attempt is already booked, or the address or payment mode was already changed, write RTO first, then opt-out (SD-08, SD-21) | `POST /opt-out` (after any write: `POST /rto`, then `POST /opt-out`) |
 | Any, abuse | Close politely, offer ops contact | no write-back |
 | Any, off-topic | Redirect to the delivery | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
@@ -165,6 +168,7 @@ TMS NDR events (poll / webhook)
 **Security, privacy, compliance**
 - Mask phone, address and name in LLM prompts (as placeholders, SD-05) and in all logs.
 - Opt-out is permanent and enforced in code, not just in the prompt.
+- Raw customer data (messages, name, phone, address) is kept for the pilot plus 30 days, then deleted or irreversibly masked. Masked timelines, outcomes and cost records are kept (SD-26).
 - No refund/discount/free-delivery promises, enforced by output guardrails as well as prompt rules.
 
 **Multilingual**
@@ -261,7 +265,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - Re-attempt window: today → +3 days, no Sundays, 3 slots only.
 - Legal: no phone numbers or addresses in third-party AI logs or prompts; placeholders only (SD-05). STOP is permanent.
 - Brand policy: no refunds, discounts or free-delivery promises.
-- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable. Chosen: a Telegram bot for the pilot (SD-16).
+- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable. Chosen: WhatsApp through the WhatsApp Cloud API (SD-16). Business-started messages (opener, reminder) must use Meta-approved templates, only customers who opted in may be messaged (the brands collect opt-in at checkout, SD-27), and free text is allowed only within 24 hours of the customer's last message. Template wording and approval, and what happens when an opener can't be delivered, are SD-29 (proposed). Outside production, only allow-listed demo numbers are messaged (SD-28).
 
 ---
 
