@@ -1,6 +1,6 @@
 # Architecture: Dellivery NDR Rescue Agent
 
-**Status:** Approved by the project owner on 2026-12-24 (greenfield, nothing built yet). The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
+**Status:** Approved by the project owner on 2026-12-24 (greenfield, nothing built yet). Revised the same day after two review concerns, on polling (§6) and rate limiting (§3, §8, §12). The project owner approved the revision on 2026-12-24. The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
 **Source of requirements:** [`PROJECT_REQUIREMENTS.md`](PROJECT_REQUIREMENTS.md) (requirement IDs M1–M6, G1–G2, B1–B3) and [`docs/discovery.md`](docs/discovery.md).
 **Scope of this document:** system structure, components, data flows and key decisions. It does not cover API contracts, database schemas or code-level design.
 **Business decisions:** recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx. Entries marked *proposed* are not yet decided.
@@ -45,13 +45,13 @@ flowchart LR
     COMP["Reply composer<br/>language templates, output guardrail"]
     GATE["Outbound gate<br/>opt-out, takeover mode"]
     WB["Write-back<br/>outbox, idempotency, reconciliation"]
-    TC["TMS client<br/>per-key rate limiter, retry, pagination"]
+    TC["TMS client<br/>shared per-key rate limiter, retry, pagination"]
     COST["Cost meter"]
     API["HTTP API<br/>console, Telegram webhook, eval hooks"]
     RT["Realtime push (SSE)"]
   end
 
-  DB[("PostgreSQL<br/>NDRs, conversations, messages,<br/>timeline, outbox, cost")]
+  DB[("PostgreSQL<br/>NDRs, conversations, messages,<br/>timeline, outbox, cost,<br/>poll state, rate-limit windows")]
   LLM["Hosted LLM<br/>(placeholders, no raw PII)"]
   CH["Customer channel<br/>Telegram bot (pilot)"]
   CON["Ops console (browser)"]
@@ -95,8 +95,8 @@ flowchart LR
 
 | Component | Responsibility | Talks to |
 |---|---|---|
-| **TMS client** | The only path to the TMS. A token bucket per API key (30 req/min) with priority classes (customer-facing writes first, then first-contact work, then polling, then reconciliation reads). Part of each key's budget is kept free for customer-facing writes, including eval-hook writes (§4.5), so they don't wait behind polling. Honours `Retry-After`. Exponential backoff with jitter on 5xx, for reads as well as writes. Reads fail more often than writes, and 5xx responses count against the limit, so the budget allows 10–15% extra for read retries. Walks pagination. Attaches `Idempotency-Key` on writes. Keeps keys out of logs. | TMS |
-| **Ingestion** | Polls open NDRs on a schedule, deduplicates by `ndr_id`, stores new events and works out each one's first-contact deadline (`attempted_at` + 30 min). Polling is incremental (§6). A webhook event only triggers an earlier poll. Notices when an NDR closes in the TMS and ends its conversation. An NDR can stay open in the TMS after our write (address update, prepaid switch), so our own record of "handled" decides whether it needs work, not the TMS's open status (SD-10). Each NDR is a separate case. A new failure on a shipment arrives as a new NDR and is not linked to earlier ones (SD-07). | TMS client, DB, Scheduler |
+| **TMS client** | The only path to the TMS. A rate limiter per API key (30 req/min) with priority classes (customer-facing writes first, then first-contact work, then polling, then reconciliation reads). For our own TMS key the limiter's state is **kept in PostgreSQL**, not in process memory, because the web and worker processes share that key and a restart must not reset the count: each request first claims a slot in the key's current one-minute window, and lower classes may only use the window up to their own cap. A 429 from any process records `Retry-After` as a shared "blocked until" time, and every process waits for it. Part of each key's budget is kept free for customer-facing writes, including eval-hook writes (§4.5), so they don't wait behind polling. Exponential backoff with jitter on 5xx, for reads as well as writes. Reads fail more often than writes, and 5xx responses count against the limit, so the budget allows 10–15% extra for read retries. Walks pagination. Attaches `Idempotency-Key` on writes. Keeps keys out of logs. | TMS |
+| **Ingestion** | Polls open NDRs on a schedule, deduplicates by `ndr_id`, stores new events and works out each one's first-contact deadline (`attempted_at` + 30 min). Polling is incremental (§6), but the `ndr_id` cursor only saves requests: a background sweep and a count check (§6) catch anything the cursor misses. A webhook event only triggers an earlier poll. Only one poller runs at a time, enforced by a PostgreSQL advisory lock, so an overlapping deploy cannot double the polling. Notices when an NDR closes in the TMS and ends its conversation. An NDR can stay open in the TMS after our write (address update, prepaid switch), so our own record of "handled" decides whether it needs work, not the TMS's open status (SD-10). Each NDR is a separate case. A new failure on a shipment arrives as a new NDR and is not linked to earlier ones (SD-07). | TMS client, DB, Scheduler |
 | **Scheduler** | Durable timers stored in the DB: a first-contact queue ordered by time left to the deadline, the single reminder 12 hours after the opening message if there is no reply, escalation to the ops queue 12 hours after the reminder, and retries of pending writes. The 12-hour wait is configurable through an environment variable (added to `.env.example` when the scheduler is built). The eval setup uses 5 minutes for both waits (SD-12). | DB, Orchestrator |
 | **Conversation orchestrator** | Runs one conversation at a time per shipment (serialised per conversation). Picks the flow from the reason code and brand config. Moves the state machine (collect, then validate, then confirm back, then write, then close). Handles interrupts in any state: STOP, abuse, refusal, discount or refund request, off-topic. Hands control to a human on takeover. | Understanding, Domain rules, Write-back, Reply composer, DB |
 | **Understanding (NLU)** | Detects language and script (Unicode script first, the LLM for English vs Hinglish). Replaces PII with placeholders (§5.3). Calls the LLM for a structured intent and slots, validated against a schema. Catches STOP and clear abuse in code before any LLM call. STOP is an exact match on the word. Abuse uses a keyword list per language, with the LLM as backup for anything the list misses. Skips the LLM entirely for address text (§5.3). | LLM, Cost meter |
@@ -116,7 +116,7 @@ flowchart LR
 
 ### 4.1 NDR ingestion to first contact
 
-1. The poller reads open NDRs incrementally (§6): a full sweep at start-up, then only the pages after the highest `ndr_id` seen. A webhook `ndr.created` only triggers an earlier poll.
+1. The poller reads open NDRs incrementally (§6): a full sweep at start-up, then only the pages after the highest `ndr_id` seen, with a background sweep and a count check as safety nets. A webhook `ndr.created` only triggers an earlier poll.
 2. New `ndr_id`s are stored with a first-contact deadline. Duplicates are ignored.
 3. The scheduler picks NDRs in order of time left to the deadline. The 30-minute target applies only to new NDRs, those that arrive after start-up (SD-06). They come first. The older backlog is worked through after them in deadline order.
 4. The orchestrator opens a conversation. The opening language comes from `preferred_language`. The language is never guessed from the pincode (SD-14). When `preferred_language` is null (about 31% of events), the opener is in English, and the conversation switches to whatever the customer replies in (SD-15).
@@ -188,7 +188,7 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 - **Time limit on a turn:** each eval turn has a time limit of about 35 seconds, enough for one `Retry-After` wait (up to 33 s seen in the sandbox). Within it, write-back retries with the same key; the replayed response settles the outcome. A reconciliation read happens only if the retries run out. If the write is still unresolved at the limit, the reply says so honestly ("we're confirming your booking"), and the write stays pending for the ops queue. Writes on the caller's key get reserved budget in its rate-limiter bucket, so they rarely wait on a 429.
 - **No-reply path:** in the eval setup both waits (before the reminder, and from the reminder to the handover) are 5 minutes instead of 12 hours (SD-12), so the reminder and the handover to ops happen within a test run.
 - **Testing the lost-response path:** the sandbox never lost a response in our tests (0 of 40 writes), so this path is proven with our own fault-injecting TMS fake.
-- **The caller's TMS key** gets its own rate-limiter bucket. It is held **in memory only**, for as long as the conversation needs it. It is never stored in the database and never logged.
+- **The caller's TMS key** gets its own rate-limiter bucket. Both the key and the bucket are held **in memory only**, for as long as the conversation needs it. They are never stored in the database and never logged. This is the one in-memory limiter. Two graded requests on the same key that land on different processes could briefly overshoot, which the 429 and `Retry-After` handling absorbs. Our own key uses the shared limiter in §3.
 
 ---
 
@@ -206,6 +206,8 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 | **Write action (outbox)** | conversation, action type, payload, idempotency key, status (pending / sent / confirmed / reconciled / failed), attempt count | Belongs to a Conversation. Has Timeline events. |
 | **Timeline event** | awb, type, source (ingestion / agent / human / TMS), time, masked details | Append-only. Belongs to a Shipment. |
 | **Cost record** | conversation, component (LLM / message / voice), units, cost | Belongs to a Conversation. |
+| **Poll state** | cursor (highest `ndr_id` seen), last full sweep time, rolling sweep position, ordering-violation flag | One row. Not linked to other entities. |
+| **Rate-limit window** | key label (our own key only, never a customer's), window start, requests used per priority class, blocked-until time | One row per key per minute. Not linked to other entities. |
 | **Brand config (G2)** | brand, tone, allowed actions, languages | Applies to NDR events of that brand. |
 | **Ops user** | username, role (desk / ops lead) | Takes over Conversations. |
 
@@ -254,7 +256,7 @@ flowchart LR
 
 | Integration | Pattern | Notes |
 |---|---|---|
-| **TMS NDR feed** | Scheduled paginated polling (50 per page). Dedupe by `ndr_id`. Incremental: remember the highest `ndr_id` seen and read only the page(s) after it, plus one page back for safety. A full sweep runs only at start-up and occasionally, to catch anything missed. | The feed has no time filter or sort; only `status` and `awb` work (Q4, answered). `ndr_id` is ascending and new NDRs are added at the end. A full sweep of 2,000 open NDRs is 40 requests (about 80–110 s of budget); an incremental poll is about 2. A written NDR leaves the open feed, which shifts page boundaries, so we track the last `ndr_id`, not the open total. |
+| **TMS NDR feed** | Scheduled paginated polling (50 per page). Dedupe by `ndr_id`. **The `ndr_id` cursor is an optimisation, never the only way to find an NDR.** (1) *Cursor poll:* remember the highest `ndr_id` seen, read the pages after it plus one page back. Ids are compared by their numeric suffix, not as plain strings, so a width change such as 99999 to 100000 cannot break the order; an id that does not match the expected pattern forces a full sweep. (2) *Count check:* every page reports the open `total`. If it is higher than the number of open NDRs we know of, some are unseen, and a full sweep starts at once. (3) *Order check:* if any page shows an NDR with an `ndr_id` below the cursor that we have not stored, the ordering assumption is broken: the flag is set, the console shows an alert, and the cursor is no longer trusted until a full sweep finds nothing new on several runs in a row. (4) *Rolling background sweep:* a low-priority class reads a few pages each cycle and cycles through the whole feed, so every open NDR is re-checked about every 15 minutes at pilot scale (40 pages at about 3 requests a minute, about 10% of the budget). The interval is configurable. Also a full sweep at start-up. | The feed has no time filter or sort; only `status` and `awb` work (Q4). In the sandbox `ndr_id` was ascending and one NDR we created appeared at the end. That is a single observation, and whether production keeps that order is unknown (Q15), so the design does not depend on it. A missed NDR is found within one rolling-sweep cycle (about 15 minutes), which still leaves room inside the 30-minute first-contact target. A written NDR leaves the open feed, which shifts page boundaries, so we track the last `ndr_id`, not the open total. An incremental poll is about 2 requests; a full sweep of 2,000 open NDRs is 40 (about 80–110 s of budget). |
 | **TMS webhook** | Receiver triggers an earlier poll. It is never trusted as the only signal. | Drops events. How the webhook is authenticated is unknown (Q10). |
 | **TMS writes** | Outbox, then idempotent POST with retry, then reconciliation by shipment read. | Re-attempt rules (today to +3 days, no Sundays, three slots) are checked in code before sending. |
 | **TMS pincode check (B2)** | Format checked in code first (6 digits), then the pincode endpoint before every address write. Results cached per pincode. | A bad format never costs a TMS request. Caching saves rate-limit budget. Cache lifetime TBD. |
@@ -284,6 +286,8 @@ flowchart LR
 | TMS 429 | Honour `Retry-After`. The per-key limiter keeps us under 30 req/min in the first place. Priority classes keep customer-facing writes moving when the budget is tight. |
 | Lost write response | Same key on retry, then reconcile by shipment read (§4.3). |
 | Webhook drops events | Polling is the source of truth. |
+| Feed order is not what we assumed (an NDR appears below the cursor, or the open total exceeds what we know) | The count and order checks (§6) start a full sweep and raise a console alert. The rolling background sweep finds it anyway within one cycle. No NDR depends on the cursor alone. |
+| Restart, or two processes or instances at once, while the rate limit is in force | The window counts and `Retry-After` block are in PostgreSQL, so a restart does not reset the budget and the web and worker processes share one count. An advisory lock keeps a single poller running. |
 | Our process restarts | All state lives in PostgreSQL: conversations, timers, outbox. Pending writes and due timers resume on start-up. The exception is eval-hook conversations: the grader's key is held only in memory, so it is gone after a restart. Graded turns are synchronous, so this matters only if the restart happens mid-turn. |
 | LLM error, timeout or invalid output | One retry, then a clarifying-question template. The conversation never stalls and no write happens on unvalidated data. |
 | Two actors on one conversation (agent and human) | Each conversation is processed one turn at a time. Takeover switches the mode atomically, so the agent cannot reply after a human takes over. |
@@ -292,9 +296,9 @@ flowchart LR
 
 ## 9. Scalability and performance
 
-- **The binding constraint is the TMS rate limit** (30 req/min per key), not our compute. The design reduces TMS calls: no TMS call for first contact, incremental polling (about 2 requests per poll instead of 40 for a full sweep), pincode format checks in code and cached serviceability checks, reconciliation reads only when a result is unclear, and priority scheduling.
+- **The binding constraint is the TMS rate limit** (30 req/min per key), not our compute. The design reduces TMS calls: no TMS call for first contact, incremental polling (about 2 requests per poll instead of 40 for a full sweep, plus about 3 requests a minute for the background sweep), pincode format checks in code and cached serviceability checks, reconciliation reads only when a result is unclear, and priority scheduling.
 - **Pilot scale** (about 2,000 NDRs per sandbox key) fits on one instance with one PostgreSQL database.
-- **Path to more scale**, only if needed: run several web instances behind a load balancer; move the rate limiter and per-conversation locks to a shared store (Redis or PostgreSQL); split the worker into its own process pool; use several TMS keys or a higher negotiated limit (TBD with TMS Engineering).
+- **Path to more scale**, only if needed: run several web instances behind a load balancer; move the per-conversation locks to a shared store (PostgreSQL, or Redis if contention grows), since the own-key rate limiter is already shared through PostgreSQL; split the worker into its own process pool; use several TMS keys or a higher negotiated limit (TBD with TMS Engineering).
 - **Cost** (≤ ₹10 per rescue) is managed by design. Templates cover fixed turns, there is about one small-model call per customer turn, static prompt parts are cached, and the cost meter tracks cost per conversation so the G1 eval can check the target before go-live.
 
 ---
@@ -348,7 +352,7 @@ flowchart LR
 |---|---|---|---|
 | Who controls the conversation | Deterministic state machine. The LLM only extracts intent and slots. | Autonomous LLM agent with TMS tools | Guarantees confirm-before-write, one reminder, STOP and no double booking. Cheaper and testable. Trade-off: less flexible with unusual phrasing, which the hidden test conversations may expose. Mitigated by the G1 eval. |
 | How replies are written | Per-language templates, with LLM phrasing only where templates don't fit, always through the guardrail | An LLM-generated reply every turn | Cost, safety, and correct native script (B3). Trade-off: replies sound less natural. |
-| How NDRs come in | Polling as source of truth, webhook as a hint. Polling is incremental by last `ndr_id` | Webhook only; a full sweep every poll | The webhook drops events, and the feed has no time filter. Incremental polling costs about 2 requests instead of 40. Trade-off: it relies on new NDRs being added at the end, so an occasional full sweep catches anything missed. |
+| How NDRs come in | Polling as source of truth, webhook as a hint. Cursor by last `ndr_id` for cheap polls, backed by a count check, an order check and a rolling background sweep | Webhook only; a full sweep every poll; cursor alone | The webhook drops events, and the feed has no time filter. The cursor costs about 2 requests instead of 40, but the order of ids was seen only once in the sandbox, so it cannot be the only mechanism. Trade-off: about 10% of the request budget goes to the background sweep, and a missed NDR can be up to one sweep cycle late. |
 | How writes are made | Outbox, stable idempotency key (includes a payload hash), reconcile by read | Call and retry directly | Survives crashes and lost responses without double booking. Trade-off: more steps and states to track. |
 | Slot change after booking | Not allowed. One re-attempt write per NDR (SD-13) | Allow one change with a new key | A second write overwrites the slot but leaves two booking entries in the TMS timeline, which graders may read as a double booking. Trade-off: a customer who wants a new slot is handed to ops. |
 | Eval-hook writes with an unclear result | Time limit of about 35 s per turn: retry with the same key, then a reconciliation read, then an honest "confirming" reply | Retry later in the background; no limit | Graders check TMS state right after the turn returns. Trade-off: a rare unresolved write is reported as pending instead of finished. |
@@ -356,7 +360,7 @@ flowchart LR
 | Address parsing | Code plus confirm-back. No LLM. | LLM extraction on masked text | Legal rule on addresses. Trade-off: brittle on messy input, which confirm-back and re-asking mitigate. |
 | Opt-out enforcement | Suppression list in the outbound gate, per contact | Prompt instruction, or per shipment only | Must be permanent and enforced in code. Exact scope (per contact or per brand) is Q8. |
 | Deployment shape | Modular monolith plus PostgreSQL | Microservices; serverless; Redis/Celery | Small team, pilot scale, one rate-limit domain, long-running timers. Trade-off: scaling out later needs a shared limiter and locks. |
-| Rate limiting | In-process token bucket per TMS key with priority classes | Shared Redis limiter | Enough on one instance. Moves to a shared store only when we scale out. |
+| Rate limiting | Window counter per own TMS key in PostgreSQL, with priority classes and a shared `Retry-After` block. In-memory bucket only for grader keys | In-process token bucket for every key; Redis limiter | Web and worker are separate processes sharing one key, and a restart or overlapping deploy would reset an in-memory count and cause 429s. At 30 requests a minute one small database write per request costs nothing, and no new service is needed. Trade-off: the TMS client depends on the database. The window is assumed to be a fixed clock-minute window, as seen in the sandbox, so caps keep a margin below 30. |
 | Realtime updates | SSE | WebSockets; client polling | Server-to-browser push is all we need. Simpler. |
 | Customer channel | Telegram bot behind a channel adapter (SD-16) | Web chat; real WhatsApp Business | Decided by the client. It reaches the customer's phone directly, and WhatsApp onboarding is out of scope. Trade-off: the customer must start the bot once. The adapter keeps WhatsApp and voice open for later. |
 | Opening language when unknown | English, then switch to whatever the customer replies in (SD-15) | Region from pincode (rejected, SD-14); always ask | A guess from the pincode is not allowed. A wrong first language costs one message. |
@@ -384,7 +388,7 @@ flowchart LR
 | Q1 | Unit prices for LLM tokens, messages and voice minutes (requirements §2.1). *"Rescued" itself is answered by SD-01.* | Cost meter, metrics, model choice |
 | Q2 | *Answered by SD-05:* placeholders may go to a third-party LLM, real values may not. Still open: is a zero-data-retention agreement with the LLM provider needed for production? | LLM provider |
 | Q3 | How does a customer receive the Telegram start link in a real rollout (SMS, the brand's order message)? | Channel adapters, time to first contact |
-| Q4 | *Answered:* the feed has no time filter or sort; `ndr_id` is ascending, so we poll incrementally by last `ndr_id` (§6). | Ingestion |
+| Q4 | *Answered:* the feed has no time filter or sort. In the sandbox `ndr_id` was ascending, so we poll by last `ndr_id` as a cheap first step, backed by checks (§6, Q15). | Ingestion |
 | Q5 | *Answered by SD-12:* reminder 12 hours after the opening message, handover to ops 12 hours after the reminder. Configurable; 5 minutes each in the eval setup. | Scheduler |
 | Q6 | *Answered by SD-13:* no slot change after a booking. | Write-back rules |
 | Q7 | *Answered by SD-11:* no re-attempt after an address update; the TMS handles the next attempt. | Address flow |
@@ -395,3 +399,4 @@ flowchart LR
 | Q12 | Hosting choice and uptime commitment for the live instance | Deployment |
 | Q13 | *Partly answered by SD-12:* the eval setup shortens both waits to 5 minutes. Still open: the hooks only return messages in reply to a request, so how does a grader see a reminder the agent sends on its own? | Scheduler, eval hooks |
 | Q14 | *Answered by SD-09:* STOP before anything is written writes the opt-out only. | STOP flow |
+| Q15 | Does production guarantee that new NDRs get a higher `ndr_id` than every existing one, across all brands and for late or back-filled events? Ask TMS Engineering. The design does not depend on the answer, but it sets how often the background sweep must run. | Ingestion, sweep interval |
