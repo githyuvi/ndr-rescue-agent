@@ -38,10 +38,10 @@ Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 - Write-back with a per-shipment timeline.
 - An ops console with filters, takeover and metrics.
 - Safety: PII masking, no promises, STOP.
+- WhatsApp Cloud API as the customer channel (SD-16).
 - Stretch goals: eval harness, per-brand config, voice, pincode check, native-script replies.
 
 **Out of scope:**
-- Real WhatsApp Business onboarding (a web chat stands in).
 - Refunds, discounts or any concession.
 - Courier-side changes and brand-facing dashboards.
 - Payment processing (the TMS sends the link).
