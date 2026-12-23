@@ -28,6 +28,15 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-18 | Confirming COD orders before dispatch | Client | Decided |
 | SD-19 | No writes after RTO | Ops Head | Decided |
 | SD-20 | Opt-out write after RTO | Ops Head | Decided |
+| SD-21 | STOP after an address update or prepaid switch | Ops Head | Decided |
+| SD-22 | Fallbacks and hand-over to ops | NDR Desk Lead | Decided |
+| SD-23 | When "first contact" and "resolved" happen | Ops Head | Decided |
+| SD-24 | What desk users may do from the console | Ops Head | Decided |
+| SD-25 | Brand language list vs the customer's language | Ops Head | Decided |
+| SD-26 | How long raw customer data is kept | Client (legal rule) | Decided |
+| SD-27 | WhatsApp opt-in | Client | Decided |
+| SD-28 | Which phone numbers the pilot and demo may message | Client (legal rule) | Decided |
+| SD-29 | WhatsApp template wording and undeliverable openers | Client | Proposed |
 
 ---
 
@@ -153,10 +162,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `ARCHITECTURE.md` §4.1, §12.
 
 ### SD-16: Customer channel
-- **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
+- **Date:** 2026-12-24 (changed the same day). **Stakeholder:** Client. **Status:** Decided.
 - **Question asked:** Do we onboard real WhatsApp, and what channel does the pilot use?
-- **Decision (stakeholder reply):** Real WhatsApp onboarding is future scope and out of scope now, and so are WhatsApp/SMS consent and template rules. We will build a Telegram bot as the pilot channel.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §6, §12, §13, §14 Q3.
+- **Decision (stakeholder reply, current):** The pilot channel is **WhatsApp, through the WhatsApp Cloud API**, set up by following the WhatsApp Cloud API onboarding guide (Meta app, business portfolio, phone number, system-user token, webhook). This replaces the Telegram bot.
+- **Earlier decision (superseded on 2026-12-24):** Real WhatsApp onboarding was future scope, and so were WhatsApp/SMS consent and template rules; a Telegram bot was to be the pilot channel.
+- **Consequences:** WhatsApp only lets a business start a conversation with a Meta-approved template, and only with a customer who has opted in. Outside the 24-hour window after the customer's last message, only templates can be sent. So the opener and the reminder are templates, and template and opt-in rules are no longer out of scope. Who holds the opt-in is SD-27, which numbers may be messaged is SD-28, and who writes and approves the templates is SD-29 (proposed). The Telegram start link is gone, which answers `ARCHITECTURE.md` Q3.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §4.1, §4.4, §5.1, §5.3, §6, §7, §8, §9, §10, §11, §12, §13, §14; `docs/discovery.md` §4; `docs/hld/HLD.md`.
 
 ### SD-17: Optional enhancements in scope
 - **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
@@ -185,3 +196,85 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a), so SD-08 and the client's STOP rule both hold.
 - **Decision (stakeholder reply):** (a). After RTO, the opt-out write is allowed. Nothing else is.
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §3 outcome table; `ARCHITECTURE.md` §3 (Write-back), §4.4, §13 A7.
+
+### SD-21: STOP after an address update or prepaid switch
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** SD-08 covers STOP after a re-attempt booking (write RTO, then opt-out), and SD-09 covers STOP before any write (opt-out only). What happens when the customer sends STOP after we have already updated the address or switched to prepaid?
+- **Context and evidence:** After either write the NDR stays open and the TMS makes the next attempt itself (SD-10, SD-11). Opt-out does not cancel a planned delivery (sandbox test T1). The TMS refuses an RTO after an opt-out (409), so if RTO is wanted it must come first, as in SD-08. A conversation that ends in RTO is not counted as rescued (SD-01).
+- **Options:** (a) opt-out only: the fix stands and contact stops; (b) RTO then opt-out, the same as SD-08.
+- **Recommendation:** (b), for consistency with SD-08: in both cases a delivery attempt is still planned for a customer who asked to be left alone. Cost: the earlier rescue is lost. If the Ops Head's reason for SD-08 was specific to bookings, (a) is the better fit.
+- **Decision (stakeholder reply):** Recommendation accepted: (b). After an address update or a prepaid switch, STOP writes RTO first, then opt-out, as in SD-08.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 outcome table; `ARCHITECTURE.md` §3 (Write-back), §4.4, §13 A7; `docs/hld/HLD.md` §3.6.
+
+### SD-22: Fallbacks and hand-over to ops
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** (a) What does the agent offer when the customer declines the main fix (for example, refuses prepaid for COD_NOT_READY, or says the address is already correct)? (b) How many failed tries on the same question (unclear replies, a pincode that keeps failing) before the agent hands over to ops? (c) If the customer replies after a hand-over, does the agent pick up again? (d) Which ops contact do customers get when the agent closes after abuse or hands over?
+- **Context and evidence:** No gold sample covers a declined prepaid offer. The 6 COD_NOT_READY samples that aren't `prepaid` are all discount asks. 11 gold address samples start with a bad pincode and succeed on the second try. SD-12 hands over after no reply but says nothing about a late reply. The client rule says "offer an ops contact" but gives none.
+- **Options:** (a) offer the other allowed fixes that fit (for a declined prepaid offer, a re-attempt with COD in the date window), with cancellation always last (as SD-04); or hand over at once. (b) 2, 3 or 5 tries. (c) resume, or leave it to the desk. (d) one Dellivery NDR desk contact per brand in brand config, or one global contact.
+- **Recommendation:** (a) offer the other allowed fixes, cancel last; (b) 3 tries on the same question, then hand over with a "a team member will contact you" message; (c) resume if no desk user has taken the conversation over, because a late reply is the best chance of a rescue; (d) one contact per brand in brand config, with a clearly fake placeholder in the demo.
+- **Decision (stakeholder reply):** Recommendation accepted, all four parts: (a) offer the other allowed fixes, with cancellation last; (b) hand over after 3 failed tries on the same question; (c) resume after a late reply unless a desk user has taken over; (d) one ops contact per brand in brand config, with a clearly fake placeholder in the demo.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; `ARCHITECTURE.md` §3 (Conversation orchestrator), §4.4; `docs/hld/HLD.md` §2.4, §2.5, §3.2, §3.5, §4.13.
+
+### SD-23: When "first contact" and "resolved" happen
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** Two targets need a clock start and stop that no one has defined. (a) Time to first contact (≤ 30 min, SD-06): when does first contact happen? (When this was asked the channel was Telegram, which can't message a customer until they start the bot; SD-16 has since changed to WhatsApp.) (b) Median time to resolve (< 2 hours): which outcomes count as "resolved", and when does the clock start?
+- **Context and evidence:** Through the eval hooks the opener is delivered at once. On WhatsApp, the platform reports each message as sent, delivered, read or failed. The metric outcomes are listed in `docs/hld/HLD.md` §2.4.
+- **Options:** (a) start link issued (Telegram only); opener delivered; or both. (b) resolved = any final outcome, or final outcomes other than hand-over to ops; start = failed attempt, or first contact.
+- **Recommendation:** (a) headline metric = opener delivered, because that is when the customer is actually reached (on Telegram, also report link issued). (b) resolved = rescued, RTO, opted out, abuse-closed or closed in the TMS, with hand-overs reported separately as "escalated" so they can't make the number look better; clock from first contact, with "from failed attempt" reported alongside.
+- **Decision (stakeholder reply):** Recommendation accepted, without the Telegram part (the channel is now WhatsApp, SD-16). (a) First contact = the opener is delivered: WhatsApp reports it `delivered`, or the eval hook returns it. There is no "link issued" metric. (b) As recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1, §5.2; `docs/hld/HLD.md` §3.1, §4.4 (Metrics), §5.1.
+
+### SD-24: What desk users may do from the console
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** (a) After a takeover, may a desk user change a booked slot? SD-13 rules it out for the agent; ARCHITECTURE.md A7 sends change requests "to a human". (b) What can the ops lead role do that the desk role can't? (c) Should the no-promise guardrail block desk messages too?
+- **Context and evidence:** A second re-attempt write leaves two booking entries in the TMS timeline, which may read as a double booking (SD-13). SD-19 already blocks writes after RTO for humans as well. The client rule "never offer discounts" doesn't limit itself to the agent.
+- **Options:** (a) the ledger refuses a second re-attempt for everyone, and the desk handles it outside our system; or allow one desk-made change. (b) no difference; or the ops lead can also release another user's takeover and edit brand config. (c) block; warn only; no check.
+- **Recommendation:** (a) refuse for everyone, consistent with SD-13. (b) ops lead can also release another user's takeover and edit brand config; both roles see all metrics. (c) block, show the reason, and let the user rephrase.
+- **Decision (stakeholder reply):** Recommendation accepted: (a) the ledger refuses a second re-attempt for everyone, and the desk handles slot changes outside our system; (b) the ops lead can also release another user's takeover and edit brand config, and both roles see all metrics; (c) the guardrail blocks desk messages too, shows the reason, and lets the user rephrase.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (M5); `ARCHITECTURE.md` §3 (Write-back), §4.4, §7, §13 A7; `docs/hld/HLD.md` §3.4 (L2), §3.7, §4.4, §6 (T10).
+
+### SD-25: Brand language list vs the customer's language
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** G2 lets each brand configure its languages. If a customer writes in a language the brand doesn't list, which language does the agent reply in?
+- **Context and evidence:** The client's main ask is to reach customers "in their language". G2 adds per-brand languages but doesn't say what they limit.
+- **Options:** (a) reply in the customer's language anyway; the brand list only sets the opener languages; (b) reply in the brand's first listed language.
+- **Recommendation:** (a), because it keeps the client's main ask.
+- **Decision (stakeholder reply):** Recommendation accepted: (a). The agent replies in the customer's language; the brand's list only sets the opener languages.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (G2); `ARCHITECTURE.md` §3 (Domain rules); `docs/hld/HLD.md` §4.9 (brand config), §5.1.
+
+### SD-26: How long raw customer data is kept
+- **Date:** 2026-12-24. **Stakeholder:** Client (legal rule). **Status:** Decided.
+- **Question asked:** We store raw customer messages, names, phone numbers and addresses (encrypted, desk access only). How long may we keep them?
+- **Context and evidence:** SD-05 covers what reaches the AI, not what we store. Metrics and the timeline only need masked data.
+- **Options:** (a) keep for the pilot plus 30 days, then delete or irreversibly mask raw PII while keeping masked timelines, outcomes and cost records; (b) keep for the pilot only; (c) keep with no limit.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** Recommendation accepted: (a). Raw PII is kept for the pilot plus 30 days, then deleted or irreversibly masked. Masked timelines, outcomes and cost records are kept.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §4; `ARCHITECTURE.md` §5.3, §7; `docs/hld/HLD.md` §3.9, §5.1.
+
+### SD-27: WhatsApp opt-in
+- **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
+- **Question asked:** WhatsApp lets a business start a conversation only with customers who have opted in to its messages. Who holds that opt-in for NDR customers?
+- **Context and evidence:** The NDR feed has no opt-in field. Collecting opt-in ourselves would need another channel first (SMS), which is out of scope.
+- **Options:** (a) the brands collect WhatsApp opt-in at checkout, and we treat pilot NDR customers as opted in; (b) we collect opt-in ourselves first.
+- **Recommendation:** (a), as a pilot assumption to confirm before any real customer is messaged.
+- **Decision (stakeholder reply):** (a). Assume opt-in was given at checkout.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (out of scope), §7; `ARCHITECTURE.md` §3 (Channel adapters), §6, §13 A6, §14 Q3.
+- **Note:** this entry first also asked about template wording and undeliverable openers. Those parts were not answered and moved to SD-29.
+
+### SD-28: Which phone numbers the pilot and demo may message
+- **Date:** 2026-12-24. **Stakeholder:** Client (legal rule). **Status:** Decided.
+- **Question asked:** The sandbox NDR events carry made-up 10-digit phone numbers, but a random Indian mobile number can belong to a real person. Which numbers may our WhatsApp number message during the pilot and the demo?
+- **Context and evidence:** Meta's test phone number can only send to a few recipient numbers added in the dashboard. A registered business number has no such limit, so the protection would disappear when we move off the test number.
+- **Options:** (a) outside production, send only to an allow-list of team-owned demo numbers: the console assigns a demo number to a conversation, and NDR phone numbers are never used; (b) send to the NDR phone numbers.
+- **Recommendation:** (a), enforced in code by the outbound gate, not only by Meta's test-number limit.
+- **Decision (stakeholder reply):** (a), an allow-list. The project owner puts their own number on it. The numbers live only in `.env` (`WHATSAPP_RECIPIENT_ALLOWLIST`), never in the repo.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §7; `ARCHITECTURE.md` §3 (Outbound gate), §5.1, §6, §7, §13 A6; `docs/hld/HLD.md` §2.2 (I9), §3.1, §4.2, §4.4, §4.13.
+
+### SD-29: WhatsApp template wording and undeliverable openers
+- **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Proposed.
+- **Question asked:** (a) Business-started messages (the opener and the reminder) must use templates that Meta approves in advance. Who writes and approves the wording in English, Hinglish, Hindi and Tamil, and in which template category? (b) What happens when the opener can't be delivered (the number is not on WhatsApp, or the send fails)?
+- **Context and evidence:** Split out of SD-27, whose opt-in part is decided. Templates take time for Meta to review, so they are on the critical path for a live demo. The no-discount rule applies to template wording too. Today the desk phones customers it can't reach.
+- **Options:** (a) we draft and the NDR Desk Lead reviews, in the utility category; or the client writes them. (b) hand over to ops at once so the desk can call; or retry later.
+- **Recommendation:** (a) we draft one opener per reason code plus one reminder and one desk follow-up, in all four languages, in the utility category, reviewed by the NDR Desk Lead; (b) hand over to ops at once, with reason `undeliverable`.
+- **Decision (stakeholder reply):** Not yet decided. Until it is, the design follows the recommendation.
+- **Applied in:** proposed in `ARCHITECTURE.md` §3 (Reply composer, Channel adapters), §4.1, §8; `docs/hld/HLD.md` §2.4, §3.1, §4.2.
