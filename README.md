@@ -9,8 +9,10 @@ An agent which solves the RTO (return-to-origin) problem for Delhivery by rescui
 ```bash
 cp .env.example .env              # then fill in real values; never commit .env
 scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations; safe to rerun
+.venv/bin/python -m app.cli seed-brands   # default brand settings
 scripts/test-unit.sh              # unit tests, lint and import rules
 scripts/test-integration.sh       # needs the database from setup.sh
+scripts/smoke-llm.sh              # optional: a few real, synthetic DeepSeek calls (uses LLM_API_KEY)
 scripts/server.sh start           # web and worker do not exist yet, so both are skipped for now
 scripts/server.sh stop --db       # stops the project database
 ```
@@ -63,7 +65,10 @@ Demo-only accounts with fake credentials.
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
 | Phase 03: TMS client | ✅ | Tested against a fake TMS only; the real sandbox has not been called |
-| Phases 04–12 | ⬜ | LLM gateway, write-back, channels, conversation engine, APIs, worker, frontend, verification; nothing runs end to end yet |
+| Phase 04: LLM gateway | ✅ | DeepSeek checked with 5 synthetic messages; Gemini not tried against the real API; accuracy on hard messages unmeasured |
+| Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
+| Phase 06: channels and outbound | ✅ | Web chat and eval providers, templates in 4 languages, send gate; wording awaits native-speaker review ([list](docs/wording-review.md)) |
+| Phases 07–12 | ⬜ | Conversation engine, APIs, worker, frontend, verification; nothing runs end to end yet |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
@@ -87,3 +92,5 @@ Demo-only accounts with fake credentials.
 | 2026-12-24 | Claude Code (Opus 5.6) | Checked the LLD against the requirements, gold samples, sandbox logs and the live DeepSeek API; wrote the development plan (`docs/development/`) and `docs/deviations.md`; proposed SD-32 | Ran the `/engineering-executor` skill; chose PostgreSQL 18 and supplied the DeepSeek key in `.env` | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 00–03 (foundation, data layer, domain rules and code understanding, TMS client) with unit and integration tests; added DEV-015 to DEV-019 and proposed SD-33 and SD-34; updated `.env.example` and this README | Asked for phases 0–3 to be executed with subagents | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Recorded SD-33 and SD-34; added the rule that sends "don't message me, call me" to the desk, with tests and design doc updates | Decided SD-33 (clear insults only) and SD-34 (route to ops) | Pending review by Yuvraj Singh |
+| 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 04–06 (LLM gateway, jobs and write-back, channels and outbound, including customer wording in 4 languages) with tests; added DEV-020 to DEV-022, proposed SD-35 to SD-40 | Asked for phases 4–6 with subagents; decided SD-32; approved DEV-007, 008 and 011 | Pending review by Yuvraj Singh |
+| 2026-12-24 | Claude Code (Sonnet 5.6) | Recorded SD-41 (STOP opts out only) and applied it to the requirements, design docs and two code files | Decided SD-41, replacing SD-08 and SD-21; SD-40 closed | Pending review by Yuvraj Singh |

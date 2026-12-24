@@ -117,9 +117,7 @@ class TurnResult:
 
 class StopPlan(BaseModel):
     created_at: datetime
-    rto_needed: bool | None             # None until in-flight fixes have settled
-    steps_done: list[Literal["rto","opt_out"]] = []
-    rto_refused_opted_out: bool = False
+    steps_done: list[Literal["opt_out"]] = []
 ```
 
 ## 2. Method signatures
@@ -142,7 +140,6 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision: ...             # pu
 def decide_after_write(ctx: TurnContext, results: Sequence[WriteResult], *, live: bool) -> Decision: ...  # pure
 def initial_flow(reason: ReasonCode, remark: str | None, brand: BrandConfig) -> tuple[Flow, Draft]: ...
 def opener_language(preferred: str | None, brand_languages: Sequence[Language]) -> Language: ...
-def compute_stop_plan(writes: WritesSummary) -> StopPlan: ...
 
 class LeaseManager:
     async def acquire(self, conversation_id: str, owner: str, *, wait: Deadline | None) -> LeaseGrant: ...
@@ -254,7 +251,7 @@ llm_allowed(ctx) = flow != ADDRESS
 2. After the commit, call `OutboundGate.send(message_id)` for each new message, in order. The gate reads opt-out and mode fresh (I3).
 3. A retryable send error enqueues `send_message` (04). A crash between steps 1 and 2 is recovered by the maintenance sweep (04 §3.5).
 
-### 3.6 STOP (HLD §3.6, SD-08, SD-09, SD-20, SD-21)
+### 3.6 STOP (HLD §3.6, SD-09, SD-20, SD-41)
 
 **Fast path when the message is stored (D6).** When an inbound text matches the exact STOP rule (06 §3.3), the transaction that stores it (09 §3.5) also sets `customer_contact.opted_out = true`. From that commit on, the gate blocks every message to that contact except the one STOP confirmation, including replies that were composed before the STOP arrived.
 
@@ -262,31 +259,18 @@ llm_allowed(ctx) = flow != ADDRESS
 ```text
 decide, Sig.Stop:
   if state == STOPPING or contact already opted out and a stop_confirm was sent: Decision(no change)
-  plan = compute_stop_plan(ctx.writes)
+  plan = StopPlan(now)                      # opt-out only, never an RTO (SD-41)
   Decision(state STOPPING, stop_plan = plan, suppress_contact = True,
            replies = [stop_confirm], jobs = [stop_plan job], timeline = [OPTED_OUT])
 
-compute_stop_plan(w):
-  if w.applied(RTO):                       → rto_needed = False           # SD-20: opt-out only
-  elif w.any_fix_applied():                → rto_needed = True            # SD-08, SD-21
-  elif w.any_fix_in_flight():              → rto_needed = None            # decide once they settle
-  else:                                    → rto_needed = False           # SD-09: opt-out only
 ```
 
 **`advance_stop_plan` (under the lease; run inline after the STOP turn and then by the `stop_plan` job):**
 ```text
 plan = conv.stop_plan
-if plan.rto_needed is None:
-    for each in-flight fix write: writeback.execute(w, deadline)          # same key, safe to repeat
-    if any still pending: live → Requeue(30 s); eval → needs_ops('stop_unsettled'), stop
-    plan.rto_needed = writes.any_fix_applied()
-if plan.rto_needed and 'rto' not in steps_done:
-    h = writeback.request(rto, reason = 'customer_opted_out')            # L3 allows it, L5 dedupes
-    r = writeback.execute(h)
-    Pending → wait (live: write_retry job settles it, then the stop_plan job runs again)
-    Rejected('OPTED_OUT') → plan.rto_refused_opted_out = True; needs_ops('stop_rto_refused')  # HLD §3.6.5
-    else → steps_done += 'rto'
-if rto finished (or not needed) and 'opt_out' not in steps_done:          # L4: opt_out after rto is final
+if an rto the customer confirmed earlier is still in flight:      # SD-20: opt-out goes after it
+    writeback.execute(it, deadline); if still pending: live → Requeue(30 s); eval → needs_ops('stop_unsettled'), stop
+if 'opt_out' not in steps_done:
     execute opt_out; Pending → wait; Confirmed/Reconciled/Rejected → steps_done += 'opt_out'
 if 'opt_out' done: state CLOSED, outcome opted_out, resolved_at = now
 ```
@@ -338,6 +322,7 @@ ask_again(ctx, prefix):     tries[q] += 1; if tries[q] >= 3: return handover(tri
 | `non_text` | `NonText` |
 | `u.confidence < 0.5` | `Unclear` [Prop, HLD §4.8] |
 | `u.intent = stop` | `Stop` (LLM backup) |
+| `u.intent = callback_request` | `CallbackRequest` (LLM backup, SD-34) |
 | `u.intent = abuse` | `Abuse` (LLM backup) |
 | `cancel_order` / `not_ordered` | `Cancel(not_ordered = intent == not_ordered)` |
 | `discount_or_refund` | `Discount` (details in `u.schedule` are still used) |
@@ -467,19 +452,19 @@ If the grader's key is missing (after a restart):
 
 ## 5. Dependencies
 
-Internal: `app.understanding` (rules, masker, gateway), `app.domain` (dates, address, pincode, brands), `app.writeback`, `app.outbound` (composer, gate), `app.channels` (capabilities), `app.jobs.queue`, `app.recorder`, `app.db.repos`, `app.tms` (factory). `decide()`, `decide_after_write()`, `compute_stop_plan()`, `initial_flow()` and `opener_language()` import only `app.core`, `app.domain` and the flow tables.
+Internal: `app.understanding` (rules, masker, gateway), `app.domain` (dates, address, pincode, brands), `app.writeback`, `app.outbound` (composer, gate), `app.channels` (capabilities), `app.jobs.queue`, `app.recorder`, `app.db.repos`, `app.tms` (factory). `decide()`, `decide_after_write()`, `initial_flow()` and `opener_language()` import only `app.core`, `app.domain` and the flow tables.
 
 ## 6. Test plan
 
 **Table-driven tests of `decide`** (pure, no database). Each case is `(context fixture, observation) → expected decision`, in YAML under `tests/unit/decide/`:
 - Every flow × every state × every signal, so `NoTransition` is impossible (a generated coverage test asserts every pair has a case).
 - Interrupt precedence: STOP beats abuse, abuse beats cancel, cancel beats discount, and so on, using messages that trigger two rules.
-- The gold examples from requirements §6.2: "parso subah" → confirm +2 days morning; "pincode 41102" → `bad_pincode`, then "411021" → confirm; "I never ordered this. Cancel it." → `confirm_cancel`, then yes → `rto`; STOP after a booking → plan `rto_needed = True`; a Tamil discount ask → decline plus re-offer with no promise; silence → reminder → handover with no message.
+- The gold examples from requirements §6.2: "parso subah" → confirm +2 days morning; "pincode 41102" → `bad_pincode`, then "411021" → confirm; "I never ordered this. Cancel it." → `confirm_cancel`, then yes → `rto`; STOP after a booking → `opt_out` only, the booking stays (SD-41); a Tamil discount ask → decline plus re-offer with no promise; silence → reminder → handover with no message.
 - SD-22: three unclear replies → `tries_exhausted`; declined prepaid → re-attempt offered; everything declined → cancel last → `no_allowed_action`; a late reply after a handover resumes, but not in human mode.
 - SD-04: "refused at door" + `changed_mind` → options with cancel last; RTO only after an explicit yes.
 - D11: a change request after `rescued_reattempt` → `booking_stands`, outcome unchanged.
 - Window edge: a "yes" at 00:05 IST to a proposal for yesterday evening → asks for a new day.
-- `compute_stop_plan`: all four HLD §3.6 cases plus "fix in flight".
+- STOP: opt-out only after every kind of write, and after a confirmed RTO still in flight (SD-41).
 
 **Integration** (PostgreSQL, fake TMS, fake LLM, eval channel)
 - Lost response during a confirmed re-attempt: one TMS effect, outcome `rescued_reattempt`, timeline `WRITE_REPLAYED` (the HLD §3.3 sequence).

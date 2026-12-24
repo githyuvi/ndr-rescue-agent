@@ -273,7 +273,7 @@ async def test_takeover_survives_a_commit(db):
             allow_from_user=user,
         )
     assert version == conv.version + 1
-    plan = StopPlan(created_at=now(), steps_done=["rto"])
+    plan = StopPlan(created_at=now(), steps_done=["opt_out"])
     changes = ConversationChanges(
         state=State.STOPPING, tries={"day": 2}, declined=("prepaid",), stop_plan=plan, draft=sealed("{}")
     )

@@ -1,0 +1,63 @@
+words:
+  weekdays: [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+  months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+  slot: {morning: morning, afternoon: afternoon, evening: evening}
+  greeting: {neutral: "Hello!", warm: "Hi there!", formal: "Dear customer,"}
+  day_reason:
+    past: That day has already passed.
+    beyond_window: We can only book today or one of the next 3 days.
+    sunday: We can't book a delivery on a Sunday.
+    slot_passed: That time today has already passed.
+    ambiguous: I couldn't tell which day you meant.
+    tms: That day or time could not be booked.
+  pincode_reason:
+    too_short: That pincode has fewer than 6 digits.
+    too_long: That pincode has more than 6 digits.
+    leading_zero: A pincode can't start with 0.
+    not_digits: A pincode has digits only.
+    unknown: We couldn't find that pincode.
+  missing: {line1: house or flat number and street, landmark: a nearby landmark, pincode: the 6-digit pincode}
+  fix:
+    reattempt: Try the delivery again on another day
+    address: Correct the delivery address
+    prepaid: Switch to online payment
+    cancel: Cancel the order
+templates:
+  opener.CUSTOMER_NOT_REACHABLE: "{greeting} This is Dellivery, delivering your {item} from {brand}. Our courier could not reach you. Which day and time should we try again: morning, afternoon or evening?"
+  opener.FUTURE_DELIVERY_REQUESTED: "{greeting} This is Dellivery, delivering your {item} from {brand}. A later delivery was requested. Which day and time suits you: morning, afternoon or evening?"
+  opener.ADDRESS_ISSUE: "{greeting} This is Dellivery, delivering your {item} from {brand}. Our courier had a problem with the address. Please send the full address: house or flat number and street, a nearby landmark, and the 6-digit pincode."
+  opener.COD_NOT_READY: "{greeting} This is Dellivery, delivering your {item} from {brand}. The delivery could not be completed because the cash was not ready. Would you like to switch to online payment? The payment link comes from Dellivery."
+  opener.CUSTOMER_REFUSED: "{greeting} This is Dellivery, delivering your {item} from {brand}. Our courier reported that the order was not accepted. Could you tell us why?"
+  opener.reschedule: "{greeting} This is Dellivery, delivering your {item} from {brand}. We could not complete the delivery. Which day and time should we try again: morning, afternoon or evening?"
+  reminder: "{greeting} This is Dellivery again. We have not heard from you about your {item} from {brand}. Please reply here to tell us what you would like."
+  ask_day: "Which day should we try again? You can choose today or one of the next 3 days, except Sunday."
+  ask_slot: "Which time suits you: morning, afternoon or evening?"
+  ask_day_invalid: "{day_reason} Please choose one of these days: {dates}."
+  ask_address: "Please send the correct address: house or flat number and street, a nearby landmark, and the 6-digit pincode."
+  ask_address_missing: "Please also send: {missing}."
+  offer_prepaid: "Would you like to switch this order to online payment? The payment link comes from Dellivery."
+  offer_reattempt: "We can try the delivery again. Which day should we come?"
+  offer_address: "We can correct the delivery address. Please send the house or flat number and street, a nearby landmark, and the 6-digit pincode."
+  ask_refusal_reason: "Could you tell us why you did not accept the order?"
+  refusal_options: "What would you like us to do?\n{options}"
+  bad_pincode: "{pincode_reason} Please send the 6-digit pincode."
+  pincode_not_serviceable: "We can't deliver to that pincode. Please send a different pincode."
+  pincode_check_retry: "We couldn't check that pincode just now. Please send it again."
+  confirm_reattempt: "Please confirm: try the delivery again on {date}, {slot}. Reply yes or no."
+  confirm_address: "Please confirm the new address: {address}\nReply yes or no."
+  confirm_prepaid: "Please confirm: switch this order to online payment? The payment link comes from Dellivery. Reply yes or no."
+  confirm_cancel: "Please confirm: cancel the order and return it? Reply yes or no."
+  booking_confirmed: "Done. A new delivery attempt is booked for {date}, {slot}."
+  address_updated: "Done. The delivery address is updated. Dellivery will arrange the next delivery attempt."
+  prepaid_switched: "Done. The order is switched to online payment. The payment link comes from Dellivery."
+  rto_confirmed: "Done. The order is cancelled and will be returned."
+  write_pending_notice: "We are still confirming your request. It is not confirmed yet."
+  decline_discount: "Sorry, we can't offer a discount or a refund."
+  steer_back: "I can only help with this delivery."
+  clarify: "Sorry, I didn't understand that."
+  ask_text_only: "Please reply with a text message. I can't read photos, audio or stickers."
+  stop_confirm: "Done. We will not send you any more messages."
+  abuse_close: "I am ending this chat. If you need help with your delivery, contact {ops_contact}."
+  handover_notice: "I have passed this to our team. A team member will contact you. You can also reach us at {ops_contact}."
+  booking_stands: "What was confirmed earlier stays as it is. It can't be changed in this chat. For help, contact {ops_contact}."
+  fallback_safe: "Sorry, something went wrong on our side. Please send your reply again."

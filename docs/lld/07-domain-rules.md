@@ -18,8 +18,7 @@ WINDOW_DAYS = 3                        # today … today + 3, IST [Req]
 SLOT_CUTOFF_IST = {Slot.MORNING: time(12, 0), Slot.AFTERNOON: time(16, 0), Slot.EVENING: None}  # [Asm, H4+]
 REATTEMPT_NOTE = "Customer confirmed via NDR Rescue chat"   # fixed text: keeps the idempotency key stable (HLD §4.10)
 RTO_REASON = {"not_ordered": "Customer says not ordered; confirmed cancellation",
-              "customer_cancel": "Customer confirmed cancellation",
-              "customer_opted_out": "Customer sent STOP after a fix (SD-08, SD-21)"}
+              "customer_cancel": "Customer confirmed cancellation"}
 ```
 
 ### 1.2 Address

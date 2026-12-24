@@ -141,4 +141,6 @@ ignored_imports =
     app.domain.brands -> app.db
     app.domain.brands -> app.db.**
     app.domain.brands -> asyncpg
+    app.domain.brands -> app.recorder
+    app.domain.brands -> app.recorder.**
 unmatched_ignored_imports_alerting = none

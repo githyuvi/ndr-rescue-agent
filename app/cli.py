@@ -1,4 +1,4 @@
-"""Command line tasks: ``python -m app.cli migrate``."""
+"""Command line tasks: ``python -m app.cli migrate`` or ``seed-brands``."""
 
 import argparse
 import asyncio
@@ -7,7 +7,8 @@ import sys
 from app.config import load_settings
 from app.core.errors import AppError
 from app.db.migrate import migrate
-from app.db.pool import connect_dedicated
+from app.db.pool import Database, connect_dedicated
+from app.domain.brands import seed_brands
 
 
 async def _migrate() -> None:
@@ -19,7 +20,16 @@ async def _migrate() -> None:
     print(f"migrations: applied {', '.join(applied)}" if applied else "migrations: up to date")
 
 
-COMMANDS = {"migrate": _migrate}
+async def _seed_brands() -> None:
+    db = await Database.connect(load_settings().require("database_url"))
+    try:
+        added = await seed_brands(db)
+    finally:
+        await db.close()
+    print(f"brands: added {added}" if added else "brands: up to date")
+
+
+COMMANDS = {"migrate": _migrate, "seed-brands": _seed_brands}
 
 
 def main(argv: list[str] | None = None) -> None:
