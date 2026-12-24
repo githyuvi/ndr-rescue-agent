@@ -57,6 +57,15 @@ class BrandRepo:
     async def list_all(self, tx: Tx) -> list[BrandRow]:
         return [_brand(r) for r in await tx.fetch("SELECT * FROM brand_config ORDER BY brand")]
 
+    async def insert_if_missing(self, tx: Tx, brand: str, ops_contact: str) -> bool:
+        """Every other column takes its default. True when the row was added."""
+        tag = await tx.execute(
+            "INSERT INTO brand_config (brand, ops_contact) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+            brand,
+            ops_contact,
+        )
+        return affected(tag) == 1
+
     async def upsert(
         self,
         tx: Tx,
