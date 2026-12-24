@@ -420,3 +420,21 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). No message is sent either way, and the TMS record stays complete.
 - **Decision (stakeholder reply):** Pending.
 - **Applied in:** built this way in phase 07; the send gate already allows one confirmation per contact, DEV-023.
+
+### SD-44: What "contacted within 30 minutes" is measured against
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Question asked:** Which NDRs count in `within_30_min_pct`?
+- **Context and evidence:** SD-06 sets the 30-minute target. As built, the percentage is over new NDRs that were contacted, so a new NDR that was never contacted does not lower it. Backlog NDRs are not new.
+- **Options:** (a) contacted new NDRs only; (b) all new NDRs, so an uncontacted one counts as missed once 30 minutes have passed.
+- **Recommendation:** (b). Option (a) can read 100% while customers are not being reached.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** built as (a) in `app/db/repos/metrics.py`; change it if (b) is chosen. DEV-027.
+
+### SD-45: Guessing of chat sign-in by phone number
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** Should chat sign-in by phone number alone be rate limited?
+- **Context and evidence:** SD-16 lets a customer sign in with the phone number only. Nothing limits how many numbers one caller tries, so someone could find and open other customers' chats.
+- **Options:** (a) accept it for the hackathon; (b) limit attempts per IP address.
+- **Recommendation:** (b) before any public deployment; (a) is acceptable for a local demo.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** no limit is built (`app/api/chat.py`).

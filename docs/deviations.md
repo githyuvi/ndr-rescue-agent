@@ -28,6 +28,9 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-022 | Channel and outbound details that differ from the LLD | 06 | Proposed |
 | DEV-023 | Conversation engine details that differ from the LLD | 07 | Proposed |
 | DEV-024 | Web process and eval hook details that differ from the LLD | 08 | Proposed |
+| DEV-025 | Ingestion and worker details that differ from the LLD | 09 | Proposed |
+| DEV-026 | Console and brand API details that differ from the LLD | 10 | Proposed |
+| DEV-027 | Chat, live update and metrics details that differ from the LLD | 10 | Proposed |
 
 Files of phases 00 to 08 are built; the rest are listed as planned.
 
@@ -254,3 +257,56 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/web.py`, `scripts/`, `.env.example`.
+
+### DEV-025: Ingestion and worker details
+- **Reference:** LLD 03; LLD 04 §3.5–§3.7. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| No final limit for a message that always fails to send | Marked failed (`retries_exhausted`) after 3 dead send jobs | It otherwise got a new job every 10 minutes | The desk sees it |
+| Order check on cursor pages | Also on sweep pages | A low id can appear there first | None |
+| Forced full sweep | A newly forced one restarts at page 1 | It must cover every page | A few extra reads |
+| Candidate for closure found open | `last_seen_open_at` is refreshed | It is not checked again at once | None |
+| No `TMS_API_KEY` not covered | Worker runs jobs with ingestion off | Eval-only deployments still need jobs | None |
+| `UpsertResult`, `upsert_page` | Holds NDR ids; takes brand configs | Needed by the caller | None |
+| Unusable phone number not covered | NDR skipped and left out of the count check | One bad record must not force sweeps for ever | That NDR is not handled |
+| Id prefix change | Never relearned correctly, as the LLD is written | Not solved | Needs a design answer if the TMS changes prefixes |
+| Closed conversation's NDR | Stays `open` in our table | No transition is defined | Counts of open NDRs include them |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/ingestion/`, `app/jobs/`, `app/worker.py`, `app/api/tms_webhook.py`.
+
+### DEV-026: Console and brand API details
+- **Reference:** LLD 10 §2–§3. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| Type of `assigned_to` | Integer user id | Matches the schema | The UI needs a name lookup |
+| `Origin` check on writes | Applies to login too | Stops login CSRF | Scripts must send `Origin` |
+| Error codes | Extra 409 `MESSAGE_BLOCKED`, 404 `NOT_FOUND` | Distinct causes | None |
+| Refused desk write | `LEDGER_REFUSED` (was `WRITE_REFUSED`), also for an opt-out of an opted-out customer | One code from the ledger | None |
+| Hand back of a conversation in agent mode by a lead | 200 with no change | Harmless to repeat | None |
+| Desk write on an eval conversation with an expired key | 202, pending | The write is recorded | It waits for the key |
+| Same booking asked twice | 202 with the first write; a different booking is 409 | Idempotent | None |
+| NUL character in a request | 400 `BAD_REQUEST` | It returned 500 | None |
+| Login lockout | Keyed on username and peer IP | No proxy headers are trusted | Behind a proxy it is per username, so someone can lock a user out |
+| `PUT /api/brands/{brand}` | Creates a row for any brand name | No brand list exists | A typo adds a row |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/api/`, `app/conversation/turn_service.py`.
+
+### DEV-027: Chat, live update and metrics details
+- **Reference:** LLD 10 §2–§3, HLD §4.5. **Actual (proposed):**
+
+| Design | Built | Reason | Impact |
+|---|---|---|---|
+| Chat event data | No `contact_key`; only `resync` sets `event:` | No need to send it | Client reads the default event |
+| HLD §4.5 event payloads | `conversation_id`, without the extra fields | The client fetches the detail | One more request |
+| Metrics range | `from` and `to` required; no offset means IST; `to` exclusive; years 1970–9000 (else 400 `BAD_RANGE`) | Unambiguous ranges | None |
+| Metrics shape | Durations in seconds, `handed_over` keyed by reason, adds `channel`, `by_channel` always present | Easier to chart | None |
+| Thread messages | 100 a page with `next_cursor` | Bounded responses | None |
+| Stream on logout or expiry | An open stream is not ended | Not specified | It receives events until it reconnects |
+| `?after=` | By creation time | As the schema allows | A delayed reply could be skipped until reload |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/api/`, `app/db/repos/chat.py`, `app/db/repos/metrics.py`.
