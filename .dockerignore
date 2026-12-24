@@ -3,4 +3,15 @@
 !pyproject.toml
 !uv.lock
 !app/
+!frontend/
+frontend/node_modules
+frontend/dist
+frontend/coverage
 **/__pycache__
+# the exceptions above must not let these back in
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/credentials*.json
+**/*service-account*.json

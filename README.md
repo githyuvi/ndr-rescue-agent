@@ -4,13 +4,14 @@ An agent which solves the RTO (return-to-origin) problem for Delhivery by rescui
 
 ## Setup
 
-**Prerequisites:** [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12) and the PostgreSQL 18 binaries (default location `/opt/homebrew/opt/postgresql@18/bin`; override with `PG_BIN`).
+**Prerequisites:** [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12) the PostgreSQL 18 binaries (default location `/opt/homebrew/opt/postgresql@18/bin`; override with `PG_BIN`), and Node.js 22.12 or later with npm for the web pages (optional for the API alone).
 
 ```bash
 cp .env.example .env              # then fill in real values; never commit .env
 scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations, seeds brand settings and demo logins; safe to rerun
-scripts/test-unit.sh              # unit tests, lint and import rules
+scripts/test-unit.sh              # unit and frontend tests, lint and import rules
 scripts/test-integration.sh       # needs the database from setup.sh
+scripts/g1.sh                     # accuracy on the 300 gold samples (needs local/); --live --sample 50 uses DeepSeek and is billed
 scripts/smoke-llm.sh              # optional: a few real, synthetic DeepSeek calls (uses LLM_API_KEY)
 scripts/server.sh start           # web on http://127.0.0.1:8000 plus the worker (needs TMS_BASE_URL, TMS_API_KEY and LLM_API_KEY)
 scripts/server.sh stop --db       # stops the project database
@@ -18,7 +19,7 @@ scripts/server.sh stop --db       # stops the project database
 
 `setup.sh` fills `DATABASE_URL` only while it is a placeholder, and generates `PII_ENCRYPTION_KEY` only if it is absent. `.venv/bin/python -m app.cli migrate`, `seed-brands` and `seed-demo-users` run the database steps alone. Without `TMS_API_KEY` the worker runs jobs but does not ingest, and customers cannot sign in to chat.
 
-On its first run the worker stores the open NDRs as backlog (about 3 minutes for 2000). The console, chat and metrics are APIs under `/api/` (see [LLD 10](docs/lld/README.md)); the web pages come in phase 11. Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
+On its first run the worker stores the open NDRs as backlog (about 3 minutes for 2000). The web pages are at `http://127.0.0.1:8000/` (`/chat` for customers, `/console` for ops); their APIs are under `/api/` (see [LLD 10](docs/lld/README.md)). For frontend work, `npm run dev` in `frontend/` proxies `/api` to port 8000. Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
 
 **Trying the eval hooks:** set `EVAL_HOOKS_ENABLED=true`, then:
 
@@ -28,6 +29,8 @@ curl -s localhost:8000/api/eval/conversations -H 'content-type: application/json
 curl -s localhost:8000/api/eval/conversations/<id>/messages -H 'content-type: application/json' \
   -d '{"text": "day after tomorrow morning"}'
 ```
+
+To purge raw personal data after the pilot (SD-26): `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change, and `--apply` does it. It cannot be undone.
 
 `/healthz` and `/readyz` report health. Run exactly one web process: the graders' keys stay in its memory. `Dockerfile` and `docker-compose.yml` are written but **not verified**, because Docker is not installed on the build machine.
 
@@ -50,6 +53,8 @@ See [`.env.example`](.env.example).
 | `EVAL_TURN_TIME_LIMIT`, `EVAL_NO_REPLY_DELAY` | Eval turn limit and no-reply wait (`35s`, `5m`) |
 | `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY` | Live no-reply waits (`12h` each) |
 | `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | NDR polling and background sweep timing (`60s`, `15m`) |
+| `FRONTEND_DIST` | Folder of the built web pages (`frontend/dist`) |
+| `NDR_SKIP_FRONTEND` | Shell only: `1` stops the scripts building the frontend |
 | `POSTGRES_PASSWORD` | Docker Compose only |
 
 ## Test logins
@@ -86,8 +91,9 @@ Demo-only accounts with fake credentials.
 | Phase 07: conversation engine | ✅ | All five reason flows, STOP, reminder and handover, desk actions; tested with a fake TMS and a scripted model |
 | Phase 08: web process and eval hooks | ✅ | `/api/eval/*`, health; checked with `curl` against a fake TMS |
 | Phase 09: ingestion and worker | ✅ | Polling, baseline, sweep, closure, webhook, worker; live baseline of 2000 sandbox NDRs with no 429 |
-| Phase 10: console and chat API | ✅ | Ops login, conversations, takeover, desk actions, chat, live updates, metrics, brands; no UI yet |
-| Phases 11–12 | ⬜ | Frontend, system verification |
+| Phase 10: console and chat API | ✅ | Ops login, conversations, takeover, desk actions, chat, live updates, metrics, brands |
+| Phase 11: frontend | ✅ | Customer chat and ops console; walked through in Chrome with [screenshots](docs/development/screenshots/); Safari not checked |
+| Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
@@ -115,3 +121,4 @@ Demo-only accounts with fake credentials.
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Recorded SD-41 (STOP opts out only) and applied it to the requirements, design docs and two code files | Decided SD-41, replacing SD-08 and SD-21; SD-40 closed | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Built phases 07 and 08 (conversation engine, web process, eval hooks) with unit and integration tests and a `curl` run against the server; added DEV-023 and DEV-024, proposed SD-42 and SD-43 | Asked for phases 7 and 8 | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 09 and 10 (ingestion, worker, console, chat, SSE and metrics APIs) with unit, integration and end-to-end tests, ran web and worker against the dev sandbox; added DEV-025 to DEV-027, proposed SD-44 and SD-45 | Asked for phases 9 and 10 with subagents; freed disk space after it filled up | Pending review by Yuvraj Singh |
+| 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 11 and 12 (React frontend and its serving, CI workflow, accuracy harness with two agent fixes, fault soak, PII canary, `purge-raw-pii`), ran a browser walkthrough and a 50-conversation live DeepSeek sample; added DEV-028 to DEV-030, proposed SD-46 to SD-48 | Asked for phases 11 and 12 with subagents | Pending review by Yuvraj Singh |

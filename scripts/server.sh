@@ -80,6 +80,9 @@ case "$action" in
     require_pg
     cluster_exists || die "no database cluster, run scripts/setup.sh first"
     start_cluster
+    case " $names " in
+      *" web "*) build_frontend || echo "frontend: build failed, starting with the previous build if any" >&2 ;;
+    esac
     for name in $names; do
       [ "$action" = restart ] && stop_one "$name"
       start_one "$name" || failed=1
