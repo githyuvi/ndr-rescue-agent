@@ -21,7 +21,7 @@ class KeyRef:
     kind: Literal["own", "eval"]
     label: str  # 'own:<tenant_ref>' or 'eval:<tenant_ref>': the limiter key, safe to log
     tenant_ref: str
-    secret: SecretStr  # never logged, never stored
+    secret: SecretStr  # never logged, never stored in plain text
 
     def __repr__(self) -> str:
         return f"KeyRef({self.label})"

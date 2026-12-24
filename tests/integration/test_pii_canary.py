@@ -36,7 +36,7 @@ from app.tms.client import make_http_client
 
 from .fake_tms import FakeTms
 from .test_chat_api import open_stream, serving
-from .test_conversation import GRADER, KEY, OWN, wire
+from .test_conversation import GRADER, KEY, OWN, bookable_day, wire
 
 CRYPTO = Crypto(SecretStr(KEY))
 PASSWORD = "demo-only-test-password"
@@ -77,6 +77,8 @@ class SpyProvider:
             return ProviderResult(f"I cannot: {user} {NAME} {PHONE}", self.model, 10, 5, 0, 1, None)
         if "day after tomorrow" in message:
             answer = wire("schedule", day_kind="relative", offset_days=2, slot="morning")
+        elif "tomorrow morning" in message:
+            answer = wire("schedule", day_kind="relative", offset_days=1, slot="morning")
         elif "tomorrow evening" in message:
             answer = wire("schedule", day_kind="relative", offset_days=1, slot="evening")
         else:
@@ -201,7 +203,7 @@ async def live_path(stack, sse: list) -> str:
                     await until(messages)
                     await say(f"garbled, this is {NAME} speaking, ring 91234-56780")
                     await say(f"I moved: {NEW_ADDRESS}. Deliver there")  # an address nobody asked for
-                    await say(f"this is {NAME} speaking, ९१२३४५६७८० day after tomorrow morning")
+                    await say(f"this is {NAME} speaking, ९१२३४५६७८० {bookable_day(2)} morning")
                     await say("haan")
 
                     here = f"/api/conversations/{thread}"
@@ -244,7 +246,7 @@ async def eval_path(stack) -> list[str]:
 
         first = await start("EVAL1")
         await say(first, f"outage! my name is {NAME} and my number is {EVAL_PHONE}")
-        await say(first, f"I am at {LINE1}, {PINCODE}. Come tomorrow evening")
+        await say(first, f"I am at {LINE1}, {PINCODE}. Come {bookable_day(1)} evening")
         stack.fake.script.extend(["500"] * 6)  # the write and its check fail: the outcome stays open
         await say(first, "yes")
         await say(first, "STOP")

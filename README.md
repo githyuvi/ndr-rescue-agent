@@ -73,7 +73,7 @@ scripts/server.sh stop --db
 - **Frontend development:** `npm run dev` in `frontend/` proxies `/api` to port 8000.
 - **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
 - **Health checks:** `/healthz` and `/readyz`.
-- **One web process only:** the graders' keys stay in its memory.
+- **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
 - **Docker:** `Dockerfile` and `docker-compose.yml` are written but **not verified**, because Docker is not installed on the build machine.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
 
@@ -180,3 +180,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Rename `g1/` to `eval_harness/` (ACT-022) | Human asked and chose the name; AI renamed; review pending |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | AI usage log restructure (ACT-023) | Human specified the format; AI migrated; review pending |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; review pending |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |

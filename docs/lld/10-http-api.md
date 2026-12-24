@@ -2,7 +2,7 @@
 
 Covers the ops console, the customer web chat, auth, the eval hooks, SSE, metrics and health. Implements HLD §4.1 (eval hooks), §4.4 (console API), §4.5 (SSE), §4.6 (health), §3.7 (takeover and desk actions), §3.8 (live updates and metrics) and requirement M5. Decisions applied: SD-01 to SD-03 and SD-23 (metric definitions), SD-16 (web chat, sign-in by phone number only), SD-24 (desk rights), SD-31 (eval conversations in the metrics).
 
-All routes are FastAPI routers in `app/api/`. The web process runs **one** uvicorn worker (T18), because the grader keys live in that process's memory. The same process serves the one React frontend (§3.11), which holds both the ops console and the customer chat (SD-16).
+All routes are FastAPI routers in `app/api/`. The web process runs **one** uvicorn worker (T18), because a grader key's rate limit is counted in that process's memory. The same process serves the one React frontend (§3.11), which holds both the ops console and the customer chat (SD-16).
 
 ## 1. Data structures
 
@@ -265,10 +265,10 @@ eval_start(req):
   item is None → 404 NDR_NOT_FOUND;  item.status == 'closed' → 409 NDR_CLOSED   # the item's own status [Obs n=1]
   tx: upsert shipment, contact, ndr_event (is_new = attempted_at within the last 30 min [LLD]; eval has no baseline)
       existing = active conversation for (tenant, ndr_id)
-      if existing: eval_keys.register(existing.id, key)       # re-arm after a restart
+      if existing: eval_keys.register(existing.id, key)       # and save it, sealed
                    return 201 {existing.id, [stored opener text]}          # T16, H2
       create conversation (channel eval, flow = initial_flow)
-  eval_keys.register(cid, key)
+  eval_keys.register(cid, key);  save seal(key), expires now + 7 days
   TurnService.start(cid, deadline)
   msgs = take_awaiting_pickup(cid)                  # marks delivered; sets first_contact_at (SD-23)
   201 {cid, msgs}
@@ -276,6 +276,7 @@ eval_start(req):
 eval_message(id, req):
   conv = get(id) with channel == eval, else 404 CONVERSATION_NOT_FOUND
   text blank → 400 BAD_REQUEST
+  load the stored key into eval_keys if it is not in memory
   if eval_keys.get(id) is None and not (conv.state == CLOSED and not is_exact_stop(text)):
       409 EVAL_SESSION_EXPIRED
   mid = inbound_router.accept(InboundMessage('eval', id, new uuid, text, now))   # stores; STOP fast path
