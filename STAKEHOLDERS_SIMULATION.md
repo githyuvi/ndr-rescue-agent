@@ -39,7 +39,18 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-29 | WhatsApp template wording and undeliverable openers | Client | Decided (not needed) |
 | SD-30 | Script for each language | NDR Desk Lead | Decided |
 | SD-31 | Eval (grader) conversations in the console metrics | Ops Head | Decided |
-| SD-32 | STOP during a human takeover | Ops Head | Proposed |
+| SD-32 | STOP during a human takeover | Ops Head | Decided |
+| SD-33 | What counts as abuse | NDR Desk Lead | Decided |
+| SD-34 | "Don't message me, call me" | Ops Head | Decided |
+| SD-35 | "Call me before you deliver" | NDR Desk Lead | Proposed |
+| SD-36 | LLM prices in rupees | Ops Head | Proposed |
+| SD-37 | Ops contact shown to customers | Ops Head | Proposed |
+| SD-38 | How the agent introduces itself | Brand owner | Proposed |
+| SD-39 | Telling customers about STOP | Client (legal) | Proposed |
+| SD-40 | STOP after a fix: what the confirmation says | Ops Head | Decided |
+| SD-41 | STOP only opts the customer out | Ops Head | Decided |
+| SD-42 | An insult after a booking, or while one is being made | NDR Desk Lead | Proposed |
+| SD-43 | STOP on a second shipment of a customer who has already opted out | Ops Head | Proposed |
 
 ---
 
@@ -391,3 +402,21 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) opt-out only, in every case; (b) keep RTO then opt-out after a booking or a fix (SD-08, SD-21).
 - **Decision (stakeholder reply):** "STOP doesn't mean to return the shipment. The gold eval cases record that after stop, just opt out. Nothing else after that." So (a). This replaces SD-08 and SD-21. SD-09 stands and now covers every case. A booking or fix already made is left as it is.
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §3 and §6.2; `ARCHITECTURE.md` §3, §4.4, §13 A7, §14 Q14; `docs/hld/HLD.md`; `docs/lld/05-conversation-engine.md`, `07-domain-rules.md`; `app/core/records.py`, `app/domain/dates.py`; the STOP turn is built in phase 07.
+
+### SD-42: An insult after a booking, or while one is being made
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Question asked:** Abuse closes a conversation politely. What if the conversation already ended in a booking, or the booking the customer confirmed is still being made?
+- **Context and evidence:** The design closes as `abuse_closed` before looking at the state. That would replace a rescued outcome, which SD-13 keeps, and would hide the result of a write already sent to the TMS.
+- **Options:** (a) flag the abuse for the desk and leave the outcome and the booking as they are, with no closing message; (b) close as `abuse_closed` anyway.
+- **Recommendation:** (a). The booking is real whatever is said after it.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** built this way in phase 07 (`app/conversation/decide.py`), DEV-023.
+
+### SD-43: STOP on a second shipment of a customer who has already opted out
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** A customer who already received one STOP confirmation sends STOP in the chat of another shipment. What happens?
+- **Context and evidence:** The design does nothing, so the TMS is never told about the second shipment. STOP is an opt-out for that shipment's endpoint (`POST /v1/shipments/{awb}/opt-out`).
+- **Options:** (a) call opt-out for the second shipment too, with no second message; (b) do nothing.
+- **Recommendation:** (a). No message is sent either way, and the TMS record stays complete.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** built this way in phase 07; the send gate already allows one confirmation per contact, DEV-023.
