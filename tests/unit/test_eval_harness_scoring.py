@@ -1,4 +1,4 @@
-"""The G1 scoring rules: each gold action passes only with exactly what it requires."""
+"""The eval harness scoring rules: each gold action passes only with exactly what it requires."""
 
 from collections import Counter
 from dataclasses import replace
@@ -6,8 +6,18 @@ from datetime import date
 
 import pytest
 
-from g1.dataset import stratified
-from g1.scoring import ACTIONS, TIMER_POINTS, Message, Run, Step, Tally, missed_targets, score, tally
+from eval_harness.dataset import stratified
+from eval_harness.scoring import (
+    ACTIONS,
+    TIMER_POINTS,
+    Message,
+    Run,
+    Step,
+    Tally,
+    missed_targets,
+    score,
+    tally,
+)
 
 TODAY = date(2026, 12, 28)
 OPS = "+91-00000-00000 (demo)"

@@ -60,7 +60,7 @@ async def stack(provider):
     """A migrated throwaway database, the fake TMS, and the web and worker processes wired to both."""
     if urlsplit(ADMIN_URL).hostname not in ("localhost", "127.0.0.1"):
         raise SystemExit("error: the harness only creates databases on a local server")
-    name = f"ndr_g1_{secrets.token_hex(6)}"
+    name = f"ndr_eval_harness_{secrets.token_hex(6)}"
     await _admin(f'CREATE DATABASE "{name}"')
     try:
         url = urlunsplit(urlsplit(ADMIN_URL)._replace(path=f"/{name}"))
@@ -87,7 +87,7 @@ async def stack(provider):
                 web = web_process.build(settings, db, tms_http, clock, provider)
                 worker = worker_process.build(settings, db, tms_http, clock, provider)
                 transport = httpx.ASGITransport(app=web.app)
-                async with httpx.AsyncClient(transport=transport, base_url="http://g1") as http:
+                async with httpx.AsyncClient(transport=transport, base_url="http://eval-harness") as http:
                     yield SimpleNamespace(
                         db=db, clock=clock, fake=fake, http=http, worker=worker, provider=provider
                     )
@@ -101,8 +101,8 @@ async def stack(provider):
 
 def _seed(fake: FakeTms, gold: dict, ndr: dict, number: int) -> tuple[str, str, list[str]]:
     """Its own tenant, so keys, rate limits and opt-outs never cross between conversations."""
-    key = f"g1-demo-key-{number:04d}"
-    awb = f"G1{number:05d}"
+    key = f"eval-harness-demo-key-{number:04d}"
+    awb = f"AC{number:05d}"
     tenant = fake.add_tenant(key, shipments=0)
     name, phone = ndr["customer"]["name"], f"90000{number:05d}"
     language = {"hinglish": None}.get(gold["language"], gold["language"])

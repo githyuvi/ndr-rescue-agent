@@ -296,7 +296,7 @@ The model returns the expression (for example "+2 days" or "Friday"). Code resol
 6. Few-shot examples: two per intent across the 4 languages, all synthetic and masked.
 7. The output format: the word "json", the wire schema of §1.5 written out field by field, and one complete example object. DeepSeek's JSON mode needs this (§3.6).
 
-The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timeline details, so G1 results can be traced to a prompt.
+The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timeline details, so eval harness results can be traced to a prompt.
 
 ## 4. Error handling
 
@@ -338,4 +338,4 @@ The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timelin
 - One call per language returns JSON that `from_wire` accepts. The DeepSeek check also measures how often JSON mode returns something that fails the schema; above 2% [Prop] it is a reason to integrate another model.
 - A second identical-prefix call reports cached tokens (`prompt_cache_hit_tokens > 0` on DeepSeek). The usage fields are recorded in `cost_record`.
 
-**Accuracy** (G1 hook, out of scope here): the eval harness reports intent accuracy per language on the 300 gold samples.
+**Accuracy** (requirement G1 hook, out of scope here): the eval harness reports intent accuracy per language on the 300 gold samples.

@@ -17,13 +17,13 @@
 | 09 | Ingestion (baseline, cursor, sweep, closure), TMS webhook, worker, heartbeat and monitor |
 | 10 | Ops login, console API, chat API, SSE, metrics, brands, `cli seed-demo-users` |
 | 11 | React frontend served by the web process |
-| 12 | G1 harness, fault soak, PII canary, `purge-raw-pii`, CI workflow |
+| 12 | Eval harness (`eval_harness/`), fault soak, PII canary, `purge-raw-pii`, CI workflow |
 | 13 | Per-model modules in `app/llm/`, USD cost ranges, migration `0002` |
 
 Results are in each phase file.
 
 ## Test results (2026-12-24)
-`scripts/test-unit.sh`: 2967 passed, 21 frontend tests, 8 import contracts kept. `scripts/test-integration.sh`: 140 passed. `scripts/g1.sh`: 299/300 with the stand-in.
+`scripts/test-unit.sh`: 2967 passed, 21 frontend tests, 8 import contracts kept. `scripts/test-integration.sh`: 140 passed. `scripts/eval-harness.sh`: 299/300 with the stand-in.
 
 ## Local state
 The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with reminders queued. Starting the server again runs those jobs.
