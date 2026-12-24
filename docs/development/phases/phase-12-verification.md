@@ -22,7 +22,7 @@ Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](
 - [x] Full regression passes; completion report written
 
 ## Results
-**G1** (`scripts/g1.sh`, 300 conversations, eval HTTP API, fake TMS):
+**Eval harness** (`scripts/eval-harness.sh`, 300 conversations, eval HTTP API, fake TMS):
 
 | Run | Overall | Opt-out | No-promise | Polite close |
 |---|---|---|---|---|

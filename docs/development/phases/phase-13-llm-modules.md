@@ -11,7 +11,7 @@
 ## Results (2026-12-24)
 - `scripts/test-unit.sh`: 2967 passed, 21 frontend tests. `scripts/test-integration.sh`: 140 passed.
 - `ruff` clean; 8 import contracts kept; frontend typecheck and build pass.
-- `scripts/g1.sh`: 299/300 with the stand-in (unchanged).
+- `scripts/eval-harness.sh`: 299/300 with the stand-in (unchanged).
 - One live call: 2501 input tokens (2304 cached), 61 output, $0.00007306 to $0.00014612.
 - Running web process on a throwaway database: migrations applied, ready, login, `/api/metrics` in USD.
 
