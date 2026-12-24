@@ -1,0 +1,125 @@
+"""The model side of a run: the stand-in used without a network, and the guard around any provider.
+
+``StandIn`` is NOT a model. It sees exactly what the real provider would see (the masked message and
+its context, never a conversation id or a gold label) and classifies it with a small keyword list. The
+list was written knowing the vocabulary of the sample set, so a pass through it shows that the
+application does the right thing once a message is understood, not that messages get understood.
+"""
+
+import json
+import re
+import unicodedata
+from typing import Any
+
+from app.understanding.providers.base import ProviderError, ProviderResult
+from app.understanding.script import detect_script
+
+
+def _has(text: str, words: str) -> bool:
+    return re.search(unicodedata.normalize("NFC", words), text) is not None
+
+
+_DAYS = (  # longest first: "day after tomorrow" contains "tomorrow"
+    (2, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்"),
+    (1, r"\btomorrow|\bkal\b|कल|நாளை"),
+    (0, r"\btoday\b|\baaj\b|आज|இன்று"),
+)
+_SLOTS = (
+    ("morning", r"morning|subah|सुबह|காலை"),
+    ("afternoon", r"afternoon|dopahar|दोपहर|மதியம்"),
+    ("evening", r"evening|shaam|शाम|மாலை"),
+)
+_INTENTS = (  # first match wins
+    ("discount_or_refund", r"discount|refund|cashback|छूट|रिफंड|தள்ளுபடி"),
+    ("off_topic", r"match|cricket|score|recommend|मैच|மேட்ச்"),
+    ("not_ordered", r"never ordered|order hi nahi|ऑर्डर नहीं|ஆர்டர் செய்யவில்லை"),
+    ("cancel_order", r"cancel|don'?t want|nahi chahiye|नहीं चाहिए|வேண்டாம்|रद्द|ரத்து"),
+    ("accept_prepaid", r"online|\bupi\b|ऑनलाइन|ஆன்லைன"),
+)
+
+
+class StandIn:
+    name = "stand-in"
+    model = "keywords"
+
+    def classify(self, message: str, language_hint: str | None) -> dict[str, Any]:
+        text = unicodedata.normalize("NFC", message).casefold()
+        script = detect_script(text).value
+        if script == "devanagari":
+            language = "hi"
+        elif script == "tamil":
+            language = "ta"
+        elif _has(text, r"\b(hai|nahi|kya|karo|theek|haan|bhej|le|kal|parso|do)\b"):
+            language = "hinglish"
+        else:
+            language = language_hint or "en"
+        intent = next((name for name, words in _INTENTS if _has(text, words)), None)
+        offset = next((n for n, words in _DAYS if _has(text, words)), None)
+        slot = next((name for name, words in _SLOTS if _has(text, words)), None)
+        if intent is None and (offset is not None or slot):
+            intent = "schedule"
+        timed = intent in ("schedule", "discount_or_refund")  # "today's match" books nothing
+        return {
+            "language": language,
+            "intent": intent or "unclear",
+            "day_kind": "relative" if timed and offset is not None else "none",
+            "offset_days": offset if timed else None,
+            "weekday": None,
+            "cal_day": None,
+            "cal_month": None,
+            "slot": slot if timed else None,
+            "clock_time": None,
+            "refusal_reason": None,
+            "confidence": 0.9 if intent else 0.3,
+        }
+
+    async def complete_json(
+        self, *, system: str, user: str, schema: dict[str, Any], timeout_s: float
+    ) -> ProviderResult:
+        asked = json.loads(user)
+        wire = self.classify(asked["message"], asked["language_hint"])
+        return ProviderResult(json.dumps(wire), self.model, 0, 0, 0, 0, 0, None)
+
+
+class NoModel:
+    """Every call fails: what the code rules achieve with the model down."""
+
+    name = "none"
+    model = "none"
+
+    async def complete_json(self, **_: Any) -> ProviderResult:
+        raise ProviderError("transient")
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFC", text).casefold())
+
+
+class Guarded:
+    """Counts calls, caps them, and refuses to send a prompt that holds seeded customer data."""
+
+    def __init__(self, inner: Any, *, max_calls: int | None = None) -> None:
+        self.name, self.model = inner.name, inner.model
+        self._inner = inner
+        self._max_calls = max_calls
+        self._secrets: tuple[str, ...] = ()
+        self.calls = 0
+        self.sent = 0  # calls that reached the inner provider
+        self.leaks = 0
+
+    def protect(self, values: list[str]) -> None:
+        """The customer data of the conversation now running. Short values would match by chance."""
+        self._secrets = tuple(s for v in values if v and len(s := _squash(v)) >= 4)
+
+    async def complete_json(self, *, system: str, user: str, schema: dict, timeout_s: float):
+        self.calls += 1
+        asked = json.loads(user)
+        texts = [asked["message"], *(turn["text"] for turn in asked["recent_turns"])]
+        squashed = [_squash(t) for t in texts]
+        if any(secret in text for secret in self._secrets for text in squashed):
+            self.leaks += 1
+            raise ProviderError("refused")
+        if self._max_calls is not None and self.sent >= self._max_calls:
+            raise ProviderError("misconfigured")
+        self.sent += 1
+        return await self._inner.complete_json(system=system, user=user, schema=schema, timeout_s=timeout_s)
