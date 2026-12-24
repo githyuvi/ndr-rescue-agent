@@ -653,6 +653,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - Migrated the README table into this log, replaced the table, updated `CLAUDE.md`
 - Checked that SD, DEV and file references from the old table are present
+- Artifacts: PR #13
 
 ### AI Decisions / Recommendations
 
