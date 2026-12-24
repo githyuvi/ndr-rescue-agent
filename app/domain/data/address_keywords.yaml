@@ -1,0 +1,48 @@
+# Words used by the address parser (LLD 07 §3.2). Reviewed like code. Lower case.
+
+# A segment holding one of these reads as part of a street address.
+keywords: [
+  flat, house, h.no, hno, door, plot, room, makan, makaan, sector, block, phase, gali, lane, street, st,
+  road, rd, marg, cross, main road, nagar, colony, vihar, puram, enclave, extension, layout, park, stage,
+  apartment, apartments, apt, society, residency, towers, tower, heights, villa, bhavan, niwas, niketan,
+  floor, pg, hostel, lines, kunj, ghar number, ghar no, house number, village, mohalla, chowk, salai,
+  फ्लैट, फ़्लैट, मकान, घर नंबर, प्लॉट, कमरा, सेक्टर, ब्लॉक, गली, लेन, रोड, मार्ग, नगर, कॉलोनी, विहार,
+  अपार्टमेंट, सोसाइटी, निवास, टावर, मोहल्ला, चौक, गाँव, गांव,
+  வீடு, எண், பிளாட், கதவு, தெரு, சாலை, நகர், காலனி, அபார்ட்மெண்ட், அபார்ட்மென்ட், குடியிருப்பு, மாடி, கிராமம்
+]
+
+# Talk that is not part of an address. It is trimmed from both ends of a segment, and a segment
+# without an address keyword or house number that holds one is left out.
+chatter: [
+  a, the, is, are, am, was, it, its, it's, this, that, my, our, i, me, we, you, to, at, on, in, of, for,
+  and, but, so, not, no, yes, ok, okay, please, pls, plz, sorry, hi, hello, sir, madam, actually,
+  correct, wrong, right, new, full, address, change, update, use, send, deliver, delivery, come, should,
+  be, here, there, will, can, want, missing, number, pin, pincode, code, city, landmark, order, parcel,
+  have, has, had, stay, staying, live, living, reside, just, which, would, note, add, nr, landmark,
+  located, house's, am, i'm, near, kindly, shifted, likh, lo, our, place, naya, नोट, எங்கள், हमारा,
+  today, tomorrow, day, after, morning, afternoon, evening, night, monday, tuesday, wednesday, thursday,
+  friday, saturday, sunday,
+  mera, meri, hamara, pata, hai, hain, tha, thi, ho, hoga, hu, hoon, ye, yeh, wo, woh, wala, wali,
+  sahi, galat, naya, badal, karo, kar, kariye, kijiye, bhej, bhejo, bhejna, dena, de, do, dijiye,
+  aana, aao, aa, jao, pe, par, ko, se, ka, ki, ke, mein, bhaiya, bhai, ji, haan, nahi, nahin, aaj, kal,
+  parso, subah, dopahar, shaam, baje, theek, chahiye, maaf, karna,
+  है, हैं, था, थी, मेरा, मेरी, हमारा, पता, गलत, सही, नया, यह, ये, वह, वाला, वाली, पर, पे, को, से, का, की,
+  के, में, भेजो, भेजिए, भेजें, भेज, दो, दीजिए, दें, करो, करें, कीजिए, आना, आइए, जाइए, माफ़, माफ, करना,
+  कृपया, हाँ, हां, जी, नहीं, आज, कल, परसों, सुबह, दोपहर, शाम, बजे, पिन, पिनकोड, कोड,
+  என், எனது, முகவரி, தவறு, சரி, சரியான, புதிய, இது, தான், க்கு, அனுப்புங்கள், அனுப்பவும், அனுப்பு,
+  வாருங்கள், வரவும், தயவுசெய்து, மன்னிக்கவும், ஆம், இல்லை, இன்று, நாளை, மறுநாள், காலை, மதியம், மாலை,
+  மணி, பின், பின்கோடு, கோடு, நான், உள்ளது, உள்ள, இருக்கிறேன், இருக்கிறது, வீடு இருக்கிறது
+]
+
+# Chatter words that also occur inside place names, so they do not end a landmark.
+in_place_names: [city, day, new, post, full, right, correct]
+
+# Possessives that join two parts of a place name ("पानी की टंकी", "Bank of India").
+linkers: [of, ka, ki, ke, की, का, के]
+
+# Labels and lead-ins removed from the start of a segment, even when words like them end a real line 1.
+lead_ins: [
+  मेरा घर, मेरा पता, house no is missing, house number is missing, ghar ka number missing tha, full address,
+  my house is at, my address is, mera address, mera pata, mera ghar, new address, correct address,
+  address is, address, पता, முகவரி
+]
