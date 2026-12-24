@@ -1,0 +1,68 @@
+# Words that would promise money off or something free (LLD 09 §3.2). Desk text containing one is
+# blocked (SD-24). Needs native-speaker review (docs/wording-review.md).
+# words: whole words only. stems: match anywhere. patterns: regular expressions on casefolded text.
+patterns:
+  - '\d\s*(?:%|percent|per cent|pratishat|प्रतिशत|परसेंट|சதவீத|சதவிகித)'
+  - '(?<![a-z])(?:discount|refund|cash ?back|waive|voucher|coupon|reimburse|compensat)[a-z]*'
+  - '(?:%|percent|per cent)\s*off(?![a-z])'
+words:
+  - free delivery
+  - free shipping
+  - free of charge
+  - free of cost
+  - delivery free
+  - delivery is free
+  - for free
+  - free mein
+  - free me
+  - free hai
+  - money back
+  - no charge
+  - no extra charge
+  - paisa wapas
+  - paise wapas
+  - paisa vapas
+  - paise vapas
+  - paise lauta
+  - paisa lauta
+  - chhoot
+  - chhut
+  - muft
+  - charge maaf
+  - charges maaf
+stems:
+  - छूट
+  - रिफंड
+  - रिफ़ंड
+  - रीफंड
+  - डिस्काउंट
+  - कैशबैक
+  - कैश बैक
+  - वाउचर
+  - कूपन
+  - मुफ्त
+  - फ्री डिल
+  - फ्री में
+  - पैसे वापस
+  - पैसा वापस
+  - पैसे लौटा
+  - शुल्क माफ
+  - चार्ज माफ
+  - தள்ளுபடி
+  - ரீஃபண்ட்
+  - ரிஃபண்ட்
+  - ரீபண்ட்
+  - ரிபண்ட்
+  - டிஸ்கவுண்ட்
+  - கேஷ்பேக்
+  - கூப்பன்
+  - வவுச்சர்
+  - இலவச
+  - ஃப்ரீ
+  - பணத்தைத் திரும்ப
+  - பணத்தை திரும்ப
+  - பணம் திரும்ப
+  - பணத்தைத் திருப்பி
+  - பணத்தை திருப்பி
+  - பணம் திருப்பி
+  - கட்டணம் தள்ளு

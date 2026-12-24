@@ -304,7 +304,7 @@ sequenceDiagram
 | L1 | At most one **active or successful** write (`pending`, `sent`, `confirmed`, `reconciled`) per (NDR, action type). A database partial unique index enforces it. `rejected` and `failed` rows do not count. | [Arch], T6 |
 | L2 | A confirmed or reconciled `reattempt` is final. No second re-attempt, from the agent or the desk. | [SD-13, SD-24] |
 | L3 | Once the shipment is `RTO_CONFIRMED`, every write is refused except `opt_out`. | [SD-19, SD-20] |
-| L4 | When STOP follows a booking, the plan is `rto` then `opt_out`, one after the other. `opt_out` waits until `rto` is in a final state. | [SD-08] |
+| L4 | STOP writes `opt_out` only. An `rto` the customer had already confirmed settles first, because the TMS refuses an RTO after an opt-out. | [SD-41, SD-20] |
 | L5 | A request that repeats an active write with the same payload returns that write and adds nothing. | Idempotent request |
 
 **Execution:**
@@ -342,13 +342,9 @@ Each timer is a row in the `job` table. Every handler first checks a **guard on 
 
 1. The code rule matches STOP before any LLM call [Arch].
 2. **One transaction** sets the contact's suppression flag, moves the conversation to `STOPPING`, and records the write plan:
-   - Nothing written yet: `[opt_out]` [SD-09].
-   - Re-attempt booked: `[rto, opt_out]` [SD-08].
-   - RTO already written: `[opt_out]` [SD-20].
-   - Address updated or prepaid switch done: `[rto, opt_out]` [SD-21].
+   - In every case: `[opt_out]` [SD-09, SD-41]. A booking or fix already made stays.
 3. The one STOP confirmation is the last message the gate lets through. From the moment the transaction commits, every other send to that contact is blocked, whatever the TMS returns [Arch §7].
 4. The write plan runs through F4. In an eval turn it runs inline before the response returns, because graders check TMS state.
-5. If `rto` is rejected with 409 `OPTED_OUT`, someone opted the customer out earlier, so SD-08 can't be carried out. The case is flagged for ops.
 
 ### 3.7 F7: human takeover and desk actions
 
@@ -568,7 +564,7 @@ All calls go through the TMS client (I1). Errors come back as `{"error": {"code"
 | `reattempt(awb, {date, slot, note})` | `POST …/reattempt` | P0 | Shipment snapshot, `REATTEMPT_SCHEDULED`. The NDR leaves the open feed. | 422 `BAD_DATE`, `BAD_SLOT`: `rejected`, ask again, alert `tms_validation_mismatch`. 409 `OPTED_OUT`: `rejected`, flag ops. |
 | `update_address(awb, {line1, landmark, city, pincode})` | `POST …/address` | P0 | Snapshot with line1 masked. Status stays `NDR`. The NDR **stays open**. | 422 `BAD_PINCODE`, `NOT_SERVICEABLE`: `rejected`, ask again |
 | `switch_prepaid(awb)` | `POST …/payment-mode {"mode":"prepaid"}` | P0 | `PREPAID_PENDING`, `payment_link` set. The NDR **stays open**. | — |
-| `rto(awb, {reason})` | `POST …/rto` | P0 | `RTO_CONFIRMED` | 409 `OPTED_OUT` when the opt-out came first, so the order must be RTO then opt-out [SD-08] |
+| `rto(awb, {reason})` | `POST …/rto` | P0 | `RTO_CONFIRMED` | 409 `OPTED_OUT` when the opt-out came first, so a confirmed RTO goes before an opt-out |
 | `opt_out(awb)` | `POST …/opt-out {}` | P0 | `opted_out: true`. A booked slot is **not** cancelled. | — |
 | `register_webhook(url)` | `POST /v1/webhooks` | Set-up only | — | — |
 | `create_test_ndr(...)` | `POST /v1/sandbox/ndr` | Tests only | New AWB. Any `awb` we send is ignored [Obs]. | — |

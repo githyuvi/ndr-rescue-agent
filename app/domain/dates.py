@@ -74,7 +74,6 @@ REATTEMPT_NOTE = "Customer confirmed via NDR Rescue chat"  # fixed text: keeps t
 RTO_REASON = {
     "not_ordered": "Customer says not ordered; confirmed cancellation",
     "customer_cancel": "Customer confirmed cancellation",
-    "customer_opted_out": "Customer sent STOP after a fix (SD-08, SD-21)",
 }
 
 _SUNDAY = 6

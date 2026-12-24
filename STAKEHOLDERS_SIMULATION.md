@@ -15,7 +15,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-05 | Personal data in AI prompts | Client (legal rule) | Decided |
 | SD-06 | Which NDRs the 30-minute target covers | Ops Head | Decided |
 | SD-07 | A new failure on the same shipment | TMS Engineering | Decided |
-| SD-08 | STOP after a re-attempt is booked | Ops Head | Decided |
+| SD-08 | STOP after a re-attempt is booked | Ops Head | Replaced by SD-41 |
 | SD-09 | STOP before anything is written | Ops Head | Decided |
 | SD-10 | After a prepaid switch | Ops Head | Decided |
 | SD-11 | After an address update | Ops Head | Decided |
@@ -28,7 +28,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-18 | Confirming COD orders before dispatch | Client | Decided |
 | SD-19 | No writes after RTO | Ops Head | Decided |
 | SD-20 | Opt-out write after RTO | Ops Head | Decided |
-| SD-21 | STOP after an address update or prepaid switch | Ops Head | Decided |
+| SD-21 | STOP after an address update or prepaid switch | Ops Head | Replaced by SD-41 |
 | SD-22 | Fallbacks and hand-over to ops | NDR Desk Lead | Decided |
 | SD-23 | When "first contact" and "resolved" happen | Ops Head | Decided |
 | SD-24 | What desk users may do from the console | Ops Head | Decided |
@@ -101,7 +101,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `ARCHITECTURE.md` §4.4, §13.
 
 ### SD-08: STOP after a re-attempt is booked
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided, later replaced by SD-41.
 - **Question asked:** A customer sends STOP after we booked a re-attempt. Opt-out stops our messages but leaves the booking in place. The API can't cancel a booking. Should we leave it, or write RTO?
 - **Context and evidence:** Sandbox test: after opt-out the status stays `REATTEMPT_SCHEDULED` with the slot unchanged. The TMS refuses an RTO after opt-out (409 OPTED_OUT). RTO first and then opt-out both succeed.
 - **Options:** (a) leave the booking; (b) write RTO.
@@ -201,7 +201,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §3 outcome table; `ARCHITECTURE.md` §3 (Write-back), §4.4, §13 A7.
 
 ### SD-21: STOP after an address update or prepaid switch
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided, later replaced by SD-41.
 - **Question asked:** SD-08 covers STOP after a re-attempt booking (write RTO, then opt-out), and SD-09 covers STOP before any write (opt-out only). What happens when the customer sends STOP after we have already updated the address or switched to prepaid?
 - **Context and evidence:** After either write the NDR stays open and the TMS makes the next attempt itself (SD-10, SD-11). Opt-out does not cancel a planned delivery (sandbox test T1). The TMS refuses an RTO after an opt-out (409), so if RTO is wanted it must come first, as in SD-08. A conversation that ends in RTO is not counted as rescued (SD-01).
 - **Options:** (a) opt-out only: the fix stands and contact stops; (b) RTO then opt-out, the same as SD-08.
@@ -304,13 +304,13 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `docs/lld/10-http-api.md` §3.6; `docs/lld/README.md` §10.
 
 ### SD-32: STOP during a human takeover
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** A desk user has taken over a conversation and the customer sends STOP. Does the system opt the customer out by itself, or does it leave that to the desk user?
 - **Context and evidence:** The client rule is "call the opt-out endpoint and never message the customer again". The low-level design blocks further messages at once, but ends the turn in human mode before any TMS opt-out or confirmation (`docs/lld/05-conversation-engine.md` §3.3).
 - **Options:** (a) handle STOP the same way in both modes: the TMS writes of SD-08, SD-09 and SD-21, and one confirmation; (b) block messages only, and let the desk user run the opt-out.
 - **Recommendation:** (a). STOP is permanent and should not depend on someone remembering to click.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** not applied yet; see `docs/deviations.md` DEV-006.
+- **Decision (stakeholder reply):** Recommendation accepted: (a). STOP is handled the same way during a takeover.
+- **Applied in:** DEV-006 (approved); built in phase 07. The TMS writes of STOP are now those of SD-41.
 
 ### SD-33: What counts as abuse
 - **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -329,3 +329,65 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). The customer is asking for a different channel and still wants the parcel. A wrong opt-out cannot be undone.
 - **Decision (stakeholder reply):** Route it to ops. It is not an opt-out: the conversation is handed to the desk.
 - **Applied in:** `app/understanding/rules.py` and `lexicons/callback*.txt` (detection); `app/core/enums.py` (`callback_request` handover reason); `docs/lld/05-conversation-engine.md`, `docs/lld/06-understanding-llm.md`; the handover itself, with the existing handover notice of SD-22, is built in phase 07.
+
+### SD-35: "Call me before you deliver"
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Question asked:** A customer asks the delivery person to call before coming. Is that a note for the courier, or work for the desk?
+- **Context and evidence:** It is not treated as the callback request of SD-34. If a day or time is given it is a reschedule, otherwise off-topic.
+- **Options:** (a) keep as is; (b) record it as a delivery note; (c) send it to the desk.
+- **Recommendation:** (a). The TMS actions we use have no courier note, and the delivery can still be booked.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** the LLM prompt follows (a) until decided.
+
+### SD-36: LLM prices in rupees
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** Which price and exchange rate should cost metrics use?
+- **Context and evidence:** DeepSeek charges in US dollars, with different peak and off-peak rates. The `PRICE_LLM_*` variables are in rupees and are empty, so cost shows as null.
+- **Options:** (a) the peak rate at a fixed exchange rate; (b) the rate at the time of each call.
+- **Recommendation:** (a). It never understates cost.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** not applied; set in `.env`.
+
+### SD-37: Ops contact shown to customers
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** Which contact number do handover and booking messages give, per brand?
+- **Context and evidence:** No real number exists. Every brand shows a labelled demo number.
+- **Options:** (a) keep the demo number for the hackathon; (b) supply real numbers.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** brand seed data (`app/domain/brands.py`).
+
+### SD-38: How the agent introduces itself
+- **Date:** 2026-12-24. **Stakeholder:** Brand owner. **Status:** Proposed.
+- **Question asked:** Is "This is Dellivery, delivering your {item} from {brand}" the right introduction?
+- **Context and evidence:** Used in every opener. No native speaker has reviewed the Hindi, Tamil or Hinglish versions.
+- **Options:** (a) keep; (b) speak as the brand.
+- **Recommendation:** (a). The courier is who is delivering.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** `app/outbound/templates/`.
+
+### SD-39: Telling customers about STOP
+- **Date:** 2026-12-24. **Stakeholder:** Client (legal). **Status:** Proposed.
+- **Question asked:** Should the opener or reminder say the customer can reply STOP?
+- **Context and evidence:** STOP works, but no message mentions it.
+- **Options:** (a) add a short line to the opener; (b) add it to the reminder only; (c) leave it out.
+- **Recommendation:** (a). Customers should know how to opt out.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** not applied.
+
+### SD-40: STOP after a fix: what the confirmation says
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** When STOP also returns the order (SD-08, SD-21), should the confirmation say so?
+- **Context and evidence:** The confirmation only says no more messages will come.
+- **Options:** (a) add that the order is being returned; (b) keep it.
+- **Recommendation:** (a). The customer should not learn of the return only when the parcel does not arrive.
+- **Decision (stakeholder reply):** The question no longer arises: STOP never returns the order (SD-41). The confirmation is unchanged.
+- **Applied in:** no change needed.
+
+### SD-41: STOP only opts the customer out
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** Does STOP ever return the order, after a re-attempt booking, an address update or a prepaid switch (SD-08, SD-21)?
+- **Context and evidence:** All 15 gold `opt_out` samples expect one opt-out confirmation and nothing more. In all of them STOP comes before any write.
+- **Options:** (a) opt-out only, in every case; (b) keep RTO then opt-out after a booking or a fix (SD-08, SD-21).
+- **Decision (stakeholder reply):** "STOP doesn't mean to return the shipment. The gold eval cases record that after stop, just opt out. Nothing else after that." So (a). This replaces SD-08 and SD-21. SD-09 stands and now covers every case. A booking or fix already made is left as it is.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 and §6.2; `ARCHITECTURE.md` §3, §4.4, §13 A7, §14 Q14; `docs/hld/HLD.md`; `docs/lld/05-conversation-engine.md`, `07-domain-rules.md`; `app/core/records.py`, `app/domain/dates.py`; the STOP turn is built in phase 07.

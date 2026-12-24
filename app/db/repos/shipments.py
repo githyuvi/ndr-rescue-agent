@@ -27,6 +27,13 @@ class ShipmentRepo:
         )
         return None if record is None else ShipmentRow.model_validate(dict(record))
 
+    async def lock(self, tx: Tx, tenant_ref: str, awb: str) -> ShipmentRow | None:
+        """The row, locked until the transaction ends. Inserts that reference it are not blocked."""
+        record = await tx.fetchrow(
+            "SELECT * FROM shipment WHERE tenant_ref = $1 AND awb = $2 FOR NO KEY UPDATE", tenant_ref, awb
+        )
+        return None if record is None else ShipmentRow.model_validate(dict(record))
+
     async def set_status(self, tx: Tx, tenant_ref: str, awb: str, status: str, at: datetime) -> None:
         """Keeps the newer status."""
         await tx.execute(
