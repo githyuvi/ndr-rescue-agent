@@ -72,9 +72,7 @@ class StopPlan(BaseModel):
     """LLD 05 section 1.5. Stored in conversation.stop_plan."""
 
     created_at: datetime
-    rto_needed: bool | None = None  # None until in-flight fixes have settled
-    steps_done: list[Literal["rto", "opt_out"]] = []
-    rto_refused_opted_out: bool = False
+    steps_done: list[Literal["opt_out"]] = []  # STOP never writes an RTO (SD-41)
 
 
 class ContactRow(_Row):
@@ -165,6 +163,16 @@ class ConversationRow(_Row):
     resolved_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+@dataclass(frozen=True)
+class ConversationRef:
+    """What names a conversation to the gateway and the channels (LLD 06 §2, 09 §2). Ids only."""
+
+    conversation_id: str
+    tenant_ref: str
+    ndr_id: str
+    awb: str
 
 
 class ConversationChanges(BaseModel):
