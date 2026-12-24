@@ -9,12 +9,12 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-003 | Local cluster instead of Docker for tests | 00 | Proposed |
 | DEV-004 | Landmark stored without its marker | 02 | Proposed |
 | DEV-005 | STOP phrases in the address flow | 02 | Proposed |
-| DEV-006 | STOP during a human takeover | 07 | Proposed (SD-32) |
-| DEV-007 | Recovery of interrupted writes | 05 | Proposed |
-| DEV-008 | DeepSeek thinking disabled | 04 | Proposed |
+| DEV-006 | STOP during a human takeover | 07 | Approved (project owner, 2026-12-24) |
+| DEV-007 | Recovery of interrupted writes | 05 | Approved (project owner, 2026-12-24) |
+| DEV-008 | DeepSeek thinking disabled | 04 | Approved (project owner, 2026-12-24) |
 | DEV-009 | Log redaction keeps ids | 00 | Proposed |
 | DEV-010 | `Secure` cookies only outside development | 10 | Proposed |
-| DEV-011 | Rules for unspecified transitions | 07 | Proposed |
+| DEV-011 | Rules for unspecified transitions | 07 | Approved (project owner, 2026-12-24) |
 | DEV-012 | Threads hidden until the opener is posted | 10 | Proposed |
 | DEV-013 | Contradictions inside the LLD | several | Proposed |
 | DEV-014 | G1 harness added to the plan | 12 | Proposed |
@@ -23,8 +23,11 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-017 | Parser, rules and masker details that differ from the LLD | 02 | Proposed |
 | DEV-018 | Data layer details that differ from the LLD | 01 | Proposed |
 | DEV-019 | TMS client details that differ from the LLD | 03 | Proposed |
+| DEV-020 | Jobs and write-back details that differ from the LLD | 05 | Proposed |
+| DEV-021 | LLM gateway details that differ from the LLD | 04 | Proposed |
+| DEV-022 | Channel and outbound details that differ from the LLD | 06 | Proposed |
 
-Files of phases 00 to 03 are built; the rest are listed as planned.
+Files of phases 00 to 06 are built; the rest are listed as planned.
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
@@ -167,3 +170,52 @@ Files of phases 00 to 03 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the LLD literally, or trust the input in the last row.
 - **Files:** `app/tms/`, `app/domain/pincode.py`.
+
+### DEV-020: Jobs and write-back details
+- **Reference:** LLD 04 §2, LLD 08 §1–§3. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| Ledger checked only when a write is requested | Checked again before sending; after an RTO an older write is reconciled or `rejected(AFTER_RTO)` | A queued re-attempt would undo the RTO (SD-19) | One extra result code |
+| Read before retry only in the background | Any attempt more than 30 min after the first reads first | A STOP plan could re-send a forgotten key | One more read |
+| Every unknown outcome uses a retry round | An attempt before the due time uses none | Frequent STOP plan runs would fail the write in minutes | None expected |
+| `write_settled` queued on resume | Queued in the settle transaction; inline writes due after 90 s | A crash could leave the conversation in `WRITING` | One no-op job per inline write |
+| Locks the write rows | Also locks the shipment row | With no rows yet, two actions could both pass | Writes per shipment run one at a time |
+| Result types live in write-back | In `app/core`; `request` also accepts a dict | Decision code must stay free of I/O imports | Import paths only |
+| Queue and runner signatures | `complete`, `fail`, `requeue` take the job row; unknown kinds fail until `dead` | The repository needs the lock owner | Additive |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/writeback/`, `app/jobs/`, `app/core/writes.py`, `app/db/repos/shipments.py`.
+
+### DEV-021: LLM gateway details
+- **Reference:** LLD 06 §3.5–§3.6, HLD §4.8. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| 14 intents | Adds `callback_request` | SD-34 | The HLD list is one short |
+| User message contents | Also sends today's date and weekday | "On the 26th" needs a month | Not personal data |
+| DeepSeek call | `temperature=0` | Repeatable classification | Less run-to-run variation |
+| Gemini call | `store=False`, thinking `low`, output cap 2048 | Google stores interactions by default; thinking cannot be turned off | Not tried against the real API |
+| Gemini errors | Imports error classes from a private SDK module | No public path in this version | An SDK upgrade could break it |
+| A cost row per call | None when the provider reports no usage | The cost is unknown | Cost may be slightly understated |
+| Timeouts | Also bounds total call time; a success clears `llm_misconfigured` | SDK timeouts are per read | Small |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/understanding/`.
+
+### DEV-022: Channel and outbound details
+- **Reference:** LLD 07 §2, LLD 09 §1–§3. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| Short read, then send | Checks and send in one transaction locking message, conversation and contact | STOP or takeover cannot slip in between | A network provider would hold a connection for up to 5 s |
+| `send` marks and notifies | `send` only hands over; an `on_sent` hook notifies and the gate marks it sent | `send` has no message id | One more method per provider |
+| Gate returns `Sent` or `Blocked` | Also `Deferred` and `Failed`; `build_registry` takes the recorder | Send errors need a result | Callers handle four results |
+| Capability and reply types in channels and outbound | In `app/core` | `decide()` may not import them | Import paths only |
+| Tone variants per template | Tone changes only the greeting | Far less wording to review | Tone has a small effect (G2) |
+| Template keys and params | Adds `opener.reschedule`; uses `day_reason`, `pincode_reason`, `dates` | The other openers give the wrong reason on fallback | Phase 07 uses these names |
+| Promise check on templates and desk text | Also on agent text not from a template | Safe by default | None today |
+| `update(…, user)` for brands | `update(brand, patch, updated_by)` | No user type yet | The API checks the role |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/channels/`, `app/outbound/`, `app/domain/brands.py`.

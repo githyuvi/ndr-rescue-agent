@@ -26,7 +26,7 @@ Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](
 ## Acceptance criteria
 - [ ] No missing transition
 - [ ] RTO only after an explicit yes
-- [ ] RTO before opt-out after a fix
+- [ ] STOP writes the opt-out only, never an RTO (SD-41)
 
 ## Results
 None yet.

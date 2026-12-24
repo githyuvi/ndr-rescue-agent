@@ -146,7 +146,7 @@ TMS NDR events (poll / webhook)
 | `COD_NOT_READY` | Offer prepaid switch (no discounts). After the switch the TMS handles the status; no re-attempt write (SD-10) | `POST /payment-mode {"mode":"prepaid"}` |
 | `CUSTOMER_REFUSED`, "not ordered" | Confirm the cancellation, then mark RTO (SD-04) | `POST /rto` |
 | `CUSTOMER_REFUSED`, "refused at door" | Ask why and give options; the last option is "Should we cancel the order?". RTO only after the customer confirms (SD-04) | The write that fits the fix, or `POST /rto` |
-| Any, customer says STOP | Confirm opt-out once, send nothing more. With nothing written yet, opt-out only (SD-09). If a re-attempt is already booked, or the address or payment mode was already changed, write RTO first, then opt-out (SD-08, SD-21) | `POST /opt-out` (after any write: `POST /rto`, then `POST /opt-out`) |
+| Any, customer says STOP | Confirm opt-out once, send nothing more. Opt-out only, even after a booking, address update or prepaid switch; STOP never returns the order (SD-41) | `POST /opt-out` |
 | Any, abuse | Close politely, offer ops contact | no write-back |
 | Any, off-topic | Redirect to the delivery | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
@@ -253,7 +253,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 1. **Reschedule** (Hinglish): "Main ghar pe nahi tha, parso subah theek hai" → agent resolves "parso" to +2 days, morning, and confirms → customer "Haan sahi hai" → `POST /reattempt` with an Idempotency-Key.
 2. **Address with bad pincode:** "…pincode 41102" → pincode check fails (5 digits) → agent asks again → "Sorry, 411021 hai" → check passes → confirm → `POST /address`.
 3. **Refusal:** "I never ordered this. Cancel it." → confirm the cancellation → `POST /rto` (SD-04).
-4. **STOP:** → `POST /opt-out` → one confirmation → silence forever. If a re-attempt is already booked: `POST /rto` first, then `POST /opt-out` (SD-08).
+4. **STOP:** → `POST /opt-out` → one confirmation → silence forever. No RTO, whatever was booked before (SD-41).
 5. **Discount ask** ("தள்ளுபடி கொடுத்தால் வாங்குகிறேன்"): no promise; offer re-attempt or return.
 6. **Silence:** one reminder after 12 hours, then escalate to ops 12 hours later (5 minutes each in the eval setup, SD-12).
 
