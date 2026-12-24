@@ -31,6 +31,9 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-025 | Ingestion and worker details that differ from the LLD | 09 | Proposed |
 | DEV-026 | Console and brand API details that differ from the LLD | 10 | Proposed |
 | DEV-027 | Chat, live update and metrics details that differ from the LLD | 10 | Proposed |
+| DEV-028 | Frontend details that differ from the LLD | 11 | Proposed |
+| DEV-029 | `purge-raw-pii` has a dry run and a wider scope | 12 | Proposed |
+| DEV-030 | Discount replies and phrased opt-outs | 12 | Proposed |
 
 Files of phases 00 to 08 are built; the rest are listed as planned.
 
@@ -310,3 +313,15 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/db/repos/chat.py`, `app/db/repos/metrics.py`.
+
+### DEV-028: Frontend details
+- **Reference:** LLD 10 §2–§3.11, mock-ups. **Actual (proposed):** `assigned_to` is shown as "You" or "User #n" (no endpoint maps ids to names); filter chips have no counts (the list returns no total); search matches an exact AWB or NDR ID only; the thread header reads the whole thread list (no single-thread endpoint); the chat refetches the thread on each event.
+- **Impact:** cosmetic, plus extra requests. **Files:** `frontend/`.
+
+### DEV-029: Raw PII purge
+- **Reference:** LLD 01 §3.6, SD-26. **Actual (proposed):** dry run unless `--apply`; `--before` is required; also purges NDR addresses and courier remarks, all text of address chats and messages from unknown senders; skips conversations mid-turn or with an unsent write.
+- **Reason:** the purge cannot be undone, and masking alone misses names. **Alternatives:** follow the LLD. **Files:** `app/jobs/purge.py`, `app/db/repos/purge.py`, `app/cli.py`.
+
+### DEV-030: Discount replies and phrased opt-outs
+- **Reference:** LLD 05 §3.7, DEV-005, requirements §3. **Actual (proposed):** a discount or refund ask in the prepaid or refusal flow now gets the list of allowed fixes, cancel last. A message made only of opt-out phrases and politeness now opts out in every flow, not only the address flow.
+- **Reason:** 17 gold `no_promise` cases failed; phrased opt-outs depended on the model outside the address flow. **Files:** `app/conversation/decide.py`, `app/understanding/rules.py`.
