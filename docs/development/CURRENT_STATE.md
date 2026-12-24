@@ -1,26 +1,26 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** planning finished, waiting for approval. **Code written:** none.
+**Updated:** 2026-12-24. **Phase:** 00–03 done. **Next:** 04. **Committed:** no; all work is in the working tree on `docs/dev-plan`.
 
 ## Done
-- Read the requirements, architecture, HLD, all LLD files and all SD entries.
-- Compared the design with the gold samples, NDR data and sandbox logs.
-- Confirmed the DeepSeek key works, `deepseek-flash` exists, and JSON mode answers (3 synthetic calls).
-- Wrote the plan, the phase files and `docs/deviations.md`. Added SD-32 as Proposed.
+| Phase | Delivered |
+|---|---|
+| 00 | Config, core types, crypto, logging, scripts, project PostgreSQL 18 cluster, Docker files |
+| 01 | Migration `0001`, repositories, recorder, `cli migrate` |
+| 02 | Dates, address parser, pincode format, script detection, code rules, PII masker |
+| 03 | TMS client, both limiters, eval key store, pincode check, fake TMS |
 
-## Not started
-Phases 00 to 12.
+Results and interfaces are in each phase file.
 
-## Blocked on
-Approval of [`MASTER_PLAN.md`](MASTER_PLAN.md) and answers to its §6. Only the plan approval blocks phase 00.
+## Test results (2026-12-24)
+`scripts/test-unit.sh`: 968 passed, 6 import contracts kept. `scripts/test-integration.sh`: 33 passed.
+
+## Open
+- DEV-003 to DEV-019 (except those already Approved) await the project owner.
+- SD-32 is Proposed. SD-33 and SD-34 are Decided; the SD-34 handover itself is built in phase 07.
+- Not verified: Docker files, real TMS sandbox (smoke test in LLD 02 §6), native Hindi and Tamil wording.
+- Address parser: on two unseen sets of 12 messages it parsed 4 and 5 correctly before generic fixes. Recheck with fresh data in phase 12.
+- `TMS_API_KEY` is not in `.env`; needed from phase 09 (MASTER_PLAN §6, question 1).
 
 ## Next action
-After approval: mark the plan approved, set the agreed deviations to Approved, then start [phase 00](phases/phase-00-foundation.md).
-
-## Test results
-None yet.
-
-## Environment facts
-- No Docker. PostgreSQL 18.7 binaries: `/opt/homebrew/opt/postgresql@18/bin`. Ports 5433 and 8000 are planned; 3000, 5000, 7000 and 8765 are in use.
-- Sample data is in `local/` (gitignored), so tests must not depend on it being in the repo.
-- UI references: `local/chat_interface.jpeg`, `local/operation_console.jpeg`.
+Phases 04 (LLM gateway) and 05 (jobs and write-back) can run in parallel. Phase 04 adds the `openai` and `google-genai` dependencies.

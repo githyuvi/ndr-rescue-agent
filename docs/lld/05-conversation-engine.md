@@ -329,6 +329,7 @@ ask_again(ctx, prefix):     tries[q] += 1; if tries[q] >= 3: return handover(tri
 |---|---|
 | `rule = Stop` | `Stop` |
 | `rule = Abuse` | `Abuse` |
+| `rule = CallbackRequest` | `CallbackRequest`: handover(`callback_request`) from any open state, never an opt-out (SD-34) |
 | `rule = Cancel` (address flow lexicon) | `Cancel(not_ordered=False)` |
 | `rule = Discount` (address flow lexicon) | `Discount` |
 | `rule = AddressOk` | `AddressOk` |
@@ -412,7 +413,7 @@ fallback(ctx, declined):
 
 | Reason | Customer message |
 |---|---|
-| `tries_exhausted`, `no_allowed_action`, `write_unresolved` | `handover_notice(ops_contact)`, "a team member will contact you" (SD-22) |
+| `tries_exhausted`, `no_allowed_action`, `write_unresolved`, `callback_request` (SD-34) | `handover_notice(ops_contact)`, "a team member will contact you" (SD-22) |
 | `change_request` | `booking_stands(ops_contact)` |
 | `no_reply` | None (D3: one reminder only) |
 

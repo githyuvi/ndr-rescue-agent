@@ -200,6 +200,8 @@ Lexicons live in `app/understanding/lexicons/<name>.<lang>.txt`, one phrase per 
 | `abuse` | maintained privately in the same format. It is checked in with the code, with no customer data in it. |
 | `hinglish` | haan, nahi, kal, parso, theek, hai, mein, ghar, subah, shaam, bhai, kya |
 
+`CallbackRequest` (SD-34): the whole message is an opt-out phrase plus a "call me" phrase (`callback.*`, `callback_filler.*`), checked in every flow after `abuse`. It hands the conversation to the desk and does not opt the customer out.
+
 The LLM intents `stop` and `abuse` are a backup for anything these rules miss (Arch §3).
 
 ### 3.4 PII masking
