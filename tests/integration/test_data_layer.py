@@ -39,7 +39,7 @@ from app.core.records import (
     StopPlan,
 )
 from app.db.errors import FencingLost
-from app.db.migrate import applied_versions, latest_version, migrate, migration_files
+from app.db.migrate import applied_versions, migrate, migration_files
 from app.db.pool import Database, connect_dedicated
 from app.db.repos.access import BrandRepo, SessionRepo, UserRepo
 from app.db.repos.contacts import ContactRepo
@@ -159,12 +159,12 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003"]]
         assert await migrate(first) == []
-        assert await applied_versions(first) == {"0001", latest_version()}
+        assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         assert {r["tablename"] for r in tables} == {
-            "schema_migrations", "brand_config", "ops_user", "ops_session", "customer_session",
+            "schema_migrations", "eval_key", "brand_config", "ops_user", "ops_session", "customer_session",
             "customer_contact", "shipment", "ndr_event", "conversation", "message", "write_action",
             "timeline_event", "cost_record", "job", "poll_state", "rate_key", "rate_window",
             "pincode_cache", "process_heartbeat", "alert",
@@ -189,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002"
+    assert run() == "migrations: applied 0001, 0002, 0003"
     assert run() == "migrations: up to date"
 
 
@@ -686,7 +686,7 @@ async def test_access_cache_and_heartbeat_repositories(db):
 
 
 async def test_migration_0002_prices_the_calls_already_recorded(make_database, tmp_path):
-    first, second = (path for _, path in migration_files())
+    first, second = [path for _, path in migration_files()][:2]
     url = await asyncio.to_thread(make_database)
     connection = await connect_dedicated(url)
     try:
