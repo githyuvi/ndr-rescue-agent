@@ -1,4 +1,4 @@
-"""Grader keys, in web process memory only (LLD 02 sections 2 and 3.7). Nothing here is stored."""
+"""Grader keys in web process memory (LLD 02 sections 2 and 3.7). The eval API stores them sealed."""
 
 import random
 from collections.abc import Mapping
@@ -73,7 +73,7 @@ class EvalKeyStore:
         if session is not None:
             self._forget_unused(session.fingerprint)
 
-    def sweep_idle(self, now: datetime, idle: timedelta = timedelta(hours=24)) -> int:
+    def sweep_idle(self, now: datetime, idle: timedelta = timedelta(days=7)) -> int:
         """Drops conversations idle for ``idle``, and returns how many."""
         expired = [cid for cid, s in self._sessions.items() if now - s.last_used >= idle]
         for conversation_id in expired:

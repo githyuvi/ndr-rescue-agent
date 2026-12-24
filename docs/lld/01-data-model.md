@@ -327,6 +327,18 @@ CREATE TABLE alert (
 );
 ```
 
+**Eval keys** (migration `0003`, DEV-032):
+
+```sql
+CREATE TABLE eval_key (
+  conversation_id text PRIMARY KEY REFERENCES conversation(id) ON DELETE CASCADE,
+  key_enc         bytea NOT NULL,            -- Crypto.seal() of the grader's key
+  expires_at      timestamptz NOT NULL       -- 7 days after the last eval call
+);
+```
+
+`EvalKeyRepo`: `save`, `use` (returns an unexpired sealed key and moves its expiry), `delete_expired`.
+
 ### 1.7 Entity relationships
 
 ```mermaid

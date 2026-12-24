@@ -12,7 +12,7 @@ class KeyRef:
     kind: Literal["own", "eval"]
     label: str              # 'own:<tenant_ref>' or 'eval:<tenant_ref>' — used as limiter key and in logs
     tenant_ref: str
-    secret: SecretStr       # never logged, never stored (Arch §4.5, §7)
+    secret: SecretStr       # never logged, never stored in plain text (Arch §4.5, §7)
     def __repr__(self) -> str: return f"KeyRef({self.label})"
 ```
 
@@ -107,12 +107,12 @@ class TmsClientFactory:
     def for_eval(self, conversation_id: str) -> TmsClient: ...   # raises EvalSessionExpired (§2.1)
 
 class EvalKeyStore:
-    """Web process memory only (Arch §4.5, T18)."""
+    """Web process memory. EvalService also stores the key sealed (§3.7)."""
     def register(self, conversation_id: str, secret: SecretStr) -> KeyRef: ...
         """Keys with the same secret share one KeyRef and one MemoryRateLimiter bucket."""
     def get(self, conversation_id: str) -> KeyRef | None: ...
     def release(self, conversation_id: str) -> None: ...   # on CLOSED with no active write
-    def sweep_idle(self, now: datetime, idle: timedelta = timedelta(hours=24)) -> int: ...
+    def sweep_idle(self, now: datetime, idle: timedelta = timedelta(days=7)) -> int: ...
 ```
 
 ### 2.1 Errors (`app/tms/errors.py`)
@@ -238,7 +238,8 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 1. `POST /api/eval/conversations`: `register(conversation_id, secret)`. The `KeyRef` is shared by secret: the store is keyed internally by `lookup_hash(secret)`, never by the secret.
 2. Each eval turn: `for_eval(conversation_id)`. A missing entry raises `EvalSessionExpired`, except where 05 §3.9 allows a turn without TMS access.
 3. When the conversation is `CLOSED` and has no `pending` or `sent` write: `release`.
-4. Every 10 minutes the web process runs `sweep_idle`, which drops entries idle for 24 h [Prop].
+4. Every hour the web process runs `sweep_idle`, which drops entries idle for 7 days, and deletes expired `eval_key` rows.
+5. The key is also sealed into `eval_key` at the start call. An eval message with no key in memory reads it back and registers it (DEV-032).
 
 ## 4. Error handling
 
@@ -253,7 +254,7 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 | 401 on a grader key | Status | `TmsAuthError`, mapped to 401 `TMS_KEY_REJECTED` (HLD §4.1) | Grader sees the error |
 | A 2xx body that doesn't fit the model | Pydantic error | `TmsProtocolError`. Logged with the path and the field name only. Alert `tms_schema_mismatch` [LLD]. | Treated like a failed call by the caller |
 | Secret appears in an exception or repr | — | `SecretStr`, `KeyRef.__repr__`, and the logger's redaction filter (README §4) | — |
-| Grader key lost on restart | `EvalKeyStore.get` returns None | `EvalSessionExpired` (409) | Grader must start a new conversation |
+| Grader key not in memory and no unexpired stored key | `EvalKeyStore.get` and `EvalKeyRepo.use` return None | `EvalSessionExpired` (409) | Grader must call the start endpoint again |
 
 ## 5. Dependencies
 

@@ -1,7 +1,7 @@
 """The graders' hooks (LLD 10 §3.9, requirements §10.2). Registered only while EVAL_HOOKS_ENABLED.
 
 Both calls return after the agent has finished acting, including the TMS writes. The grader's key is
-kept in memory only, so this runs in the one web process.
+held in memory and stored encrypted, so a restart does not end the conversation.
 """
 
 import json
@@ -30,6 +30,7 @@ from app.db.errors import NotFound
 from app.db.pool import Database
 from app.db.repos.contacts import ContactRepo
 from app.db.repos.conversations import ConversationRepo
+from app.db.repos.eval_keys import EvalKeyRepo
 from app.db.repos.messages import MessageRepo
 from app.db.repos.shipments import NdrRepo, ShipmentRepo
 from app.domain.brands import BrandService
@@ -43,6 +44,7 @@ from app.understanding.rules import Rules
 NEW_WITHIN = timedelta(minutes=30)  # eval has no baseline sweep
 FIRST_CONTACT_WITHIN = timedelta(minutes=30)
 LEASE_MARGIN_S = 10.0
+KEY_IDLE = timedelta(days=7)  # a stored key lasts this long after the last eval call
 
 
 class TmsKeyRejected(AppError):
@@ -120,6 +122,7 @@ class EvalService:
         self._rules = rules
         self._conversations = ConversationRepo()
         self._messages = MessageRepo()
+        self._stored_keys = EvalKeyRepo()
         self._contacts = ContactRepo(crypto)
         self._shipments = ShipmentRepo()
         self._ndrs = NdrRepo()
@@ -133,7 +136,8 @@ class EvalService:
         item = await self._find(request, deadline)
         tenant = tenant_ref_for(request.tms_api_key)
         conversation_id, existed = await self._store(tenant, item)
-        self._keys.register(conversation_id, request.tms_api_key)  # again after a restart
+        self._keys.register(conversation_id, request.tms_api_key)
+        await self._save_key(conversation_id, request.tms_api_key)
         if existed:
             async with self._db.tx() as tx:
                 conv = await self._conversations.get(tx, conversation_id)
@@ -157,7 +161,7 @@ class EvalService:
         if not request.text.strip():
             raise BadRequest("text is empty")
         closed = conv.state is State.CLOSED and not self._rules.is_exact_stop(request.text)
-        if self._keys.get(conversation_id) is None and not closed:
+        if not await self._load_key(conversation_id) and not closed:
             raise EvalSessionExpired("the eval session has expired, start the conversation again")
         deadline = self._deadline()
         message_id = await self._inbound.accept(
@@ -166,6 +170,23 @@ class EvalService:
         wait = self._deadline(max(0.0, deadline.remaining() - LEASE_MARGIN_S))
         await self._turns.handle_inbound(conversation_id, message_id, deadline=deadline, wait=wait)
         return EvalMessageResponse(messages=_texts(await self._inbound.take_pickup(conversation_id)))
+
+    async def _save_key(self, conversation_id: str, secret: SecretStr) -> None:
+        sealed = self._crypto.seal(secret.get_secret_value())
+        async with self._db.tx() as tx:
+            await self._stored_keys.save(tx, conversation_id, sealed, self._clock.now() + KEY_IDLE)
+
+    async def _load_key(self, conversation_id: str) -> bool:
+        """Puts the stored key back in memory after a restart. False when there is no key."""
+        now = self._clock.now()
+        async with self._db.tx() as tx:
+            sealed = await self._stored_keys.use(tx, conversation_id, now, now + KEY_IDLE)
+        if self._keys.get(conversation_id) is not None:
+            return True
+        if sealed is None:
+            return False
+        self._keys.register(conversation_id, SecretStr(self._crypto.open(sealed)))
+        return True
 
     async def _find(self, request: EvalStartRequest, deadline: Deadline) -> NdrItem:
         """Reads the NDR with the grader's key, on the rate bucket shared by that key."""

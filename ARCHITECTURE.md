@@ -190,8 +190,8 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 - **Time limit on a turn:** each eval turn has a time limit of about 35 seconds, enough for one `Retry-After` wait (up to 33 s seen in the sandbox). Within it, write-back retries with the same key; the replayed response settles the outcome. A reconciliation read happens only if the retries run out. If the write is still unresolved at the limit, the reply says so honestly ("we're confirming your booking"), and the write stays pending for the ops queue. Writes on the caller's key get reserved budget in its rate-limiter bucket, so they rarely wait on a 429.
 - **No-reply path:** in the eval setup both waits (before the reminder, and from the reminder to the handover) are 5 minutes instead of 12 hours (SD-12), so the reminder and the handover to ops happen within a test run.
 - **Testing the lost-response path:** the sandbox never lost a response in our tests (0 of 40 writes), so this path is proven with our own fault-injecting TMS fake.
-- **The caller's TMS key** gets its own rate-limiter bucket. Both the key and the bucket are held **in memory only**, for as long as the conversation needs it. They are never stored in the database and never logged. This is the one in-memory limiter. Two graded requests on the same key that land on different processes could briefly overshoot, which the 429 and `Retry-After` handling absorbs. Our own key uses the shared limiter in §3.
-- **One web process for eval traffic.** Because the grader's key lives in one process's memory, the eval hooks need a single web process, or routing that sends every request for a conversation to the same process. A second web process without that would have no key for the conversation.
+- **The caller's TMS key** gets its own rate-limiter bucket. The bucket is held in memory. The key is held in memory and also stored **encrypted** in PostgreSQL (`eval_key`) until 7 days after the last eval call, so a restart does not end the conversation (DEV-032). It is never logged. This is the one in-memory limiter. A restart empties it, and the 429 and `Retry-After` handling absorbs any overshoot. Our own key uses the shared limiter in §3.
+- **One web process for eval traffic.** A grader key's request count lives in one process's memory, so the eval hooks need a single web process, or routing that sends every request for a conversation to the same process. Two processes would each count separately and could pass the TMS limit.
 
 ---
 
@@ -212,6 +212,7 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 | **Poll state** | cursor (highest `ndr_id` seen), first-boot sweep finished at (the new-versus-backlog line, SD-06), last full sweep time, rolling sweep position, ordering-violation flag | One row. Not linked to other entities. |
 | **Job** | kind (first contact, inbound turn, reminder, handover, write retry), conversation, due time, priority, status, attempts, lock owner and expiry, last error | Belongs to a Conversation (most kinds). The durable timers of the scheduler. |
 | **Process heartbeat** | process (web / worker), last seen | One row per process. Feeds the "worker stopped" alert. |
+| **Eval key** | conversation, the grader's TMS key (encrypted), expiry | At most one per eval Conversation. Deleted 7 days after the last eval call. |
 | **Rate-limit window** | key label (our own key only, never a customer's), window start, requests used per priority class, blocked-until time | One row per key per minute. Not linked to other entities. |
 | **Brand config (G2)** | brand, tone, allowed actions, languages (opener only, SD-25), ops contact (SD-22) | Applies to NDR events of that brand. |
 | **Ops user** | username, role (desk / ops lead) | Takes over Conversations. |
@@ -226,6 +227,7 @@ erDiagram
   CONVERSATION ||--o{ WRITE_ACTION : produces
   CONVERSATION ||--o{ COST_RECORD : incurs
   CONVERSATION ||--o{ JOB : schedules
+  CONVERSATION ||--o| EVAL_KEY : "keeps key"
   SHIPMENT ||--o{ TIMELINE_EVENT : records
   WRITE_ACTION ||--o{ TIMELINE_EVENT : logs
   OPS_USER ||--o{ CONVERSATION : "takes over"
@@ -276,7 +278,7 @@ flowchart LR
 
 ## 7. Security and privacy
 
-- **Secrets:** environment variables only (our TMS key and the LLM key). Never in the repo, logs or timeline (see `CLAUDE.md`). Live writes always use our own TMS key. TMS keys that graders pass in through the eval hooks are held in memory only, for the life of that conversation. They are never stored in the database and are scrubbed from logs.
+- **Secrets:** environment variables only (our TMS key and the LLM key). Never in the repo, logs or timeline (see `CLAUDE.md`). Live writes always use our own TMS key. TMS keys that graders pass in through the eval hooks are stored encrypted until 7 days after the last eval call, then deleted (DEV-032). They are never stored in plain text and are scrubbed from logs.
 - **PII:** masked before LLM calls and logs (§5.3). Sensitive fields encrypted at rest. Phone numbers looked up by hash.
 - **Opt-out:** a permanent suppression list checked by the outbound gate on every message, whether from the agent, a reminder or a human. It is enforced in code, not in the prompt. It takes effect at once, even if the TMS opt-out write fails and is still being retried.
 - **No false promises:** prompt rules, templates that cannot make promises, and an output guardrail on every LLM-shaped reply (refund, discount and free-delivery terms in all four languages). When it trips, a safe template goes out instead.
@@ -297,7 +299,7 @@ flowchart LR
 | Webhook drops events | Polling is the source of truth. |
 | Feed order is not what we assumed (an NDR appears below the cursor, or the open total exceeds what we know) | The count and order checks (§6) start a full sweep and raise a console alert. The rolling background sweep finds it anyway within one cycle. No NDR depends on the cursor alone. |
 | Restart, or two processes or instances at once, while the rate limit is in force | The window counts and `Retry-After` block are in PostgreSQL, so a restart does not reset the budget and the web and worker processes share one count. An advisory lock keeps a single poller running. |
-| Our process restarts | All state lives in PostgreSQL: conversations, timers, outbox. Pending writes and due timers resume on start-up. The exception is eval-hook conversations: the grader's key is held only in memory, so it is gone after a restart. Graded turns are synchronous, so this matters only if the restart happens mid-turn. |
+| Our process restarts | All state lives in PostgreSQL: conversations, timers, outbox. Pending writes and due timers resume on start-up. Eval-hook conversations resume too: the grader's key is read back from `eval_key` on the next message (DEV-032). A request in progress during the restart is lost and has to be sent again. |
 | LLM error, timeout or invalid output | One retry, then a clarifying-question template. The conversation never stalls and no write happens on unvalidated data. |
 | Two actors on one conversation (agent and human) | Each conversation is processed one turn at a time, under a lease with a fencing token. Takeover switches the mode atomically, and the outbound gate reads the mode fresh on every send, so the agent cannot reply after a human takes over, even mid-turn. |
 | A turn crashes while holding the lease | The lease runs out after 60 seconds, and the conversation is picked up again. Writes are safe to repeat because of the idempotency key and the ledger. |
@@ -382,7 +384,7 @@ flowchart LR
 | Write statuses | Adds *rejected* for a definite 409 or 422. The ledger counts only active or successful writes (HLD T6) | Treat a 4xx as failed | After a 422 the customer must be able to give a corrected value, which is a new payload and a new key. |
 | Start-up sweep | Full sweep on first boot or when forced (HLD T15) | Full sweep on every start-up | At 10x a full sweep costs about 400 requests on every deploy. A restart carries on from the stored cursor, and the checks and rolling sweep cover the rest. |
 | No-reply waits | Chosen per conversation: eval-started conversations use the 5-minute wait (HLD T17) | One switch for the whole environment | Graders and pilot customers can use the same deployment. |
-| Eval key and process count | One web process, or routing that keeps a conversation on one process (HLD T18) | Store the grader key encrypted with a time limit | Follows the decision to keep the key in memory only (§4.5). Async I/O lets one process serve many graders. |
+| Eval key and process count | Key stored encrypted for 7 days after the last eval call; one web process (HLD T18, DEV-032) | Key in memory only (the earlier choice); request counts in PostgreSQL so several processes can run | Restarts are expected during grading. Trade-off: graders' keys are in the database and its backups. |
 | Opening language when unknown | English, then switch to whatever the customer replies in (SD-15) | Region from pincode (rejected, SD-14); always ask | A guess from the pincode is not allowed. A wrong first language costs one message. |
 | Model integration (DEV-031, SD-49) | One module per feature per model, picked from a registry; prices in code as USD ranges | One provider port switched by configuration, prices in the environment | Price, limits and error behaviour differ by model, so a model cannot be swapped without its code being written and tested. A price change needs a release. |
 | Live updates | SSE fed by PostgreSQL `LISTEN`/`NOTIFY`; only the Recorder notifies, ids and no PII in events | Client polling; a message broker | No new component, and the worker's changes reach browsers connected to the web process. A missed stretch is answered with `resync`. |

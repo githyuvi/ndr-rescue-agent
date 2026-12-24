@@ -314,10 +314,22 @@ async def test_start_errors(world) -> None:
     assert missing.json()["error"]["code"] == "CONVERSATION_NOT_FOUND"
 
 
-async def test_a_restart_expires_the_session_until_it_is_started_again(world) -> None:
+async def test_an_eval_session_survives_a_restart(world) -> None:
+    world.ndr("AWB1")
+    cid, _ = await world.start("AWB1")
+    world.web.eval_keys.release(cid)  # what a restart does to the key in memory
+    assert await world.say(cid, "tomorrow evening")
+    async with world.db.tx() as tx:
+        stored = bytes(await tx.fetchval("SELECT key_enc FROM eval_key WHERE conversation_id = $1", cid))
+    assert GRADER.encode() not in stored
+
+
+async def test_an_expired_stored_key_ends_the_session_until_it_is_started_again(world) -> None:
     world.ndr("AWB1")
     cid, opener = await world.start("AWB1")
-    world.web.eval_keys.release(cid)  # what a restart does to the key in memory
+    world.web.eval_keys.release(cid)
+    async with world.db.tx() as tx:
+        await tx.execute("UPDATE eval_key SET expires_at = '2000-01-01Z'")
     response = await world.post(f"/{cid}/messages", {"text": "tomorrow evening"})
     assert (response.status_code, response.json()["error"]["code"]) == (409, "EVAL_SESSION_EXPIRED")
     assert await world.start("AWB1") == (cid, opener)
