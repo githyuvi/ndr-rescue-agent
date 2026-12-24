@@ -11,7 +11,7 @@ cp .env.example .env              # then fill in real values; never commit .env
 scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations, seeds brand settings and demo logins; safe to rerun
 scripts/test-unit.sh              # unit and frontend tests, lint and import rules
 scripts/test-integration.sh       # needs the database from setup.sh
-scripts/g1.sh                     # accuracy on the 300 gold samples (needs local/); --live --sample 50 uses DeepSeek and is billed
+scripts/eval-harness.sh                     # accuracy on the 300 gold samples (needs local/); --live --sample 50 uses DeepSeek and is billed
 scripts/smoke-llm.sh              # optional: a few real, synthetic DeepSeek calls (uses LLM_API_KEY)
 scripts/server.sh start           # web on http://127.0.0.1:8000 plus the worker (needs TMS_BASE_URL, TMS_API_KEY and LLM_API_KEY)
 scripts/server.sh stop --db       # stops the project database
@@ -123,3 +123,4 @@ Demo-only accounts with fake credentials.
 | 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 09 and 10 (ingestion, worker, console, chat, SSE and metrics APIs) with unit, integration and end-to-end tests, ran web and worker against the dev sandbox; added DEV-025 to DEV-027, proposed SD-44 and SD-45 | Asked for phases 9 and 10 with subagents; freed disk space after it filled up | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 11 and 12 (React frontend and its serving, CI workflow, accuracy harness with two agent fixes, fault soak, PII canary, `purge-raw-pii`), ran a browser walkthrough and a 50-conversation live DeepSeek sample; added DEV-028 to DEV-030, proposed SD-46 to SD-48 | Asked for phases 11 and 12 with subagents | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Researched DeepSeek pricing and limits (with subagents), proposed and built phase 13: per-model modules in `app/llm/`, USD cost ranges, migration `0002`, removal of Gemini; added DEV-031 and SD-49 and updated the requirements and design docs | Set the design rules (one module per feature per model, USD only, ranges, ₹10 target at 90 INR per USD) and approved the plan | Pending review by Yuvraj Singh |
+| 2026-12-24 | Claude Code (Sonnet 5.6) | Renamed the harness folder `g1/` to `eval_harness/` (and `scripts/g1.sh` to `scripts/eval-harness.sh`) | Asked for a name that does not come from a requirement number | Pending review by Yuvraj Singh |
