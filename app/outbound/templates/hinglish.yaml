@@ -1,0 +1,63 @@
+words:
+  weekdays: [Mon, Tue, Wed, Thu, Fri, Sat, Sun]
+  months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]
+  slot: {morning: subah, afternoon: dopahar, evening: shaam}
+  greeting: {neutral: "Namaste!", warm: "Hello ji!", formal: "Aadarniya grahak,"}
+  day_reason:
+    past: Woh din nikal chuka hai.
+    beyond_window: Hum sirf aaj ya agle 3 din mein se koi din book kar sakte hain.
+    sunday: Sunday ko delivery book nahi ho sakti.
+    slot_passed: Aaj ka woh time nikal chuka hai.
+    ambiguous: Aap kaunsa din keh rahe hain, yeh samajh nahi aaya.
+    tms: Woh din ya time book nahi ho paaya.
+  pincode_reason:
+    too_short: Is pincode mein 6 se kam digits hain.
+    too_long: Is pincode mein 6 se zyada digits hain.
+    leading_zero: Pincode 0 se shuru nahi hota.
+    not_digits: Pincode mein sirf digits hote hain.
+    unknown: Yeh pincode nahi mila.
+  missing: {line1: ghar ya flat number aur gali, landmark: paas ka koi landmark, pincode: 6 digit ka pincode}
+  fix:
+    reattempt: Kisi aur din dobara delivery
+    address: Delivery address theek karna
+    prepaid: Online payment par switch karna
+    cancel: Order cancel karna
+templates:
+  opener.CUSTOMER_NOT_REACHABLE: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Courier ka aapse contact nahi ho paaya. Dobara kis din aur kis time aayein: subah, dopahar ya shaam?"
+  opener.FUTURE_DELIVERY_REQUESTED: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Delivery baad mein karne ko kaha gaya tha. Kaunsa din aur time theek rahega: subah, dopahar ya shaam?"
+  opener.ADDRESS_ISSUE: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Courier ko address mein dikkat aayi. Poora address bhejiye: ghar ya flat number aur gali, paas ka koi landmark, aur 6 digit ka pincode."
+  opener.COD_NOT_READY: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Cash taiyaar na hone se delivery nahi ho paayi. Kya aap online payment par switch karna chahenge? Payment link Dellivery se aayega."
+  opener.CUSTOMER_REFUSED: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Courier ne bataya ki order accept nahi hua. Kya aap wajah bata sakte hain?"
+  opener.reschedule: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Delivery poori nahi ho paayi. Dobara kis din aur kis time aayein: subah, dopahar ya shaam?"
+  reminder: "{greeting} Dellivery se dobara message hai. Aapke {brand} ke {item} ke baare mein jawab nahi mila. Aap kya chahte hain, yahan reply karke bataiye."
+  ask_day: "Dobara kis din aayein? Aaj ya agle 3 din mein se koi din chuniye, Sunday chhodkar."
+  ask_slot: "Kaunsa time theek rahega: subah, dopahar ya shaam?"
+  ask_day_invalid: "{day_reason} In dinon mein se ek chuniye: {dates}."
+  ask_address: "Sahi address bhejiye: ghar ya flat number aur gali, paas ka koi landmark, aur 6 digit ka pincode."
+  ask_address_missing: "Yeh bhi bhejiye: {missing}."
+  offer_prepaid: "Kya aap is order ko online payment par switch karna chahenge? Payment link Dellivery se aayega."
+  offer_reattempt: "Hum dobara delivery ki koshish kar sakte hain. Kis din aayein?"
+  offer_address: "Hum delivery address theek kar sakte hain. Ghar ya flat number aur gali, paas ka koi landmark, aur 6 digit ka pincode bhejiye."
+  ask_refusal_reason: "Aapne order accept kyun nahi kiya, bata sakte hain?"
+  refusal_options: "Aap kya chahenge?\n{options}"
+  bad_pincode: "{pincode_reason} 6 digit ka pincode bhejiye."
+  pincode_not_serviceable: "Is pincode par hum delivery nahi kar sakte. Koi doosra pincode bhejiye."
+  pincode_check_retry: "Abhi yeh pincode check nahi ho paaya. Ek baar phir bhejiye."
+  confirm_reattempt: "Confirm kijiye: {date} ko {slot} mein dobara delivery. haan ya nahi likhiye."
+  confirm_address: "Naya address confirm kijiye: {address}\nhaan ya nahi likhiye."
+  confirm_prepaid: "Confirm kijiye: is order ko online payment par switch karein? Payment link Dellivery se aayega. haan ya nahi likhiye."
+  confirm_cancel: "Confirm kijiye: order cancel karke wapas bhej dein? haan ya nahi likhiye."
+  booking_confirmed: "Ho gaya. {date} ko {slot} mein dobara delivery book ho gayi hai."
+  address_updated: "Ho gaya. Delivery address update ho gaya hai. Agli delivery ki koshish Dellivery arrange karega."
+  prepaid_switched: "Ho gaya. Order online payment par switch ho gaya hai. Payment link Dellivery se aayega."
+  rto_confirmed: "Ho gaya. Order cancel ho gaya hai aur wapas bhej diya jaayega."
+  write_pending_notice: "Aapki request abhi confirm ho rahi hai. Abhi confirm nahi hui hai."
+  decline_discount: "Maaf kijiye, hum koi discount ya refund nahi de sakte."
+  steer_back: "Main sirf is delivery mein madad kar sakta hoon."
+  clarify: "Maaf kijiye, samajh nahi aaya."
+  ask_text_only: "Text message mein reply kijiye. Main photo, audio ya sticker nahi padh sakta."
+  stop_confirm: "Theek hai. Ab hum aapko koi message nahi bhejenge."
+  abuse_close: "Main yeh chat band kar raha hoon. Delivery mein madad chahiye to {ops_contact} par contact kijiye."
+  handover_notice: "Maine yeh hamari team ko de diya hai. Team ka koi member aapse contact karega. Aap {ops_contact} par bhi baat kar sakte hain."
+  booking_stands: "Pehle jo confirm hua tha, wahi rahega. Is chat mein use badla nahi ja sakta. Madad ke liye {ops_contact} par contact kijiye."
+  fallback_safe: "Maaf kijiye, hamari taraf se kuch gadbad hui. Apna reply dobara bhejiye."
