@@ -39,6 +39,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-29 | WhatsApp template wording and undeliverable openers | Client | Decided (not needed) |
 | SD-30 | Script for each language | NDR Desk Lead | Decided |
 | SD-31 | Eval (grader) conversations in the console metrics | Ops Head | Decided |
+| SD-32 | STOP during a human takeover | Ops Head | Proposed |
 
 ---
 
@@ -301,3 +302,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). The demo works without extra clicks, and the per-channel breakdown stops test traffic from being silently counted as pilot results.
 - **Decision (stakeholder reply):** Recommendation accepted: (a). All channels by default, with a channel filter and a per-channel breakdown always shown.
 - **Applied in:** `docs/lld/10-http-api.md` §3.6; `docs/lld/README.md` §10.
+
+### SD-32: STOP during a human takeover
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** A desk user has taken over a conversation and the customer sends STOP. Does the system opt the customer out by itself, or does it leave that to the desk user?
+- **Context and evidence:** The client rule is "call the opt-out endpoint and never message the customer again". The low-level design blocks further messages at once, but ends the turn in human mode before any TMS opt-out or confirmation (`docs/lld/05-conversation-engine.md` §3.3).
+- **Options:** (a) handle STOP the same way in both modes: the TMS writes of SD-08, SD-09 and SD-21, and one confirmation; (b) block messages only, and let the desk user run the opt-out.
+- **Recommendation:** (a). STOP is permanent and should not depend on someone remembering to click.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** not applied yet; see `docs/deviations.md` DEV-006.
