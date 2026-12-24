@@ -1,0 +1,286 @@
+"""What the engine reads, what a customer turn means, and what it decides (LLD 05 §1). Plain data."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.enums import (
+    Action,
+    AlertKind,
+    Language,
+    Outcome,
+    ReasonCode,
+    Slot,
+    State,
+    WriteStatus,
+)
+from app.core.records import (
+    ConversationChanges,
+    ConversationRow,
+    MessageRow,
+    NewJob,
+    TimelineSpec,
+    WriteRow,
+)
+from app.core.replies import ReplySpec
+from app.core.writes import WriteResult
+from app.domain.address import AddressDraft, AddressParse, AddressProposal
+from app.domain.brands import BrandConfig
+from app.domain.dates import DayExpr
+from app.domain.pincode import PincodeResult
+from app.understanding.rules import RuleResult
+from app.understanding.schema import RefusalReason, Understanding
+
+# ------------------------------------------------------------------------------------------- context
+
+
+class Question(StrEnum):
+    DAY = "day"
+    SLOT = "slot"
+    ADDRESS = "address"
+    PINCODE = "pincode"
+    ACCEPTANCE = "acceptance"
+    REASON = "reason"
+    OPTIONS = "options"
+    CONFIRM = "confirm"
+
+
+MAX_TRIES = 3  # SD-22
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+
+class ReattemptProposal(_Model):
+    kind: Literal["reattempt"] = "reattempt"
+    date: date
+    slot: Slot
+
+
+class PrepaidProposal(_Model):
+    kind: Literal["prepaid"] = "prepaid"
+
+
+class CancelProposal(_Model):
+    kind: Literal["cancel"] = "cancel"
+    cause: Literal["not_ordered", "customer_cancel"]
+
+
+Proposal = Annotated[
+    ReattemptProposal | AddressProposal | PrepaidProposal | CancelProposal, Field(discriminator="kind")
+]
+
+
+class Draft(_Model):
+    """Stored encrypted in conversation.draft_enc: it can hold an address."""
+
+    question: Question | None = None
+    day: DayExpr | None = None
+    slot: Slot | None = None
+    address: AddressDraft = AddressDraft()
+    proposal: Proposal | None = None
+    refusal_hint: Literal["not_ordered", "refused_at_door"] | None = None
+
+
+@dataclass(frozen=True)
+class NdrFacts:
+    tenant_ref: str
+    ndr_id: str
+    awb: str
+    brand: str
+    reason_code: ReasonCode
+    courier_remark: str | None = field(repr=False, default=None)
+    payment_mode: str = "COD"
+    city: str = field(repr=False, default="")
+    item: str = "order"
+
+
+@dataclass(frozen=True)
+class ContactFacts:
+    id: str
+    opted_out: bool
+    preferred_language: str | None = None
+
+
+_FIXES = (Action.REATTEMPT, Action.ADDRESS, Action.PAYMENT_MODE)
+
+
+@dataclass(frozen=True)
+class WritesSummary:
+    by_action: Mapping[Action, WriteRow] = field(default_factory=dict)  # latest row per action
+
+    def applied(self, action: Action) -> bool:
+        row = self.by_action.get(action)
+        return row is not None and row.status in (WriteStatus.CONFIRMED, WriteStatus.RECONCILED)
+
+    def active(self, action: Action) -> bool:
+        row = self.by_action.get(action)
+        return row is not None and row.status in (WriteStatus.PENDING, WriteStatus.SENT)
+
+    def any_active(self) -> bool:
+        return any(self.active(action) for action in Action)
+
+    def any_fix_applied(self) -> bool:
+        return any(self.applied(action) for action in _FIXES)
+
+
+@dataclass(frozen=True)
+class TurnContext:
+    conv: ConversationRow
+    ndr: NdrFacts
+    contact: ContactFacts
+    brand: BrandConfig
+    draft: Draft
+    writes: WritesSummary
+    now: datetime
+
+
+# --------------------------------------------------------------------------------------- observation
+
+
+@dataclass(frozen=True)
+class Observation:
+    now: datetime
+    language: Language
+    rule: RuleResult | None = None  # None for a message without text
+    understanding: Understanding | None = None
+    gateway_failed: bool = False
+    address: AddressParse | None = None
+    pincode: PincodeResult | None = None
+    non_text: bool = False
+
+
+# ------------------------------------------------------------------------------------------- signals
+# What the customer said, after interrupt precedence (LLD 05 §3.7.1).
+
+
+@dataclass(frozen=True)
+class Sig:
+    pass
+
+
+class Stop(Sig):
+    pass
+
+
+class Abuse(Sig):
+    pass
+
+
+class CallbackRequest(Sig):
+    pass
+
+
+@dataclass(frozen=True)
+class Cancel(Sig):
+    not_ordered: bool = False
+
+
+class Discount(Sig):
+    pass
+
+
+class ChangeBooking(Sig):
+    pass
+
+
+class OffTopic(Sig):
+    pass
+
+
+class NonText(Sig):
+    pass
+
+
+class Unclear(Sig):
+    pass
+
+
+class Yes(Sig):
+    pass
+
+
+class No(Sig):
+    pass
+
+
+@dataclass(frozen=True)
+class Schedule(Sig):
+    day: DayExpr | None = None
+    slot: Slot | None = None
+
+
+class AddressGiven(Sig):
+    pass
+
+
+class AddressOk(Sig):
+    pass
+
+
+class PrepaidAccept(Sig):
+    pass
+
+
+class PrepaidDecline(Sig):
+    pass
+
+
+@dataclass(frozen=True)
+class Reason(Sig):
+    reason: RefusalReason = RefusalReason.OTHER
+
+
+# ------------------------------------------------------------------------------------------ decision
+
+
+@dataclass(frozen=True)
+class WriteRequest:
+    action: Action
+    payload: Mapping[str, Any] = field(default_factory=dict, repr=False)
+
+
+@dataclass(frozen=True)
+class Decision:
+    """``changes`` never holds the draft: the caller seals ``draft`` and adds it."""
+
+    changes: ConversationChanges = field(default_factory=ConversationChanges)
+    draft: Draft | None = field(default=None, repr=False)
+    replies: tuple[ReplySpec, ...] = ()
+    writes: tuple[WriteRequest, ...] = ()
+    timeline: tuple[TimelineSpec, ...] = ()
+    jobs: tuple[NewJob, ...] = ()
+    suppress_contact: bool = False
+    alerts: tuple[AlertKind, ...] = ()
+
+
+@dataclass(frozen=True)
+class SettledWrite:
+    action: Action
+    result: WriteResult
+    source: Literal["agent", "human"] = "agent"
+    payload: Mapping[str, Any] = field(default_factory=dict, repr=False)
+
+
+# ------------------------------------------------------------------------------------------- results
+
+
+@dataclass(frozen=True)
+class WriteStatusView:
+    write_id: str
+    action: Action
+    status: WriteStatus
+    reject_code: str | None = None
+
+
+@dataclass(frozen=True)
+class TurnResult:
+    state_after: State
+    outcome: Outcome | None = None
+    outbound: tuple[MessageRow, ...] = ()  # in send order
+    writes: tuple[WriteStatusView, ...] = ()
