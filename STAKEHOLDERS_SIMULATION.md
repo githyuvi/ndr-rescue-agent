@@ -311,3 +311,21 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). STOP is permanent and should not depend on someone remembering to click.
 - **Decision (stakeholder reply):** Pending.
 - **Applied in:** not applied yet; see `docs/deviations.md` DEV-006.
+
+### SD-33: What counts as abuse
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** Which messages count as abuse, given that a match closes the conversation?
+- **Context and evidence:** The code rules match insults and profanity from a small list in four languages (`app/understanding/lexicons/abuse.*.txt`). All 20 abuse turns in the gold samples match. Mild complaints such as "stupid courier" were left out on purpose. No native Hindi or Tamil speaker has reviewed the lists.
+- **Options:** (a) only clear insults and profanity; (b) also mild insults about the courier or the service.
+- **Recommendation:** (a). Closing the conversation on an annoyed but reachable customer loses a delivery that could be rescued.
+- **Decision (stakeholder reply):** Recommendation accepted: (a). Only clear insults and profanity.
+- **Applied in:** `app/understanding/lexicons/abuse.*.txt`.
+
+### SD-34: "Don't message me, call me"
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** When a customer asks not to be messaged but to be called instead, is that an opt-out?
+- **Context and evidence:** Opting out is permanent and calls the TMS opt-out endpoint. In the address flow the code treats a STOP phrase as an opt-out only when it makes up the whole message apart from politeness words, so this message does not opt out there (DEV-017).
+- **Options:** (a) not an opt-out; the conversation continues or goes to the desk; (b) treat it as STOP.
+- **Recommendation:** (a). The customer is asking for a different channel and still wants the parcel. A wrong opt-out cannot be undone.
+- **Decision (stakeholder reply):** Route it to ops. It is not an opt-out: the conversation is handed to the desk.
+- **Applied in:** `app/understanding/rules.py` and `lexicons/callback*.txt` (detection); `app/core/enums.py` (`callback_request` handover reason); `docs/lld/05-conversation-engine.md`, `docs/lld/06-understanding-llm.md`; the handover itself, with the existing handover notice of SD-22, is built in phase 07.

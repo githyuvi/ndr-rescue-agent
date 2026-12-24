@@ -1,0 +1,6 @@
+discount
+refund
+cashback
+offer
+free delivery
+money back

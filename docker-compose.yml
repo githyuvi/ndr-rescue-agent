@@ -1,0 +1,39 @@
+# PostgreSQL 18, and (profile "app") the web and worker processes.
+#   docker compose up -d db
+#   docker compose --profile app up -d      once app/web.py and app/worker.py exist
+# Set POSTGRES_PASSWORD in .env first.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ndr
+      POSTGRES_DB: ndr_rescue
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18 images keep data in a versioned folder below this path
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ndr -d ndr_rescue"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web: &app
+    build: .
+    profiles: ["app"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://ndr:${POSTGRES_PASSWORD}@db:5432/ndr_rescue
+    command: ["python", "-m", "app.web"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+
+volumes:
+  pgdata:

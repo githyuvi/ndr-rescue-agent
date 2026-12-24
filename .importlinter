@@ -1,0 +1,144 @@
+# Import rules from LLD README section 1. Run them with: uv run python scripts/lint_imports.py
+# The script leaves out modules that are not written yet (import-linter refuses unknown names),
+# so each rule starts to apply as soon as its module exists.
+#
+# Not expressible as an import rule: I4 (only app.conversation calls the state-changing methods
+# of the conversation repository) and the method-level half of I5 (TMS write methods).
+[importlinter]
+root_package = app
+include_external_packages = True
+
+[importlinter:contract:core-is-leaf]
+name = app.core imports no other app package
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.config
+    app.db
+    app.recorder
+    app.tms
+    app.ingestion
+    app.jobs
+    app.conversation
+    app.understanding
+    app.domain
+    app.writeback
+    app.channels
+    app.outbound
+    app.api
+
+[importlinter:contract:i1-tms-http]
+name = I1: only app.tms (and the LLM providers) use httpx
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.core
+    app.config
+    app.db
+    app.recorder
+    app.ingestion
+    app.jobs
+    app.conversation
+    app.understanding.script
+    app.understanding.rules
+    app.understanding.masker
+    app.understanding.gateway
+    app.understanding.schema
+    app.domain
+    app.writeback
+    app.channels
+    app.outbound
+    app.api
+    app.web
+    app.worker
+    app.cli
+forbidden_modules =
+    httpx
+
+[importlinter:contract:i2-sdks]
+name = I2: only the providers import an LLM SDK
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    app.core
+    app.config
+    app.db
+    app.recorder
+    app.tms
+    app.ingestion
+    app.jobs
+    app.conversation
+    app.understanding.script
+    app.understanding.rules
+    app.understanding.masker
+    app.understanding.gateway
+    app.understanding.schema
+    app.domain
+    app.writeback
+    app.channels
+    app.outbound
+    app.api
+    app.web
+    app.worker
+    app.cli
+forbidden_modules =
+    openai
+    google
+
+[importlinter:contract:i2-providers]
+name = I2: only the gateway imports the LLM providers
+type = protected
+protected_modules =
+    app.understanding.providers
+allowed_importers =
+    app.understanding.gateway
+
+[importlinter:contract:i3-channels]
+name = I3: only the outbound gate (and the entry points that wire it) imports the channel registry
+type = protected
+protected_modules =
+    app.channels.registry
+allowed_importers =
+    app.outbound.gate
+    app.web
+    app.worker
+
+[importlinter:contract:i5-write-repo]
+name = I5: only app.writeback imports the write_action repository
+type = protected
+protected_modules =
+    app.db.repos.write
+allowed_importers =
+    app.writeback
+
+[importlinter:contract:pure]
+name = app.domain and the decision code import no I/O modules
+type = forbidden
+source_modules =
+    app.domain
+    app.conversation.decide
+    app.conversation.flows
+forbidden_modules =
+    httpx
+    asyncpg
+    openai
+    google
+    app.db
+    app.tms
+    app.recorder
+    app.jobs
+    app.writeback
+    app.channels
+    app.outbound
+    app.api
+# check_pincode and BrandService are the two exceptions (LLD 07)
+ignored_imports =
+    app.domain.pincode -> app.tms
+    app.domain.pincode -> app.tms.**
+    app.domain.pincode -> app.db
+    app.domain.pincode -> app.db.**
+    app.domain.brands -> app.db
+    app.domain.brands -> app.db.**
+    app.domain.brands -> asyncpg
+unmatched_ignored_imports_alerting = none

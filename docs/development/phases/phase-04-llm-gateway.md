@@ -9,6 +9,7 @@ Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](
 - [ ] Gemini provider, after checking the current SDK docs
 - [ ] Retry, cost records, alerts
 - [ ] `scripts/smoke-llm.sh` (explicit, real API)
+- [ ] Add a `callback_request` intent, so freely phrased "call me instead" messages also reach the desk (SD-34)
 
 ## Unit tests
 - [ ] Every validation rule, pass and fail

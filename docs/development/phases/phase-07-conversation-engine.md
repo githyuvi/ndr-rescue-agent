@@ -9,6 +9,7 @@ Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](
 - [ ] Lease manager, `TurnService`, commit then send
 - [ ] STOP plan, including during a takeover (DEV-006, SD-32)
 - [ ] Reminder, handover, desk actions, NDR closed
+- [ ] `CallbackRequest` hands over to the desk with reason `callback_request`; no opt-out (SD-34)
 
 ## Unit tests
 - [ ] Generated check: every flow, state and signal has a rule

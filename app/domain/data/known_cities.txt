@@ -1,0 +1,34 @@
+# Cities seen in the NDR data (LLD 07 §3.2), with common other spellings and native-script forms.
+Bengaluru
+Bangalore
+Chennai
+Coimbatore
+Delhi
+New Delhi
+Hyderabad
+Jaipur
+Lucknow
+Mumbai
+Patna
+Pune
+बेंगलुरु
+चेन्नई
+कोयंबटूर
+दिल्ली
+नई दिल्ली
+हैदराबाद
+जयपुर
+लखनऊ
+मुंबई
+पटना
+पुणे
+பெங்களூரு
+சென்னை
+கோயம்புத்தூர்
+டெல்லி
+ஹைதராபாத்
+ஜெய்ப்பூர்
+லக்னோ
+மும்பை
+பாட்னா
+புனே
