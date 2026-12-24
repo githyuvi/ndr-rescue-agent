@@ -48,6 +48,7 @@ uv run --no-sync python scripts/env_setup.py "$ENV_FILE" "postgresql://$PG_USER@
 if [ -f "$ROOT/app/cli.py" ]; then
   NDR_ENV_FILE="$ENV_FILE" uv run --no-sync python -m app.cli migrate
   NDR_ENV_FILE="$ENV_FILE" uv run --no-sync python -m app.cli seed-brands
+  NDR_ENV_FILE="$ENV_FILE" uv run --no-sync python -m app.cli seed-demo-users
 else
   echo "migrations: skipped, app/cli.py does not exist yet"
 fi

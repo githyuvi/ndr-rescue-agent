@@ -8,15 +8,17 @@ An agent which solves the RTO (return-to-origin) problem for Delhivery by rescui
 
 ```bash
 cp .env.example .env              # then fill in real values; never commit .env
-scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations, seeds brand settings; safe to rerun
+scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations, seeds brand settings and demo logins; safe to rerun
 scripts/test-unit.sh              # unit tests, lint and import rules
 scripts/test-integration.sh       # needs the database from setup.sh
 scripts/smoke-llm.sh              # optional: a few real, synthetic DeepSeek calls (uses LLM_API_KEY)
-scripts/server.sh start           # web on http://127.0.0.1:8000 (needs TMS_BASE_URL and LLM_API_KEY); the worker is not built yet
+scripts/server.sh start           # web on http://127.0.0.1:8000 plus the worker (needs TMS_BASE_URL, TMS_API_KEY and LLM_API_KEY)
 scripts/server.sh stop --db       # stops the project database
 ```
 
-`setup.sh` fills `DATABASE_URL` only while it is a placeholder, and generates `PII_ENCRYPTION_KEY` only if it is absent. `.venv/bin/python -m app.cli migrate` and `seed-brands` run the database steps alone.
+`setup.sh` fills `DATABASE_URL` only while it is a placeholder, and generates `PII_ENCRYPTION_KEY` only if it is absent. `.venv/bin/python -m app.cli migrate`, `seed-brands` and `seed-demo-users` run the database steps alone. Without `TMS_API_KEY` the worker runs jobs but does not ingest, and customers cannot sign in to chat.
+
+On its first run the worker stores the open NDRs as backlog (about 3 minutes for 2000). The console, chat and metrics are APIs under `/api/` (see [LLD 10](docs/lld/README.md)); the web pages come in phase 11. Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
 
 **Trying the eval hooks:** set `EVAL_HOOKS_ENABLED=true`, then:
 
@@ -57,8 +59,10 @@ Demo-only accounts with fake credentials.
 | Role | Username | Password |
 |------|----------|----------|
 | Customer (web chat) | Any customer phone number from the NDR data (10 digits) | None: sign-in is by phone number only, for the hackathon (SD-16) |
-| Desk (ops console) | TBD (created by `cli seed-demo-users` when built) | TBD (fake, demo-only) |
-| Ops lead (ops console) | TBD (created by `cli seed-demo-users` when built) | TBD (fake, demo-only) |
+| Desk (ops console) | `demo_desk` | `demo-desk-only-not-secret` (demo only) |
+| Ops lead (ops console) | `demo_lead` | `demo-lead-only-not-secret` (demo only) |
+
+`seed-demo-users` refuses to run when `APP_ENV=production`.
 
 ## Feature status
 
@@ -75,13 +79,15 @@ Demo-only accounts with fake credentials.
 | Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts; Docker files unverified |
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
-| Phase 03: TMS client | ✅ | Tested against a fake TMS only; the real sandbox has not been called |
+| Phase 03: TMS client | ✅ | Tested against a fake TMS; the live sandbox was read in phase 09, writes to it are untested |
 | Phase 04: LLM gateway | ✅ | DeepSeek checked with 5 synthetic messages; Gemini not tried against the real API; accuracy on hard messages unmeasured |
 | Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
 | Phase 06: channels and outbound | ✅ | Web chat and eval providers, templates in 4 languages, send gate; wording awaits native-speaker review ([list](docs/wording-review.md)) |
 | Phase 07: conversation engine | ✅ | All five reason flows, STOP, reminder and handover, desk actions; tested with a fake TMS and a scripted model |
-| Phase 08: web process and eval hooks | ✅ | `/api/eval/*`, health; checked with `curl` against a fake TMS. Reminders wait for the worker (phase 09) |
-| Phases 09–12 | ⬜ | Ingestion and worker, console and chat APIs, frontend, verification |
+| Phase 08: web process and eval hooks | ✅ | `/api/eval/*`, health; checked with `curl` against a fake TMS |
+| Phase 09: ingestion and worker | ✅ | Polling, baseline, sweep, closure, webhook, worker; live baseline of 2000 sandbox NDRs with no 429 |
+| Phase 10: console and chat API | ✅ | Ops login, conversations, takeover, desk actions, chat, live updates, metrics, brands; no UI yet |
+| Phases 11–12 | ⬜ | Frontend, system verification |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
@@ -108,3 +114,4 @@ Demo-only accounts with fake credentials.
 | 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 04–06 (LLM gateway, jobs and write-back, channels and outbound, including customer wording in 4 languages) with tests; added DEV-020 to DEV-022, proposed SD-35 to SD-40 | Asked for phases 4–6 with subagents; decided SD-32; approved DEV-007, 008 and 011 | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Recorded SD-41 (STOP opts out only) and applied it to the requirements, design docs and two code files | Decided SD-41, replacing SD-08 and SD-21; SD-40 closed | Pending review by Yuvraj Singh |
 | 2026-12-24 | Claude Code (Sonnet 5.6) | Built phases 07 and 08 (conversation engine, web process, eval hooks) with unit and integration tests and a `curl` run against the server; added DEV-023 and DEV-024, proposed SD-42 and SD-43 | Asked for phases 7 and 8 | Pending review by Yuvraj Singh |
+| 2026-12-24 | Claude Code (Sonnet 5.6), with parallel subagents | Built phases 09 and 10 (ingestion, worker, console, chat, SSE and metrics APIs) with unit, integration and end-to-end tests, ran web and worker against the dev sandbox; added DEV-025 to DEV-027, proposed SD-44 and SD-45 | Asked for phases 9 and 10 with subagents; freed disk space after it filled up | Pending review by Yuvraj Singh |
