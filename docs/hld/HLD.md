@@ -62,7 +62,7 @@ flowchart LR
 
   subgraph WEB["Web process"]
     HTTP["HTTP edge<br/>console API + auth, SSE hub,<br/>WhatsApp webhook, TMS webhook,<br/>eval hooks (env flag)"]
-    EVK["Eval key store<br/>(memory only)"]
+    EVK["Eval key store<br/>(memory, sealed copy in DB)"]
   end
 
   subgraph WRK["Worker process"]
@@ -137,7 +137,7 @@ Each invariant below names one component as the only path to something. This kee
 | Module | Web process | Worker process | Notes |
 |---|---|---|---|
 | HTTP edge, auth, SSE hub | ✔ | | |
-| Eval key store | ✔ | | Memory only [Arch §4.5]. Eval hooks therefore need **one web process** or sticky routing (T18). |
+| Eval key store | ✔ | | Memory, with a sealed copy in PostgreSQL (DEV-032). Eval hooks still need **one web process** or sticky routing (T18). |
 | TurnService and domain core | ✔ eval turns, desk actions | ✔ WhatsApp turns, timers | Same code. Placement depends only on who calls it. |
 | Poller and rolling sweep | | ✔ | A PostgreSQL advisory lock keeps it to one poller [Arch]. |
 | Job runner | | ✔ | `FOR UPDATE SKIP LOCKED`. Woken by `NOTIFY`, with a 1-second fallback poll [Prop]. |
@@ -367,7 +367,7 @@ The worker and the web process both commit, then send `NOTIFY rescue_events` wit
 | Name | Encrypted | ✘ | ✘ | `[customer name]` | ✔ | Already held |
 | Address line1, landmark, city, pincode | Encrypted | ✘ | ✘ | **Never sent**, not even masked, while collecting an address [Arch §5.3]. Elsewhere `[address]`, `[pincode]`. | ✔ | Sent in the address write |
 | Customer message text | Raw, access-controlled | Masked only | Masked only | Masked only | ✔ raw | ✘ |
-| Grader TMS key | ✘ | ✘ | ✘ | ✘ | ✘ | Bearer header |
+| Grader TMS key | ✔ encrypted, 7 days | ✘ | ✘ | ✘ | ✘ | Bearer header |
 | Our TMS key, bot token, LLM key | ✘ (env only) | ✘ | ✘ | ✘ | ✘ | — |
 
 Raw PII is kept for the pilot plus 30 days, then deleted or irreversibly masked. Masked timelines, outcomes and cost records are kept (SD-26).
@@ -402,7 +402,7 @@ The paths and bodies are kept exactly as given [Req §10.2]. With the flag off, 
 | Behaviour | Contract |
 |---|---|
 | Lookup | `GET /v1/ndr?awb=` with the caller's key (class P1). Use the item's own `status` field: in the sandbox the `status` filter didn't apply when `awb` was given [Obs, n=1]. |
-| Key handling | The key goes into the in-memory eval key store with its own bucket, for the life of the conversation. It is never stored or logged [Arch §4.5]. `tenant_ref` = the first 8 hex characters of SHA-256(key), used as a label only. |
+| Key handling | The key goes into the in-memory eval key store with its own bucket, for the life of the conversation. It is stored sealed until 7 days after the last eval call, and never logged (DEV-032). `tenant_ref` = the first 8 hex characters of SHA-256(key), used as a label only. |
 | Repeat call for the same open NDR | Returns the **existing** active conversation and its opener. No new opener, no new conversation (T16, open question H2). |
 | Errors | 400 `BAD_REQUEST` (missing field). 401 `TMS_KEY_REJECTED` (the TMS returned 401). 404 `NDR_NOT_FOUND`. 409 `NDR_CLOSED` (the NDR is closed in the TMS). 502 `TMS_UNAVAILABLE` (lookup failed after retries). |
 
@@ -810,7 +810,7 @@ These are the decisions this HLD adds. The approved architecture-level decisions
 | T15 † | Start-up sweep | Full sweep on first boot or when forced. Otherwise carry on from the stored cursor plus the rolling sweep. | Full sweep on every start-up [Arch §6] | At 10x a full sweep costs 400 requests, 15 min or more of budget, on every deploy. Proposed as refinement R2. |
 | T16 | Eval start called twice | Return the existing active conversation | Always start a new one | Avoids a double opener and conflicting write paths if a grader retries. Open question H2. |
 | T17 | No-reply delays | Chosen per conversation: eval-started ones use `EVAL_NO_REPLY_DELAY` | One switch for the whole environment | The public instance may serve graders and pilot customers at the same time [SD-12]. |
-| T18 † | Eval key and process count | One web process, or sticky routing by `conversation_id` | Store the key encrypted with a time limit, so any process can serve the turn | Arch §4.5 decided memory only. This states what that implies. Async I/O lets one process serve many graders. |
+| T18 † | Eval key and process count | One web process, or sticky routing by `conversation_id`. Key stored encrypted for 7 days (DEV-032) | Request counts in PostgreSQL, so any process can serve the turn | Restarts are expected during grading. The rate limit is still counted in one process. |
 | T19 | Message delivery | At least once: record as queued, send, mark sent | At most once | After a crash, a rare repeated message does less harm than a reply that never arrives. We assume the WhatsApp send call can't be made idempotent [Asm]. |
 | T21 | Routing a reply when one phone has several active conversations | The message being replied to (`context.id`), else the most recent conversation, and a console flag | Ask the customer which order | `context.id` is precise when present. Asking costs a turn and confuses customers. Rare: it needs two open NDRs for one phone. |
 | T22 | Keeping the demo off real numbers | Allow-list enforced in our gate (SD-28) | Rely on Meta's test-number limit | The test-number limit disappears when a real business number is registered. |
@@ -847,8 +847,8 @@ The framework asks five questions of each non-trivial decision:
 5. A one-line config change. We'd go back to every start-up if the order check ever fires in production (Q15).
 
 **T18: eval hooks need one web process**
-1. The grader's key is in memory only [Arch §4.5, owner-approved].
-2. One process, sticky routing, or store the key encrypted with a time limit (this would reopen the owner's decision).
+1. The grader's request count is in one process's memory, and restarts are expected during grading (DEV-032).
+2. One process, sticky routing, or also move the request count to PostgreSQL. The key is already stored encrypted with a time limit.
 3. [Arch] the deployment is one web and one worker process.
 4. Breaks only when the web tier scales out, which the pilot doesn't need.
 5. Easy to reverse. Sticky routing is a load-balancer setting.

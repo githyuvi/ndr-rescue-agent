@@ -1,6 +1,7 @@
 """The web process: ``python -m app.web``.
 
-It runs exactly one uvicorn worker, because the graders' TMS keys live in this process's memory (T18).
+It runs exactly one uvicorn worker: the rate limit of a grader's TMS key is counted in this
+process's memory (T18). The keys are also stored encrypted, so they survive a restart.
 """
 
 import asyncio
@@ -31,6 +32,7 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.pool import Database
 from app.db.repos.contacts import ContactRepo
+from app.db.repos.eval_keys import EvalKeyRepo
 from app.domain.brands import BrandService
 from app.jobs.heartbeat import Heartbeat
 from app.jobs.monitor import WorkerMonitor
@@ -124,10 +126,15 @@ def build(
     return WebProcess(app, turns, eval_keys, hubs, monitor, Heartbeat(db, clock))
 
 
-async def _sweep_keys(keys: EvalKeyStore, clock: Clock) -> None:
+async def _sweep_keys(keys: EvalKeyStore, db: Database, clock: Clock) -> None:
     while True:
         await asyncio.sleep(KEY_SWEEP_S)
         keys.sweep_idle(clock.now())
+        try:
+            async with db.tx() as tx:
+                await EvalKeyRepo().delete_expired(tx, clock.now())
+        except Exception as error:  # the database is away: the next round deletes them
+            log.warning("eval_keys.sweep_failed", extra={"code": type(error).__name__})
 
 
 async def serve(settings: Settings) -> None:
@@ -150,7 +157,7 @@ async def serve(settings: Settings) -> None:
             close_on_exit(server, web.hubs)  # open streams would otherwise hold up shutdown
             stop = asyncio.Event()
             tasks = [
-                asyncio.create_task(_sweep_keys(web.eval_keys, clock)),
+                asyncio.create_task(_sweep_keys(web.eval_keys, db, clock)),
                 asyncio.create_task(web.heartbeat.run("web", stop)),
                 asyncio.create_task(web.monitor.run(stop)),
             ]

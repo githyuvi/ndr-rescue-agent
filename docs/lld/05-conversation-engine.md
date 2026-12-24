@@ -432,7 +432,7 @@ Eval turns use the same `handle_inbound`, with these differences:
 - TMS calls use `TmsClientFactory.for_eval(cid)`.
 - `live = False` in `decide_after_write`.
 
-If the grader's key is missing (after a restart):
+If the grader's key is missing (not in memory and no unexpired stored key, DEV-032):
 - A `CLOSED` conversation still accepts non-STOP messages. They get no reply.
 - Everything else raises `EvalSessionExpired`, because the turn might need the TMS.
 

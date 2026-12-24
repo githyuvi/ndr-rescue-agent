@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -12,6 +13,7 @@ from pydantic import SecretStr
 from app.channels.inbound import InboundRouter
 from app.channels.port import InboundMessage
 from app.config import Settings
+from app.core.clock import IST
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
 from app.core.enums import ChannelName, Flow, JobKind, Mode, Outcome, State, WriteStatus
@@ -61,10 +63,19 @@ def wire(intent: str, **over) -> dict:
 
 ANSWERS = {
     "day after tomorrow morning": wire("schedule", day_kind="relative", offset_days=2, slot="morning"),
+    "tomorrow morning": wire("schedule", day_kind="relative", offset_days=1, slot="morning"),
     "tomorrow evening": wire("schedule", day_kind="relative", offset_days=1, slot="evening"),
     "switch me to online": wire("accept_prepaid"),
     "never ordered": wire("not_ordered"),
 }
+
+
+def bookable_day(days_ahead: int) -> str:
+    """"tomorrow" or "day after tomorrow", for tests on the real clock. Re-attempts cannot fall on a
+    Sunday, so when the day asked for is one, this names the other."""
+    if (datetime.now(IST) + timedelta(days=days_ahead)).weekday() == 6:
+        days_ahead = 3 - days_ahead
+    return "tomorrow" if days_ahead == 1 else "day after tomorrow"
 
 
 class ScriptedProvider:
@@ -314,10 +325,22 @@ async def test_start_errors(world) -> None:
     assert missing.json()["error"]["code"] == "CONVERSATION_NOT_FOUND"
 
 
-async def test_a_restart_expires_the_session_until_it_is_started_again(world) -> None:
+async def test_an_eval_session_survives_a_restart(world) -> None:
+    world.ndr("AWB1")
+    cid, _ = await world.start("AWB1")
+    world.web.eval_keys.release(cid)  # what a restart does to the key in memory
+    assert await world.say(cid, "tomorrow evening")
+    async with world.db.tx() as tx:
+        stored = bytes(await tx.fetchval("SELECT key_enc FROM eval_key WHERE conversation_id = $1", cid))
+    assert GRADER.encode() not in stored
+
+
+async def test_an_expired_stored_key_ends_the_session_until_it_is_started_again(world) -> None:
     world.ndr("AWB1")
     cid, opener = await world.start("AWB1")
-    world.web.eval_keys.release(cid)  # what a restart does to the key in memory
+    world.web.eval_keys.release(cid)
+    async with world.db.tx() as tx:
+        await tx.execute("UPDATE eval_key SET expires_at = '2000-01-01Z'")
     response = await world.post(f"/{cid}/messages", {"text": "tomorrow evening"})
     assert (response.status_code, response.json()["error"]["code"]) == (409, "EVAL_SESSION_EXPIRED")
     assert await world.start("AWB1") == (cid, opener)

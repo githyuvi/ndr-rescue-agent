@@ -685,6 +685,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - Rewrote Setup as seven numbered steps, checked against `.env.example` and the scripts
 - Moved the test commands and other notes into new "Tests" and "More details" sections
+- Artifacts: PR #14
 
 ### AI Decisions / Recommendations
 
@@ -693,6 +694,39 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 ### Human Decisions
 
 - TBD
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
+
+## ACT-025: Keep graders' keys across restarts
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Testing | Documentation
+
+### Human Direction
+
+- Proposed storing the key and conversation id in the database, said restarts are expected during grading, and approved the plan
+
+### AI Execution
+
+- Added migration `0003_eval_key.sql`, `EvalKeyRepo`, load and save in the eval API, expiry sweep, tests and docs (DEV-032)
+- Integration tests: 139 passed, 2 failed (`test_end_to_end`, `test_pii_canary`); both also fail on the untouched commit
+- Asked to fix them on the branch: both named a date that is a Sunday when run on a Friday; the tests now pick a bookable day, and all 141 integration tests pass (run on a Friday)
+- Unit and frontend tests passed
+- Artifacts: PR #14
+
+### AI Decisions / Recommendations
+
+- Encrypt the key, leave out the AWB, keep request counting in memory
+
+### Human Decisions
+
+- Chose to store the key
+- Raised the key lifetime from 24 hours to 7 days
 
 ### Human Review
 

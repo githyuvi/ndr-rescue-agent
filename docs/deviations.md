@@ -256,7 +256,7 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 | A closed conversation accepts messages without the key, with no reply | The message runs the normal turn | A STOP worded freely must still suppress the contact | A change request after a restart still gets "the booking stands" |
 | Start for an NDR with an active conversation returns it | If that conversation is on another channel: 409 `CONVERSATION_BUSY` | The eval hooks must not take over a customer chat | Only with our own TMS key |
 | No listen address defined | `WEB_HOST` and `WEB_PORT` | A container has to listen on `0.0.0.0` | Two new variables |
-| Not specified | Idle grader keys are dropped hourly after 24 h; `setup.sh` also seeds brands; `server.sh` accepts `NDR_RUN_DIR` and `NDR_LOG_DIR` | Memory, start-up and test isolation | None |
+| Not specified | Idle grader keys are dropped hourly after 7 days (first 24 h); `setup.sh` also seeds brands; `server.sh` accepts `NDR_RUN_DIR` and `NDR_LOG_DIR` | Memory, start-up and test isolation | None |
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/web.py`, `scripts/`, `.env.example`.
@@ -334,3 +334,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 - **Alternatives:** keep one provider port with prices in the environment.
 - **Impact:** a new model or a price change needs a code change. The metrics, console and chat cost fields changed shape. Limits are declared, not enforced. A call with no usage (timeout, 429) still has no cost row.
 - **Approval:** approved by the project owner with the phase 13 plan (2026-12-24).
+
+### DEV-032: Graders' keys stored encrypted
+- **Reference:** Arch §4.5 and §7, HLD T18, LLD 02 §3.7.
+- **Actual:** the grader's TMS key is also sealed into `eval_key` until 7 days after the last eval call.
+- **Reason:** restarts are expected during grading, and a restart expired every open eval session.
+- **Alternatives:** keep keys in memory only and rely on graders calling the start endpoint again.
+- **Impact:** graders' keys are in the database and its backups, sealed with `PII_ENCRYPTION_KEY`. One web process is still needed. Desk actions on an eval conversation after a restart still need an eval message first.
+- **Approval:** approved by the project owner (2026-12-25).
