@@ -4,24 +4,82 @@ An agent which solves the RTO (return-to-origin) problem for Dellivery by rescui
 
 ## Setup
 
-**Prerequisites:** [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12) the PostgreSQL 18 binaries (default location `/opt/homebrew/opt/postgresql@18/bin`; override with `PG_BIN`), and Node.js 22.12 or later with npm for the web pages (optional for the API alone).
+Run all commands from the repository root.
+
+### Step 1: Install the prerequisites
+
+- [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12)
+- PostgreSQL 18 (expected in `/opt/homebrew/opt/postgresql@18/bin`; set `PG_BIN` if yours is elsewhere)
+- Node.js 22.12 or later with npm (only for the web pages)
+
+### Step 2: Create your `.env` file
 
 ```bash
-cp .env.example .env              # then fill in real values; never commit .env
-scripts/setup.sh                  # installs dependencies, creates a project database on port 5433, runs migrations, seeds brand settings and demo logins; safe to rerun
-scripts/test-unit.sh              # unit and frontend tests, lint and import rules
-scripts/test-integration.sh       # needs the database from setup.sh
-scripts/eval-harness.sh                     # accuracy on the 300 gold samples (needs local/); --live --sample 50 uses DeepSeek and is billed
-scripts/smoke-llm.sh              # optional: a few real, synthetic DeepSeek calls (uses LLM_API_KEY)
-scripts/server.sh start           # web on http://127.0.0.1:8000 plus the worker (needs TMS_BASE_URL, TMS_API_KEY and LLM_API_KEY)
-scripts/server.sh stop --db       # stops the project database
+cp .env.example .env
 ```
 
-`setup.sh` fills `DATABASE_URL` only while it is a placeholder, and generates `PII_ENCRYPTION_KEY` only if it is absent. `.venv/bin/python -m app.cli migrate`, `seed-brands` and `seed-demo-users` run the database steps alone. Without `TMS_API_KEY` the worker runs jobs but does not ingest, and customers cannot sign in to chat.
+### Step 3: Add your keys to `.env`
 
-On its first run the worker stores the open NDRs as backlog (about 3 minutes for 2000). The web pages are at `http://127.0.0.1:8000/` (`/chat` for customers, `/console` for ops); their APIs are under `/api/` (see [LLD 10](docs/lld/README.md)). For frontend work, `npm run dev` in `frontend/` proxies `/api` to port 8000. Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
+| Variable | What to put |
+|----------|-------------|
+| `TMS_BASE_URL` | URL of the TMS API |
+| `TMS_API_KEY` | Your TMS tenant key |
+| `LLM_API_KEY` | Your DeepSeek API key |
 
-**Trying the eval hooks:** set `EVAL_HOOKS_ENABLED=true`, then:
+Leave the database URL and encryption key as they are: the next step fills them in. Never commit `.env`.
+
+### Step 4: Run the setup script
+
+```bash
+scripts/setup.sh
+```
+
+It installs dependencies, creates the database (port 5433), adds brand settings and demo logins, and builds the web pages. It is safe to run again.
+
+### Step 5: Start the app
+
+```bash
+scripts/server.sh start
+```
+
+### Step 6: Open it in your browser
+
+| Page | Address | Sign in with |
+|------|---------|--------------|
+| Customer chat | http://127.0.0.1:8000/chat | A customer phone number from the NDR data |
+| Ops console | http://127.0.0.1:8000/console | A [demo login](#test-logins) |
+
+On the first start, loading the open NDRs takes about 3 minutes for 2000.
+
+### Step 7: Stop the app
+
+```bash
+scripts/server.sh stop --db
+```
+
+## Tests
+
+| Command | What it does |
+|---------|--------------|
+| `scripts/test-unit.sh` | Unit and frontend tests, lint and import rules |
+| `scripts/test-integration.sh` | Integration tests; needs the database from Step 4 |
+| `scripts/eval-harness.sh` | Accuracy on the 300 gold samples (needs `local/`); add `--live --sample 50` to use DeepSeek (billed) |
+| `scripts/smoke-llm.sh` | Optional: a few real DeepSeek calls with synthetic messages (billed) |
+
+## More details
+
+- **Database steps alone:** `.venv/bin/python -m app.cli migrate`, `seed-brands` or `seed-demo-users`.
+- **Without `TMS_API_KEY`:** the worker runs jobs but does not ingest NDRs, and customers cannot sign in to chat.
+- **Frontend development:** `npm run dev` in `frontend/` proxies `/api` to port 8000.
+- **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
+- **Health checks:** `/healthz` and `/readyz`.
+- **One web process only:** the graders' keys stay in its memory.
+- **Docker:** `Dockerfile` and `docker-compose.yml` are written but **not verified**, because Docker is not installed on the build machine.
+- **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
+
+### Trying the eval hooks
+
+Set `EVAL_HOOKS_ENABLED=true` in `.env`, restart the app, then:
 
 ```bash
 curl -s localhost:8000/api/eval/conversations -H 'content-type: application/json' \
@@ -29,10 +87,6 @@ curl -s localhost:8000/api/eval/conversations -H 'content-type: application/json
 curl -s localhost:8000/api/eval/conversations/<id>/messages -H 'content-type: application/json' \
   -d '{"text": "day after tomorrow morning"}'
 ```
-
-To purge raw personal data after the pilot (SD-26): `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change, and `--apply` does it. It cannot be undone.
-
-`/healthz` and `/readyz` report health. Run exactly one web process: the graders' keys stay in its memory. `Dockerfile` and `docker-compose.yml` are written but **not verified**, because Docker is not installed on the build machine.
 
 ## Environment variables
 
@@ -125,3 +179,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Per-model LLM modules, USD costs (phase 13) (ACT-021) | Human set design rules and approved plan; AI built; review pending |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Rename `g1/` to `eval_harness/` (ACT-022) | Human asked and chose the name; AI renamed; review pending |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | AI usage log restructure (ACT-023) | Human specified the format; AI migrated; review pending |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; review pending |
