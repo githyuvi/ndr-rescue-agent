@@ -133,7 +133,7 @@ class InvalidAction(AppError):
 
 
 class WriteNotAllowed(AppError):
-    code: ClassVar[str] = "WRITE_REFUSED"
+    code: ClassVar[str] = "LEDGER_REFUSED"  # LLD 10 §2
     http_status: ClassVar[int] = 409
 
 
