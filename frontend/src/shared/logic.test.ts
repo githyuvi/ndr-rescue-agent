@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { actionPayload, conversationQuery, metricsQuery, permissions } from "../console/logic";
 import { coalesce } from "./coalesce";
-import { addDays, formatDuration, formatFraction, formatMoney, humanise, isoDay } from "./format";
+import { addDays, formatDuration, formatFraction, formatRupees, formatUsd, humanise, isoDay } from "./format";
 
 const desk = { id: 1, username: "d", role: "desk" as const };
 const lead = { id: 2, username: "l", role: "ops_lead" as const };
@@ -46,7 +46,10 @@ describe("format", () => {
     expect(formatDuration(3700)).toBe("1h 1m");
     expect(formatDuration(90000)).toBe("1d 1h");
     expect(formatFraction(0.256)).toBe("25.6%");
-    expect(formatMoney("1.5")).toBe("₹1.50");
+    expect(formatRupees("1.5")).toBe("₹1.50");
+    expect(formatUsd(null)).toBe("—");
+    expect(formatUsd({ low: "0.00007620", high: "0.00015240" })).toBe("$0.000076 – $0.000152");
+    expect(formatUsd({ low: 2, high: 2 })).toBe("$2.00");
     expect(humanise("CUSTOMER_REFUSED")).toBe("Customer refused");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(isoDay(new Date("2026-12-24T20:00:00Z"))).toBe("2026-12-25"); // India time

@@ -1,3 +1,5 @@
+import type { UsdRange } from "./types";
+
 const zone = "Asia/Kolkata";
 const timeFormat = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: zone });
 const dayFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: zone });
@@ -24,8 +26,21 @@ export function formatDuration(seconds: number | null): string {
   return `${Math.floor(total / 86400)}d ${Math.floor((total % 86400) / 3600)}h`;
 }
 
-export const formatMoney = (value: string | number | null) =>
+/** Order money, such as a COD amount. Our own costs are in USD: see formatUsd. */
+export const formatRupees = (value: string | number | null) =>
   value === null ? "—" : `₹${Number(value).toFixed(2)}`;
+
+const dollars = (value: string | number) => {
+  const n = Number(value);
+  return `$${n.toFixed(n > 0 && n < 1 ? 6 : 2)}`; // one model call costs a fraction of a cent
+};
+
+/** A cost from its lower to its upper limit. */
+export function formatUsd(range: UsdRange | null): string {
+  if (range === null) return "—";
+  const low = dollars(range.low), high = dollars(range.high);
+  return low === high ? low : `${low} – ${high}`;
+}
 
 /** reattempt_success_rate is a fraction. */
 export const formatFraction = (value: number | null) => (value === null ? "—" : `${(value * 100).toFixed(1)}%`);
