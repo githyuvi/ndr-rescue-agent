@@ -18,8 +18,13 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-012 | Threads hidden until the opener is posted | 10 | Proposed |
 | DEV-013 | Contradictions inside the LLD | several | Proposed |
 | DEV-014 | G1 harness added to the plan | 12 | Proposed |
+| DEV-015 | Core types and logging details that differ from the LLD | 00 | Proposed |
+| DEV-016 | How the import rules are checked | 00 | Proposed |
+| DEV-017 | Parser, rules and masker details that differ from the LLD | 02 | Proposed |
+| DEV-018 | Data layer details that differ from the LLD | 01 | Proposed |
+| DEV-019 | TMS client details that differ from the LLD | 03 | Proposed |
 
-Files are listed as planned; nothing is built yet.
+Files of phases 00 to 03 are built; the rest are listed as planned.
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
@@ -96,3 +101,69 @@ Files are listed as planned; nothing is built yet.
 - **Reference:** requirements §3 lists G1; the LLD leaves its design out. **Actual (proposed):** a small runner in phase 12 that drives the eval hooks and scores the TMS state.
 - **Alternatives:** leave G1 out. **Impact:** adds accuracy and cost evidence.
 - **Files:** `scripts/`, exact path to be decided in phase 12.
+
+### DEV-015: Core types and logging details
+- **Reference:** LLD README §2 and §4. **Actual (proposed):**
+
+| LLD | Built | Reason |
+|---|---|---|
+| `ReasonCode` uses `auto()`, which gives lower case | Upper-case values | The TMS sends upper case |
+| `process` is an allowed `extra` key | Set once by `configure_logging()` | Python's logging refuses `process` in `extra` |
+| Mobile rule: 10 bare digits | Also `+91`, `91` or `0` in front, one space or hyphen, and native-script digits | `+919876543210` would otherwise pass unredacted |
+| Exceptions not specified | Type and code locations only, no message | Exception messages can carry customer data |
+| `ChannelName` in `channels/port.py` (LLD 09) | Defined in `core/enums.py` | `Settings` needs it, and core imports no app package |
+
+- **Alternatives:** follow the LLD literally. **Impact:** none on behaviour beyond the above.
+- **Files:** `app/core/enums.py`, `app/core/logging.py`.
+
+### DEV-016: Import rule checking
+- **Reference:** LLD README §1. **Actual (proposed):** `scripts/lint_imports.py` runs import-linter and leaves out modules not written yet. I3 also allows `app.web` and `app.worker`, which wire up the registry. I4 and the method-level half of I5 are not expressible as import rules, so they rest on review.
+- **Reason:** import-linter refuses unknown module names. **Alternatives:** stub modules for later phases; a custom AST check. **Impact:** a misspelled module in `.importlinter` is reported as not written rather than failing.
+- **Files:** `.importlinter`, `scripts/lint_imports.py`.
+
+### DEV-017: Parser, rules and masker details
+- **Reference:** LLD 05 §1.3, 06 §1.4 and §3.3–§3.4, 07 §3.2. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| STOP phrases in the address flow (DEV-005) | A phrase must make up the whole message, apart from politeness words | "message band karo! call karo" must not opt out; it goes to the desk (SD-34) | Some real opt-outs there are missed and the address is asked again |
+| Line 1 needs a digit or a keyword | The digit must be shaped or placed like a house number; conversational words are trimmed | "2 parcels" and "20% discount" read as addresses | A lower-case name with no keyword may be rejected |
+| `AddressOk` rule | Not matched if the message also says no | "முகவரி சரி இல்லை" means the address is wrong | Safer |
+| Masking | A marked pincode becomes `[pincode]`; runs of 5 or more digits become `[number]`; UPI ids, address lines and listed cities are masked | Fewer leaks | Slightly more masking |
+| Address merge | A badly formed pincode clears the earlier one and is not counted as supplied | The old one must not be confirmed by accident | The pincode is asked again |
+| `DayExpr`, `AddressDraft`, `AddressProposal` in gateway or conversation modules | In `app.domain` | `app.domain` must stay pure | Import paths only |
+| Exact STOP strips `.` and `!` | Also a trailing `।` | Normal Hindi punctuation | None expected |
+
+- **Alternatives:** follow the LLD literally.
+- **Files:** `app/domain/`, `app/understanding/`.
+
+### DEV-018: Data layer details
+- **Reference:** LLD 01 §1.4, §1.8, §2 and §4; LLD 04 §3.1–§3.2. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| Row models live with the repositories | In `app/core/records.py` | `decide()` must stay pure but needs these types | Import paths only |
+| Unique violation detected by constraint name | `ON CONFLICT DO NOTHING`, `insert` returns None | A raised violation aborts the transaction | Callers check for None |
+| The job runner adds the attempt | `claim` adds it; `requeue` takes it back | The count must survive a crash | The runner does not increment |
+| Messages ordered by ULID | Ordered by `(created_at, id)` | ULIDs from the same millisecond have no order | Replies keep send order |
+| `cost()` takes a `component` | Removed; always `llm` (DEV-013) | Web chat messages cost nothing | None |
+
+- **Alternatives:** follow the LLD literally.
+- **Files:** `app/core/records.py`, `app/db/repos/`, `app/recorder/`.
+
+
+### DEV-019: TMS client details
+- **Reference:** LLD 02 §1.2, §2 and §3.1–§3.4; LLD 07 §3.3; LLD 08 §3.6. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| `WriteResponse.shipment: Shipment` | `ShipmentSnapshot`, which `Shipment` extends | Sandbox write responses have no brand, amount or timeline | Phase 05 reads the timeline with `get_shipment` |
+| A blocked key waits for the later of `blocked_until` and the next minute | It resumes at `blocked_until` if the window has room | A 7 s `Retry-After` would otherwise wait up to 60 s | Shorter waits; relies on an accurate `Retry-After` |
+| Canonical JSON belongs to write-back | `canonical_json` is in `app/tms/models.py` | The client sends these bytes and cannot import write-back | Phase 05 imports it |
+| Four named network errors | Any `httpx.RequestError` | Read and write errors also leave the outcome unknown | None expected |
+| `TmsProtocolError` not listed as unavailable | The pincode check returns `CheckUnavailable` for it | LLD 02 §4 treats it as a failed call | The customer is asked to resend |
+| §2 signatures | Optional `alerts`, `rng`, set-up deadlines, `limiter_for`; `KeyRef` in `models.py` | Alerts, deterministic tests, no import cycle | Additive |
+| Not specified | AWB and key characters are checked before sending; proxy and netrc settings are ignored | An AWB from an eval request could change the path | A deployment needing an outbound proxy must change `make_http_client` |
+
+- **Alternatives:** follow the LLD literally, or trust the input in the last row.
+- **Files:** `app/tms/`, `app/domain/pincode.py`.

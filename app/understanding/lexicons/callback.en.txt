@@ -1,0 +1,7 @@
+# SD-34: asks for a call instead of messages
+call me
+call me instead
+give me a call
+just call
+phone me
+ring me

@@ -1,0 +1,63 @@
+# Landmark markers (LLD 07 §3.2). The marker itself is not stored in the landmark (DEV-004).
+# preposition: the landmark follows the marker. postposition: the landmark comes before it.
+preposition:
+  - in front of
+  - opposite to
+  - opposite
+  - opp.
+  - opp
+  - behind
+  - next to
+  - close to
+  - beside
+  - near to
+  - nearby
+  - across from
+  - across
+  - nr.
+  - nr
+  - near
+  - landmark
+  - लैंडमार्क
+  - அடையாளம்
+postposition:
+  - ke bagal mein
+  - ke bagal me
+  - ke bagal
+  - ke saamne
+  - ke samne
+  - ke peeche
+  - ke piche
+  - ke pichhe
+  - ke najdeek
+  - ke nazdeek
+  - ke just saamne
+  - ke just samne
+  - ke just peeche
+  - ke just paas
+  - ke theek saamne
+  - ke theek peeche
+  - ke just aage
+  - ke aage
+  - ke bahar
+  - ke paas
+  - ke pass
+  - k paas
+  - के बगल में
+  - के बगल
+  - के सामने
+  - के पीछे
+  - के नज़दीक
+  - के नजदीक
+  - के ठीक सामने
+  - के ठीक पीछे
+  - के आगे
+  - के बाहर
+  - के पास
+  - அருகில்
+  - அருகே
+  - பக்கத்தில்
+  - எதிரில்
+  - எதிரே
+  - பின்புறம்
+  - பின்னால்

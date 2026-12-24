@@ -1,0 +1,6 @@
+# Only what the Dockerfile copies goes into the build context. Nothing secret can.
+*
+!pyproject.toml
+!uv.lock
+!app/
+**/__pycache__

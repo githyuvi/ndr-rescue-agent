@@ -86,6 +86,7 @@ class Outcome(StrEnum):    RESCUED_REATTEMPT; RESCUED_ADDRESS; RESCUED_PREPAID; 
                            ABUSE_CLOSED; CLOSED_IN_TMS; HANDED_OVER
 class HandoverReason(StrEnum): NO_REPLY; TRIES_EXHAUSTED; WRITE_UNRESOLVED
                                CHANGE_REQUEST; NO_ALLOWED_ACTION
+                               CALLBACK_REQUEST    # SD-34
 class Action(StrEnum):     REATTEMPT; ADDRESS; PAYMENT_MODE; RTO; OPT_OUT
 class WriteStatus(StrEnum): PENDING; SENT; CONFIRMED; RECONCILED; REJECTED; FAILED
 class Priority(IntEnum):   P0 = 0; P1 = 1; P2 = 2; P3 = 3
