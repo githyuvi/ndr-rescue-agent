@@ -14,7 +14,7 @@ If documents disagree, the later document wins (LLD over HLD), except that an SD
 | [01](phases/phase-01-data-layer.md) | Data layer | Migrations, repositories, Recorder | 00 | M4 |
 | [02](phases/phase-02-domain-understanding.md) | Domain rules and code understanding | Dates, address parser, script and rule detection, PII masker | 00 | M3, M6, B2, B3 |
 | [03](phases/phase-03-tms-client.md) | TMS client | Client, both limiters, eval key store, pincode check | 01, 02 | M2, B2 |
-| [04](phases/phase-04-llm-gateway.md) | LLM gateway | DeepSeek and Gemini providers, prompt, validation, cost | 01, 02 | M3, M6 |
+| [04](phases/phase-04-llm-gateway.md) | LLM gateway | LLM providers, prompt, validation, cost | 01, 02 | M3, M6 |
 | [05](phases/phase-05-jobs-writeback.md) | Jobs and write-back | Queue, runner, ledger, outbox, reconciliation | 01, 03 | M2, M4 |
 | [06](phases/phase-06-channels-outbound.md) | Channels and outbound | Channel port, catalogue in 4 languages, guardrail, gate, brand config | 01, 02, 05 | M3, M6, G2, B3 |
 | [07](phases/phase-07-conversation-engine.md) | Conversation engine | `decide()`, flows, `TurnService`, STOP plan, timers | 02–06 | M3, M4 |
@@ -23,6 +23,7 @@ If documents disagree, the later document wins (LLD over HLD), except that an SD
 | [10](phases/phase-10-console-chat-api.md) | Console and chat API | Auth, console, chat, SSE, metrics, brands | 08, 09 | M5, G2 |
 | [11](phases/phase-11-frontend.md) | Frontend | React app: customer chat and ops console | 10 | M5 |
 | [12](phases/phase-12-verification.md) | System verification | Gold replay (G1), fault soak, PII canary, live sandbox run, final docs | all | G1, all |
+| [13](phases/phase-13-llm-modules.md) | Model modules and USD cost | `app/llm/`, pricing ranges, migration `0002` | 04, 10, 12 | G1, §2.1 |
 
 The eval hooks come before the console because they carry the hidden-conversation, TMS and write-back scoring, and they exercise the whole core without a browser.
 
@@ -81,7 +82,7 @@ Checked against the 300 gold samples, the sandbox logs and the live DeepSeek API
 1. **TMS key.** Create a fresh sandbox tenant (recommended: clean data and fresh NDR times), or reuse the one in `local/rescue-run/`, which already has test writes? Needed from phase 09's live check.
 2. **SD-32 (proposed).** STOP during a takeover still runs the opt-out and sends the one confirmation. Accept?
 3. **G1 eval harness.** The requirements list it; the LLD leaves it out. The plan includes a small one in phase 12. Keep it?
-4. **LLM prices in INR** (Q1). Until they are set, every cost metric shows as null. Not blocking.
+4. **LLM prices** (Q1). Answered by SD-49: in each model's pricing module, in USD.
 
 ## 7. Main risks
 

@@ -325,3 +325,12 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 ### DEV-030: Discount replies and phrased opt-outs
 - **Reference:** LLD 05 §3.7, DEV-005, requirements §3. **Actual (proposed):** a discount or refund ask in the prepaid or refusal flow now gets the list of allowed fixes, cancel last. A message made only of opt-out phrases and politeness now opts out in every flow, not only the address flow.
 - **Reason:** 17 gold `no_promise` cases failed; phrased opt-outs depended on the model outside the address flow. **Files:** `app/conversation/decide.py`, `app/understanding/rules.py`.
+
+### DEV-031: Per-model modules and USD cost
+- **Reference:** LLD 06 §3.6, LLD 01 §3.5, LLD 10 §3.6, HLD §4.4 and §4.8, ARCHITECTURE §11.
+- **Designed:** two providers behind one port, chosen by `LLM_PROVIDER`; one price per token kind from `PRICE_LLM_*` in rupees.
+- **Actual:** `app/llm/` holds one module per feature (completion, usage, errors, retry, prompts, limits, pricing) and a registry of models. Only `deepseek-flash` is registered; Gemini is removed. Prices are in code, in US dollars, as ranges. `cost_inr` is no longer written.
+- **Reason:** SD-49, and the owner's requirement that a model cannot be swapped by configuration without its integration code.
+- **Alternatives:** keep one provider port with prices in the environment.
+- **Impact:** a new model or a price change needs a code change. The metrics, console and chat cost fields changed shape. Limits are declared, not enforced. A call with no usage (timeout, 429) still has no cost row.
+- **Approval:** approved by the project owner with the phase 13 plan (2026-12-24).

@@ -15,7 +15,7 @@ The system watches the Dellivery TMS for failed delivery attempts (NDRs). It con
 
 | Principle | What it means here | Why |
 |---|---|---|
-| **Code decides, the LLM interprets** | A state machine per reason code owns the flow: what to ask, when to confirm, when to write, when to stop. The LLM only turns a customer message into a structured intent and slots. | Confirm-before-write, one reminder, no double booking, STOP and no-promise rules must hold every time, not most of the time. The rules can then be tested. Fewer LLM calls also keeps cost under ₹10 per rescue. |
+| **Code decides, the LLM interprets** | A state machine per reason code owns the flow: what to ask, when to confirm, when to write, when to stop. The LLM only turns a customer message into a structured intent and slots. | Confirm-before-write, one reminder, no double booking, STOP and no-promise rules must hold every time, not most of the time. The rules can then be tested. Fewer LLM calls also keeps cost under $0.111 per rescue. |
 | **Rules enforced in code, not only in prompts** | Date windows, pincode validation, opt-out, no-discount and PII masking are code paths that the LLM cannot get around. | Required by §4 of the requirements ("enforced in code", "output guardrails as well as prompt rules"). |
 | **The TMS is unreliable, so writes are made durable** | Every write is recorded first (outbox), sent with a stable idempotency key, retried, and checked against shipment state when the result is unclear. | Random 5xx errors, 429s and lost responses to writes that succeeded. Couriers are penalised for double re-attempts. |
 | **Polling is the source of truth** | The NDR feed is polled. The webhook only triggers an earlier poll. | The webhook drops events. |
@@ -107,7 +107,7 @@ flowchart LR
 | **Channel adapters** | One provider-neutral interface over the customer channels, so the provider can be swapped. Each provider declares its capabilities: whether the business may start a conversation, whether a session window limits free text, and whether it sends pre-approved templates. The outbound gate enforces the rules from those declarations, so no module outside the provider knows which platform is in use. The pilot channel is a **WhatsApp-style web chat** in our own frontend (SD-16). The agent posts messages into the customer's chat inbox, and the customer's browser receives them live over Server-Sent Events. A customer signs in by typing their phone number, with no password or verification, accepted by the project owner for the hackathon only. Delivery is "delivered" when the customer's chat screen fetches the message and "read" when the thread is on screen. An *eval* adapter collects replies for the synchronous eval response. WhatsApp, Telegram or voice (B1) could be added later behind the same interface ([`docs/lld/09-customer-channels.md`](docs/lld/09-customer-channels.md) §3.6). | Customer |
 | **HTTP API + realtime** | Endpoints for the ops console (list, filters, conversation view, takeover, metrics), the customer web chat (sign-in by phone number, chat list, thread, send, read receipts), the TMS webhook receiver and the eval hooks (only when the env flag is on). Pushes live updates to the console and to the customer's chat over Server-Sent Events. Serves the one React frontend that holds both. The worker's changes reach the web process through PostgreSQL `LISTEN/NOTIFY`, which carries ids only, never PII. | All of the above |
 | **Ops console** | Browser app for the desk and the Ops Head: live conversation list with filters, conversation and timeline view, takeover and hand-back, metrics (contacted, resolved, rescued %, time to first contact, time to resolve, cost metrics from §2.1 of the requirements). | HTTP API |
-| **Cost meter** | Records the cost of every LLM call against its conversation (and voice minutes, if B1 is built), using unit prices from config (prices TBD). Web chat messages cost nothing. Feeds console metrics and the eval harness. | DB |
+| **Cost meter** | Records the cost of every LLM call against its conversation (and voice minutes, if B1 is built), as a lower and upper limit in US dollars from the model's own pricing module (SD-49). Web chat messages cost nothing. Feeds console metrics and the eval harness. | DB |
 | **Eval harness (G1)** | Offline runner that replays the 300 sample conversations through the same agent code against a TMS (sandbox or a fake that injects faults), scores outcomes against the gold labels and reports cost metrics. Not part of the live request path. | HTTP API or the agent code directly |
 
 ---
@@ -208,7 +208,7 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 | **Message** | conversation, direction, author (customer / agent / human / system), kind (opener / reply / reminder / STOP confirmation / handover / human), text, language, channel message id (unique, for dedupe), delivery (queued / sent / delivered / read / failed / blocked / awaiting pickup), sent time | Belongs to a Conversation. |
 | **Write action (outbox)** | conversation, action type, payload, idempotency key, source (agent / human), status (pending / sent / confirmed / reconciled / rejected / failed), reject code, attempt count | Belongs to a Conversation. Has Timeline events. At most one active or successful row per NDR and action type, enforced by a partial unique index. |
 | **Timeline event** | awb, type, source (ingestion / agent / human / TMS), time, masked details | Append-only. Belongs to a Shipment. |
-| **Cost record** | conversation, component (LLM / message / voice), units, cost | Belongs to a Conversation. |
+| **Cost record** | conversation, component (LLM / message / voice), units, cost (USD, lower and upper limit) | Belongs to a Conversation. |
 | **Poll state** | cursor (highest `ndr_id` seen), first-boot sweep finished at (the new-versus-backlog line, SD-06), last full sweep time, rolling sweep position, ordering-violation flag | One row. Not linked to other entities. |
 | **Job** | kind (first contact, inbound turn, reminder, handover, write retry), conversation, due time, priority, status, attempts, lock owner and expiry, last error | Belongs to a Conversation (most kinds). The durable timers of the scheduler. |
 | **Process heartbeat** | process (web / worker), last seen | One row per process. Feeds the "worker stopped" alert. |
@@ -268,7 +268,7 @@ flowchart LR
 | **TMS webhook** | Receiver triggers an earlier poll. It is never trusted as the only signal. | Drops events. How the webhook is authenticated is unknown (Q10). |
 | **TMS writes** | Outbox, then idempotent POST with retry, then reconciliation by shipment read. | Re-attempt rules (today to +3 days, no Sundays, three slots) are checked in code before sending. |
 | **TMS pincode check (B2)** | Format checked in code first (6 digits), then the pincode endpoint before every address write. Results cached per pincode. | A bad format never costs a TMS request. Caching saves rate-limit budget. Cache lifetime TBD. |
-| **LLM provider** | One gateway: mask, call, validate against schema, record cost. Static prompt parts cached by the provider where it supports that. | Provider TBD (§11). About one call per customer turn. Templates cover fixed turns so they need no call. |
+| **LLM provider** | One gateway: mask, call, validate against schema, record cost. Static prompt parts cached by the provider where it supports that. | Each model has its own modules in `app/llm/`: completion, usage, errors, retry, prompt, limits and pricing. About one call per customer turn. Templates cover fixed turns so they need no call. |
 | **Customer channel** | Adapter interface. A web chat in our own frontend (SD-16): customer messages arrive on our chat API, and our messages reach the browser over SSE. | No external service, credentials or per-message cost. A real deployment would need a way to bring customers to the chat (a link by SMS, or a messaging provider behind the same adapter). |
 | **Voice (B1)** | Future scope (SD-17). Would use the same adapter interface, triggered from the no-reply path. | Telephony and speech provider TBD. Sending customer audio to a third-party AI raises the same legal question as text (Q9). |
 
@@ -311,7 +311,7 @@ flowchart LR
 - **Pilot scale** (about 2,000 NDRs per sandbox key) fits on one instance with one PostgreSQL database.
 - **First limit at 10x:** the rolling sweep of the open feed. 20,000 open NDRs means about 400 pages, so about 130 minutes a cycle within budget instead of 15 (HLD §5.3). The open feed also grows over time, because NDRs stay open after an address update or prepaid switch (SD-10, SD-11). Fixes need TMS Engineering (Q4, Q11, Q15).
 - **Path to more scale**, only if needed: run several web instances behind a load balancer, with requests for one eval conversation always routed to the same instance (§4.5); the per-conversation leases and the own-key rate limiter are already shared through PostgreSQL; split the worker into its own process pool; use several TMS keys or a higher negotiated limit (TBD with TMS Engineering).
-- **Cost** (≤ ₹10 per rescue) is managed by design. Templates cover fixed turns, there is about one small-model call per customer turn, static prompt parts are cached, and the cost meter tracks cost per conversation so the G1 eval can check the target before go-live.
+- **Cost** (≤ $0.111 per rescue, SD-49) is managed by design. Templates cover fixed turns, there is about one small-model call per customer turn, static prompt parts are cached, and the cost meter tracks cost per conversation so the G1 eval can check the target before go-live.
 
 ---
 
@@ -340,7 +340,7 @@ flowchart LR
 
 ## 11. Technology stack
 
-*Chosen by the project owner on 2026-12-24, for the low-level design. The LLM is DeepSeek or Gemini, per the project owner. Library-level choices (asyncpg with hand-written SQL, SQL migrations, httpx, argon2) and their trade-offs are in [`docs/lld/README.md`](docs/lld/README.md) §8.*
+*Chosen by the project owner on 2026-12-24, for the low-level design. The LLM was DeepSeek or Gemini, per the project owner; since DEV-031 only DeepSeek is integrated. Library-level choices (asyncpg with hand-written SQL, SQL migrations, httpx, argon2) and their trade-offs are in [`docs/lld/README.md`](docs/lld/README.md) §8.*
 
 | Layer | Recommendation | Why |
 |---|---|---|
@@ -351,7 +351,7 @@ flowchart LR
 | Frontend | One React SPA (Vite), served by the backend, holding both the ops console and the customer web chat (SD-16) | One deploy and one API client for both. Live updates over SSE. |
 | Customer channel | WhatsApp-style web chat in the same React frontend as the console (SD-16) | Decided by the project owner: WhatsApp is overkill for the hackathon. No external service, credentials, templates or costs. |
 | Realtime | Server-Sent Events | Updates only flow from server to browser. Desk messages go up as normal POSTs. Simpler than WebSockets. |
-| LLM | DeepSeek `deepseek-flash` (default) or Gemini Flash (`gemini-3.8-flash`), chosen by the project owner, behind one provider port ([`docs/lld/06-understanding-llm.md`](docs/lld/06-understanding-llm.md) §3.6). G1 can still compare them. | Low cost per call keeps cost per rescue within target. DeepSeek's JSON mode doesn't enforce a schema, so our own validation decides what is accepted. Only placeholders reach the provider (SD-05). The provider's data-retention terms and data location need legal sign-off for production (Q2). |
+| LLM | DeepSeek `deepseek-flash`, integrated through one module per feature in `app/llm/` (DEV-031). A model cannot be chosen by configuration until its modules are written ([`docs/lld/06-understanding-llm.md`](docs/lld/06-understanding-llm.md) §3.6). | Low cost per call keeps cost per rescue within target. Prices, limits and error behaviour differ by model, so none is assumed. DeepSeek's JSON mode doesn't enforce a schema, so our own validation decides what is accepted. Only placeholders reach the provider (SD-05). The provider's data-retention terms and data location need legal sign-off for production (Q2). |
 | Testing | pytest with a fake TMS that injects 500s, 429s and lost responses | TMS integration is scored "under failures". |
 | Hosting | A container platform with always-on processes and managed PostgreSQL (e.g. Render, Railway, Fly.io). Exact host TBD. | Needs a public URL and long-running processes (§10). |
 
@@ -384,7 +384,7 @@ flowchart LR
 | No-reply waits | Chosen per conversation: eval-started conversations use the 5-minute wait (HLD T17) | One switch for the whole environment | Graders and pilot customers can use the same deployment. |
 | Eval key and process count | One web process, or routing that keeps a conversation on one process (HLD T18) | Store the grader key encrypted with a time limit | Follows the decision to keep the key in memory only (§4.5). Async I/O lets one process serve many graders. |
 | Opening language when unknown | English, then switch to whatever the customer replies in (SD-15) | Region from pincode (rejected, SD-14); always ask | A guess from the pincode is not allowed. A wrong first language costs one message. |
-
+| Model integration (DEV-031, SD-49) | One module per feature per model, picked from a registry; prices in code as USD ranges | One provider port switched by configuration, prices in the environment | Price, limits and error behaviour differ by model, so a model cannot be swapped without its code being written and tested. A price change needs a release. |
 | Live updates | SSE fed by PostgreSQL `LISTEN`/`NOTIFY`; only the Recorder notifies, ids and no PII in events | Client polling; a message broker | No new component, and the worker's changes reach browsers connected to the web process. A missed stretch is answered with `resync`. |
 | Ops sign-in | Server-side sessions (only a token hash stored), argon2 passwords, `Origin` check on writes | Signed tokens held by the browser | A session can be ended at once, and the database holds nothing that can be replayed. |
 | Worker health | Both processes write a heartbeat; the web process raises and clears `worker_stale` | An external monitor | A stopped worker is visible on the console without extra infrastructure. |
