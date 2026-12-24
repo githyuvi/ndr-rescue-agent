@@ -17,6 +17,8 @@ export const SLOTS = ["morning", "afternoon", "evening"] as const;
 export const TONES = ["neutral", "warm", "formal"] as const;
 export const FIXES = ["reattempt", "address", "prepaid"] as const;
 
+export interface UsdRange { low: string | number; high: string | number }
+
 export interface OpsUser { id: number; username: string; role: "desk" | "ops_lead" }
 
 export interface ConversationSummary {
@@ -24,7 +26,7 @@ export interface ConversationSummary {
   language: string | null; state: string; mode: Mode; assigned_to: number | null; outcome: string | null;
   needs_ops: boolean; needs_ops_reason: string | null; is_new: boolean; deadline_at: string;
   first_contact_at: string | null; last_message_at: string | null;
-  cost_inr: string | number | null; version: number; updated_at: string;
+  cost_usd: UsdRange | null; version: number; updated_at: string;
 }
 
 export interface MessageView {
@@ -67,9 +69,9 @@ export interface Figures {
   };
   time_to_resolve: { p50: number | null; p90: number | null; from_failed_attempt_p50: number | null };
   cost: {
-    currency: string; prices_configured: boolean; total: number | null; rescued_cost: number | null;
-    non_rescued_cost: number | null; avg_cost_per_attempt: number | null;
-    effective_cost_per_rescue: number | null;
+    currency: string; total: UsdRange | null; rescued_cost: UsdRange | null;
+    non_rescued_cost: UsdRange | null; avg_cost_per_attempt: UsdRange | null;
+    effective_cost_per_rescue: UsdRange | null; target_per_rescue: number; target_met: boolean | null;
   };
 }
 
