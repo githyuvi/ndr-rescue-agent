@@ -41,7 +41,8 @@ app/
   jobs/                     queue.py, runner.py, handlers.py, heartbeat.py, maintenance.py
   conversation/             turn_service.py, lease.py, context.py, decide.py, flows.py, stop_plan.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py,
-                            providers/ (deepseek.py, gemini.py), prompts/, lexicons/
+                            lexicons/
+  llm/                      completion/, usage/, errors/, retry/, prompts/, limits/, pricing/, registry.py
   domain/                   dates.py, address.py, pincode.py, brands.py
   writeback/                ledger.py, keys.py, executor.py, reconcile.py
   channels/                 port.py, registry.py, inbound.py, webchat/, eval/
@@ -62,7 +63,7 @@ tests/
 | Contract | Enforces |
 |---|---|
 | Only `app.tms` imports `httpx` with a TMS base URL. Other modules import `app.tms.client`. | I1 |
-| Only `app.understanding.gateway` imports `app.understanding.providers`. Only a provider imports its SDK (`openai` or `google-genai`). | I2 |
+| Only `app.understanding.gateway` calls a model, through `app.llm.registry`. Only a model's completion and error modules import its SDK. Pricing imports no SDK, settings or database. | I2 |
 | Only `app.outbound.gate` imports `app.channels.registry` to send. | I3 |
 | Only `app.conversation` calls the state-changing conversation repository methods. | I4 |
 | Only `app.writeback` imports the TMS write methods and the `write_action` repository. | I5 |
@@ -172,7 +173,7 @@ class Crypto:
 
 | Change | Variables | Why |
 |---|---|---|
-| Added (planned) | `LLM_PROVIDER` (`deepseek` or `gemini`, default `deepseek`), `PRICE_LLM_CACHED_INPUT_PER_MTOK` | Two LLM providers behind one port; both price cache hits separately (06 §3.6) |
+| Removed (DEV-031) | `LLM_PROVIDER`, `PRICE_LLM_*` | The model implies the provider, and prices are in its pricing module (06 §3.6) |
 | Default set | `LLM_MODEL = deepseek-flash` | The project owner's choice (06 §3.6) |
 | Dropped | All `WHATSAPP_*` variables, `PRICE_MESSAGE` | No WhatsApp; web chat messages cost nothing (SD-16) |
 | Dropped | `SESSION_SECRET` | Sessions are random tokens stored hashed in the database (10 §1.1) |
@@ -195,7 +196,7 @@ These are technical choices, so they live here and not in `STAKEHOLDERS_SIMULATI
 | L1 | Database access | asyncpg with hand-written SQL | SQLAlchemy 2.0 async; an ORM such as Tortoise | Every hard part of the design is a PostgreSQL feature: partial unique index, `SKIP LOCKED`, advisory lock, `LISTEN`, atomic `UPDATE … RETURNING`. Raw SQL states them directly and keeps them reviewable. `LISTEN` needs asyncpg anyway. Cost: no ORM conveniences, and row mapping is written by hand. |
 | L2 | Migrations | Numbered SQL files and a 40-line runner | Alembic | No ORM models to autogenerate from (L1). Plain SQL is easier to review. |
 | L3 | HTTP client for the TMS | `httpx.AsyncClient` | aiohttp | Explicit timeouts and an easy `MockTransport` for the fakes. The LLM SDKs bring their own clients (06 §5). |
-| L4 | LLM access | DeepSeek (`deepseek-flash`, through the `openai` SDK and DeepSeek's OpenAI-compatible API) or Gemini (`google-genai`), behind one provider port, chosen by `LLM_PROVIDER` | Claude Haiku (the earlier ARCHITECTURE.md §11 suggestion); an LLM framework | The project owner's choice (2026-12-24). The port keeps the gateway provider-free. DeepSeek's JSON mode doesn't enforce our schema, which our own validation and retry already cover (06 §3.7). |
+| L4 | LLM access (superseded by DEV-031: per-model modules, DeepSeek only) | DeepSeek (`deepseek-flash`, through the `openai` SDK and DeepSeek's OpenAI-compatible API) or Gemini (`google-genai`), behind one provider port, chosen by `LLM_PROVIDER` | Claude Haiku (the earlier ARCHITECTURE.md §11 suggestion); an LLM framework | The project owner's choice (2026-12-24). The port keeps the gateway provider-free. DeepSeek's JSON mode doesn't enforce our schema, which our own validation and retry already cover (06 §3.7). |
 | L5 | Console sessions | Random token in an `HttpOnly` cookie, SHA-256 of it stored in `ops_session` | A signed stateless cookie (`SESSION_SECRET`) | Logout and an ops lead's force-release really revoke a session. One indexed read per request costs nothing at 40 users. |
 | L6 | Password hashing | argon2id (`argon2-cffi`) | bcrypt | Current OWASP recommendation. |
 | L7 | Customer channels | A web chat inbox in our own frontend (SD-16), behind a provider-neutral port with declared capabilities (09) | WhatsApp Cloud API (dropped by the project owner as overkill); calling the chat code directly from the gate | No external messaging service, credentials, templates or costs. The port, which the project owner asked for, keeps WhatsApp or Telegram possible later without touching the gate or the engine. |

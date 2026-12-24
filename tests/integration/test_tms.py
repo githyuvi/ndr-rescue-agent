@@ -63,7 +63,7 @@ def eval_keys(clock) -> EvalKeyStore:
 def factory(http, db, clock, eval_keys) -> TmsClientFactory:
     settings = Settings(tms_api_key=SecretStr(OWN), _env_file=None)
     return TmsClientFactory(
-        settings, http, db, clock, eval_keys, alerts=recorder_alerts(db, Recorder(settings))
+        settings, http, db, clock, eval_keys, alerts=recorder_alerts(db, Recorder())
     )
 
 

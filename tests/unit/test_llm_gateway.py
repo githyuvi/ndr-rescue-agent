@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -12,14 +13,16 @@ from app.core.deadline import Deadline
 from app.core.enums import AlertKind, TimelineType
 from app.core.errors import ConfigError
 from app.core.records import ConversationRef
+from app.llm.registry import DEEPSEEK_FLASH, build_provider
+from app.llm.types import CostRange, ProviderError, ProviderResult
 from app.recorder.details import check_details
-from app.understanding.gateway import SYSTEM_PROMPT, LlmGateway, build_provider
+from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, Masker
-from app.understanding.providers import ProviderError, ProviderResult
 from app.understanding.schema import WIRE_SCHEMA, GatewayError, Intent, UnderstandInput
 
 REF = ConversationRef("conv1", "abcd1234", "NDR1", "AWB1")
 KNOWN = KnownPII(("Asha",), "9876500001", "12 MG Road", "Pune", "411001")
+SYSTEM_PROMPT = DEEPSEEK_FLASH.prompt.system
 GOOD = {
     "language": "hinglish", "intent": "schedule", "day_kind": "relative", "offset_days": 1, "weekday": None,
     "cal_day": None, "cal_month": None, "slot": "evening", "clock_time": None, "refusal_reason": None,
@@ -28,11 +31,11 @@ GOOD = {
 
 
 def result(text: str | None = None, model: str = "fake-model") -> ProviderResult:
-    return ProviderResult(json.dumps(GOOD) if text is None else text, model, 100, 20, 64, 0, 12, "req-1")
+    return ProviderResult(json.dumps(GOOD) if text is None else text, model, 100, 20, 64, 12, "req-1")
 
 
 class FakeProvider:
-    name, model = "deepseek", "deepseek-flash"
+    name, model, spec = "deepseek", "deepseek-flash", DEEPSEEK_FLASH
 
     def __init__(self, *outcomes) -> None:
         self.outcomes = list(outcomes)
@@ -52,10 +55,11 @@ class FakeRecorder:
     """Validates details with the real rule, so free text would fail here too."""
 
     def __init__(self) -> None:
-        self.costs, self.events, self.alerts, self.cleared = [], [], [], []
+        self.costs, self.prices, self.events, self.alerts, self.cleared = [], [], [], [], []
 
-    async def cost(self, tx, *, conversation_id, units, latency_ms):
+    async def cost(self, tx, *, conversation_id, units, cost, latency_ms):
         self.costs.append(check_details(units))
+        self.prices.append(cost)
 
     async def timeline(self, tx, *, type, details, **ids):
         self.events.append((type, check_details(details)))
@@ -108,6 +112,8 @@ async def test_valid_on_the_first_try(run):
     assert recorder.costs == [
         {"provider": "deepseek", "model": "fake-model", "input": 100, "output": 20, "cache_hit": 64}
     ]
+    # 36 missed and 64 cached input tokens, 20 output: off-peak to peak
+    assert recorder.prices == [CostRange(Decimal("0.00001759"), Decimal("0.00003518"))]
     assert recorder.cleared == [AlertKind.LLM_MISCONFIGURED]
     assert recorder.alerts == []
 
@@ -229,12 +235,15 @@ def test_prompt_example_object_is_valid():
     assert Understanding.from_wire(json.loads(example)).intent is Intent.SCHEDULE
 
 
-@pytest.mark.parametrize(("name", "model"), [("deepseek", "deepseek-flash"), ("gemini", "gemini-3.8-flash")])
-def test_build_provider(name, model):
-    provider = build_provider(
-        Settings(_env_file=None, llm_provider=name, llm_model=model, llm_api_key="fake-key")
-    )
-    assert (provider.name, provider.model) == (name, model)
+def test_build_provider():
+    provider = build_provider(Settings(_env_file=None, llm_api_key="fake-key"))
+    assert (provider.name, provider.model, provider.spec) == ("deepseek", "deepseek-flash", DEEPSEEK_FLASH)
+
+
+@pytest.mark.parametrize("model", ["gemini-3.8-flash", "deepseek-v4-pro", "something-else"])
+def test_a_model_that_is_not_integrated_cannot_be_run(model):
+    with pytest.raises(ConfigError, match="no integrated model. Integrated: deepseek-flash"):
+        build_provider(Settings(_env_file=None, llm_model=model, llm_api_key="fake-key"))
 
 
 def test_build_provider_needs_a_key():

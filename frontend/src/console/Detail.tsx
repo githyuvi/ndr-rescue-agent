@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { api, ApiError, fetchAllPages, takeover } from "../shared/api";
-import { formatDateTime, formatDay, formatMoney, formatTime, formatValue, humanise } from "../shared/format";
+import { formatDateTime, formatDay, formatRupees, formatTime, formatUsd, formatValue, humanise } from "../shared/format";
 import { SLOTS, type ConversationDetail, type Page, type TimelineEvent } from "../shared/types";
 import { ErrorNote, Loading, Pairs } from "../shared/ui";
 import { useLoad } from "../shared/useLoad";
@@ -153,7 +153,7 @@ function Detail({ id }: { id: string }) {
             attempted_at: formatDateTime(c.ndr.attempted_at),
             courier_remark: c.ndr.courier_remark,
             payment_mode: c.ndr.payment_mode,
-            cod_amount: c.ndr.cod_amount === null ? null : formatMoney(c.ndr.cod_amount),
+            cod_amount: c.ndr.cod_amount === null ? null : formatRupees(c.ndr.cod_amount),
           }} />
           <h3>Address</h3>
           <Pairs values={c.ndr.address} />
@@ -167,7 +167,7 @@ function Detail({ id }: { id: string }) {
             deadline_at: formatDateTime(c.deadline_at),
             first_contact_at: formatDateTime(c.first_contact_at),
             last_message_at: formatDateTime(c.last_message_at),
-            cost: formatMoney(c.cost_inr),
+            cost: formatUsd(c.cost_usd),
             stop_plan: c.stop_plan,
           }} />
           <h3>Pending details</h3>

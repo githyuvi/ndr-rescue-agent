@@ -31,7 +31,7 @@ Stakeholder questions SD-21 to SD-26 were raised while writing this HLD, and the
 
 ## 1. Overview
 
-The NDR Rescue service picks up failed cash-on-delivery attempts (NDRs) from the Dellivery TMS. It reaches the customer on a chat channel in their language and script, and works out one fix: a new slot, a corrected address, a switch to prepaid, or a cancellation the customer has confirmed. It writes that outcome back to the TMS exactly once and records every step on a per-shipment timeline. The NDR desk gets a live console with filters, conversation views, human takeover and the cost and rescue metrics from requirements §2.1. The goal is to bring pilot RTO from 31% to under 24%, at an effective cost of ₹10 or less per rescue [Req].
+The NDR Rescue service picks up failed cash-on-delivery attempts (NDRs) from the Dellivery TMS. It reaches the customer on a chat channel in their language and script, and works out one fix: a new slot, a corrected address, a switch to prepaid, or a cancellation the customer has confirmed. It writes that outcome back to the TMS exactly once and records every step on a per-shipment timeline. The NDR desk gets a live console with filters, conversation views, human takeover and the cost and rescue metrics from requirements §2.1. The goal is to bring pilot RTO from 31% to under 24%, at an effective cost of $0.111 or less per rescue [Req, SD-49].
 
 The design has three properties that everything else follows from:
 1. **Code decides and the LLM interprets.** A table-driven state machine owns every decision about writes. The LLM only maps a masked customer message to a schema-checked intent [Arch].
@@ -499,7 +499,7 @@ ConversationSummary {
   outcome: string|null, needs_ops: bool, needs_ops_reason: string|null,
   is_new: bool, deadline_at, first_contact_at|null, last_message_at|null,
   window_open_until|null,           // WhatsApp 24-hour window
-  cost_inr: number|null,            // null until unit prices are set (Q1)
+  cost_usd: {low, high}|null,       // US dollars (SD-49)
   version: int, updated_at
 }
 ConversationDetail = ConversationSummary + {
@@ -528,9 +528,9 @@ Metrics {
   by_outcome: {rto, opted_out, abuse_closed, handed_over, closed_in_tms, ...},
   time_to_first_contact: { new_ndrs: {p50, p90, within_30_min_pct}, backlog: {p50} },  // [SD-06]
   time_to_resolve: {p50, p90, from_failed_attempt_p50}, // from first contact (SD-23)
-  cost: { currency: "INR", prices_configured: bool,   // false until Q1 is answered
+  cost: { currency: "USD",   // each figure {low, high}; also target_per_rescue, target_met
           total, rescued_cost, non_rescued_cost,
-          avg_cost_per_attempt, effective_cost_per_rescue }   // §2.1, target ≤ ₹10
+          avg_cost_per_attempt, effective_cost_per_rescue }   // §2.1, target ≤ $0.111
 }
 ```
 
@@ -606,7 +606,7 @@ Understanding {                         // checked against the schema. Anything 
 - No address task exists. Address text is parsed by code [Arch §5.3].
 - The `stop` and `abuse` intents are backups only. The code rules run first.
 - Validation: enums, ranges, and a check that every placeholder in the output exists in the placeholder map.
-- Each call writes a cost record: `{model, input_tokens, output_tokens, cached_tokens, latency_ms, cost_inr|null}`.
+- Each call writes a cost record: `{model, input_tokens, output_tokens, cached_tokens, latency_ms, cost_usd_low, cost_usd_high}`.
 
 ### 4.9 Internal module ports
 
@@ -658,7 +658,7 @@ TmsClient(key_ref)        // our key: limiter shared through PostgreSQL. Grader 
 
 Recorder
   timeline(awb, type, source, masked_details)
-  cost(conversation_id, component, units, cost_inr|null)
+  cost(conversation_id, component, units, cost_usd_low, cost_usd_high)
   notify(event)           // after commit
 ```
 
@@ -718,7 +718,6 @@ Each variable is added to `.env.example`, with a comment and a placeholder, in t
 | `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | Ingestion [Arch §6] | `60s`, `15m` |
 | `RATE_CEILING_P0` … `RATE_CEILING_P3` | §4.11 | 27, 20, 12, 8 |
 | `LLM_MODEL` | Model choice, settled by G1 [Arch §11] | TBD |
-| `PRICE_LLM_INPUT_PER_MTOK`, `PRICE_LLM_OUTPUT_PER_MTOK`, `PRICE_MESSAGE` | Cost meter (Q1) | unset: costs show as null |
 | `SESSION_SECRET`, `PII_ENCRYPTION_KEY` | Console sessions, encryption at rest | — |
 
 The ops contact shown to customers lives in brand config, not in an environment variable (SD-22).
@@ -741,7 +740,7 @@ The ops contact shown to customers lives in brand config, not in an environment 
 | No false promises | 0 [Req] | Reviewed templates, guardrail lexicon in 4 languages, tests on the 17 gold `no_promise` samples plus paraphrases |
 | PII | 0 raw PII in prompts or logs [Req, SD-05] | `MaskedText` type (I2), allow-list logging (I8). A CI canary seeds fake PII and fails the build if it shows up in a captured prompt or log. |
 | Outcome accuracy | ≥ 90% on the 300 gold samples overall, and 100% on `opt_out`, `no_promise` and `close_politely` [Prop internal target] | G1 harness. A paraphrase set for the address parser [Arch §5.3]. |
-| Cost | ≤ ₹10 effective cost per rescue [Req] | At most 1 LLM call per customer turn, about 1 per conversation in practice (§5.3). Templates. The cost meter is checked in G1 once prices are known (Q1). |
+| Cost | ≤ $0.111 effective cost per rescue [Req, SD-49] | At most 1 LLM call per customer turn, about 1 per conversation in practice (§5.3). Templates. The cost meter is checked in G1; prices are in each model's pricing module. |
 | Language | Reply in the customer's language and script [Req, B3] | Script detection, templates per language, script check in the guardrail. Brand language limits: SD-25. |
 | Availability | TBD (Q12). Pilot proposal: an alert within 2 min of the worker or poller stopping [Prop]. | Heartbeats and `/readyz` |
 | Recoverability | A restart resumes every live conversation, timer and write. Eval conversations caught mid-turn are the stated exception [Arch §8]. RPO comes from managed PostgreSQL backups (TBD). | All state in PostgreSQL |

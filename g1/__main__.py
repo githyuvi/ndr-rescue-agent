@@ -8,6 +8,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from app.api.metrics import COST_PER_RESCUE_TARGET_USD
 from app.config import load_settings
 from app.core.clock import IST
 from app.domain.brands import DEMO_OPS_CONTACT
@@ -22,7 +23,6 @@ from .scoring import missed_targets, score, tally
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LIVE_SAMPLE = 50
 MAX_LIVE_CALLS = 150
-_PRICES = ("price_llm_input_per_mtok", "price_llm_cached_input_per_mtok", "price_llm_output_per_mtok")
 
 
 def _arguments() -> argparse.Namespace:
@@ -52,8 +52,7 @@ async def run(args: argparse.Namespace) -> dict:
     if args.sample:
         gold = stratified(gold, args.sample, seed=args.seed)
 
-    env = load_settings()  # only the model and price settings are used; nothing of it is printed
-    prices = {name: getattr(env, name) for name in _PRICES}
+    env = load_settings()  # only the model settings are used; nothing of it is printed
     if args.live:
         provider = Guarded(build_provider(env), max_calls=MAX_LIVE_CALLS)
     else:
@@ -61,7 +60,7 @@ async def run(args: argparse.Namespace) -> dict:
 
     today = START.astimezone(IST).date()
     results = []
-    async with stack(provider, prices) as s:
+    async with stack(provider) as s:
         for row in gold:
             number = numbers[row["conversation_id"]]
             before = provider.calls
@@ -84,6 +83,12 @@ async def run(args: argparse.Namespace) -> dict:
     without = [r for r in results if not r["llm_calls"]]
     priced = args.live and used.calls and used.priced == used.calls
     rescued = sum(r["rescued"] for r in results)
+    total = {"low": used.cost_usd_low, "high": used.cost_usd_high}
+    per_rescue = {k: v / rescued for k, v in total.items()} if priced and rescued else None
+    target = float(COST_PER_RESCUE_TARGET_USD)
+    missed = missed_targets(by_action, overall)
+    if per_rescue and per_rescue["high"] > target:
+        missed.append(f"cost per rescue up to ${per_rescue['high']:.6f}, target ${target}")
     return {
         "mode": "live" if args.live else args.llm,
         "model": f"{provider.name}/{provider.model}",
@@ -96,7 +101,7 @@ async def run(args: argparse.Namespace) -> dict:
             "passed": sum(not r["failures"] for r in without),
             "total": len(without),
         },
-        "missed_targets": missed_targets(by_action, overall),
+        "missed_targets": missed,
         "llm": {
             "calls": provider.calls,
             "sent_to_provider": provider.sent,
@@ -106,8 +111,8 @@ async def run(args: argparse.Namespace) -> dict:
             "cache_hit_tokens": used.cache_hit_tokens if args.live else None,
             "calls_without_usage": provider.sent - used.calls if args.live else None,
             "mean_latency_ms": used.latency_ms // used.calls if args.live and used.calls else None,
-            "cost_inr": round(used.cost_inr, 4) if priced else None,
-            "cost_per_rescue_inr": round(used.cost_inr / rescued, 4) if priced and rescued else None,
+            "cost_usd": {k: round(v, 8) for k, v in total.items()} if priced else None,
+            "cost_per_rescue_usd": per_rescue and {k: round(v, 8) for k, v in per_rescue.items()},
         },
         "rescued": rescued,
         "failures": [r for r in results if r["failures"]],

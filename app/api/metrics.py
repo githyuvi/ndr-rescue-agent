@@ -10,7 +10,6 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from app.config import Settings
 from app.core.clock import IST, Clock
 from app.core.errors import AppError
 from app.db.pool import Database
@@ -20,6 +19,7 @@ from app.db.tx import Tx
 CACHE_TTL_S = 5.0
 CACHE_SIZE = 256
 CHANNELS = ("webchat", "eval")
+COST_PER_RESCUE_TARGET_USD = Decimal("0.111")  # Rs 10 at 1 USD = 90 INR (SD-49)
 _OUTCOMES = (
     "rescued_reattempt",
     "rescued_address",
@@ -70,33 +70,36 @@ def _by_outcome(rows: list[tuple[str, str | None, int]]) -> dict[str, Any]:
     return result
 
 
-def _cost(row: dict[str, Any], configured: bool, attempted: int, rescued: int) -> dict[str, Any]:
-    known = configured and row["unpriced"] == 0
-    total, on_rescued = row["total"], row["rescued"]
+def _cost(row: dict[str, Any], attempted: int, rescued: int) -> dict[str, Any]:
+    """US dollars, each figure as a ``{low, high}`` range. Null if any call in it has no price."""
+    known = row["unpriced"] == 0
 
-    def money(value: Decimal) -> float | None:
-        return float(value) if known else None
+    def money(low: Decimal, high: Decimal, per: int = 1) -> dict[str, float] | None:
+        if not known or per == 0:
+            return None
+        return {"low": round(float(low) / per, 8), "high": round(float(high) / per, 8)}
 
+    total = (row["total_low"], row["total_high"])
+    on_rescued = (row["rescued_low"], row["rescued_high"])
+    # met only if even the upper limit is within the target
+    met = row["total_high"] <= COST_PER_RESCUE_TARGET_USD * rescued if known and rescued else None
     return {
-        "currency": "INR",
-        "prices_configured": configured,
-        "total": money(total),
-        "rescued_cost": money(on_rescued),
-        "non_rescued_cost": money(total - on_rescued),
-        "avg_cost_per_attempt": _ratio(total, attempted) if known else None,
-        "effective_cost_per_rescue": _ratio(total, rescued) if known else None,
+        "currency": "USD",
+        "total": money(*total),
+        "rescued_cost": money(*on_rescued),
+        "non_rescued_cost": money(total[0] - on_rescued[0], total[1] - on_rescued[1]),
+        "avg_cost_per_attempt": money(*total, per=attempted),
+        "effective_cost_per_rescue": money(*total, per=rescued),
+        "target_per_rescue": float(COST_PER_RESCUE_TARGET_USD),
+        "target_met": met,
     }
 
 
 class MetricsService:
-    def __init__(self, db: Database, settings: Settings, clock: Clock) -> None:
+    def __init__(self, db: Database, clock: Clock) -> None:
         self._db = db
         self._clock = clock
         self._repo = MetricsRepo()
-        self._prices_set = (
-            settings.price_llm_input_per_mtok is not None
-            and settings.price_llm_output_per_mtok is not None
-        )
         self._cache: dict[tuple, tuple[float, dict[str, Any]]] = {}
 
     async def get(
@@ -153,12 +156,12 @@ class MetricsService:
                 "p90": s["resolve_p90"],
                 "from_failed_attempt_p50": s["from_attempt_p50"],
             },
-            "cost": _cost(await self._repo.costs(tx, *where), self._prices_set, attempted, rescued),
+            "cost": _cost(await self._repo.costs(tx, *where), attempted, rescued),
         }
 
 
-def metrics_router(db: Database, settings: Settings, clock: Clock, require_ops: RequireOps) -> APIRouter:
-    service = MetricsService(db, settings, clock)
+def metrics_router(db: Database, clock: Clock, require_ops: RequireOps) -> APIRouter:
+    service = MetricsService(db, clock)
     router = APIRouter(dependencies=[Depends(require_ops)])
 
     @router.get("/api/metrics")

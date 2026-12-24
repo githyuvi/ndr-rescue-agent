@@ -37,7 +37,7 @@ async def users(db) -> dict[str, int]:
 async def console(world: World, users):
     """A client factory: ``await console("desk1")`` is signed in as that user."""
     db, clock, settings = world.db, world.clock, world.turns._settings
-    recorder = Recorder(settings)
+    recorder = Recorder()
     gate = OutboundGate(db, build_registry(settings, recorder), recorder, world.queue, clock)
     auth = OpsAuth(db, clock)
     app = FastAPI()
@@ -147,7 +147,7 @@ async def test_list_detail_cursor_and_timeline(world, console) -> None:
     assert detail["customer"]["phone"] == "919000000001" and detail["customer"]["name"] == "Demo"
     assert detail["ndr"]["address"]["pincode"] == "411021"
     assert [m["kind"] for m in detail["messages"]] == ["opener"]
-    assert detail["brand"] == "Plum" and detail["cost_inr"] is None
+    assert detail["brand"] == "Plum" and detail["cost_usd"] is None
     assert (await desk.get("/api/conversations/nothing")).status_code == 404
 
     events = (await desk.get("/api/shipments/AWB1/timeline", params={"limit": 1})).json()

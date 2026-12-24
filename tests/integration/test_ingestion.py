@@ -20,10 +20,11 @@ from app.db.repos.messages import MessageRepo
 from app.domain.brands import seed_brands
 from app.jobs.handlers import stale_send_sweep
 from app.jobs.monitor import WorkerMonitor
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderResult
 from app.recorder.recorder import Recorder
 from app.tms.client import make_http_client
 from app.tms.errors import TmsUnavailable
-from app.understanding.providers import ProviderResult
 
 from .fake_tms import FakeTms
 from .virtual_time import clock, db
@@ -34,6 +35,7 @@ TENANT = tenant_ref_for(SecretStr(OWN))
 
 
 class NoModel:
+    spec = DEEPSEEK_FLASH
     name, model = "scripted", "scripted-1"
 
     async def complete_json(self, **_) -> ProviderResult:
@@ -45,7 +47,7 @@ class World:
         self.db, self.clock, self.fake = db, clock, fake
         self.settings, self.http = settings, http
         self.tenant = fake.tenants[OWN]
-        self.recorder = Recorder(settings)
+        self.recorder = Recorder()
         self._workers = []
 
     def worker(self):

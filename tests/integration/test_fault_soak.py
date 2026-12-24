@@ -119,7 +119,7 @@ async def test_a_thousand_outcomes_under_faults_have_no_double_effect(db, clock,
     try:
         async with make_http_client(fake.url) as http:
             worker = worker_process.build(settings, db, http, clock, ScriptedProvider())
-            inbound = InboundRouter(db, Recorder(settings), worker.runner._queue, clock, ContactRepo(crypto))
+            inbound = InboundRouter(db, Recorder(), worker.runner._queue, clock, ContactRepo(crypto))
             writeback = worker.turns._writeback
             send = writeback._send
 

@@ -48,8 +48,8 @@ class Usage:
         self.calls: list[dict] = []
         self.errors: list[str] = []
 
-    async def cost(self, tx, *, conversation_id, units, latency_ms):
-        self.calls.append({**units, "latency_ms": latency_ms})
+    async def cost(self, tx, *, conversation_id, units, cost, latency_ms):
+        self.calls.append({**units, "cost": cost, "latency_ms": latency_ms})
 
     async def timeline(self, tx, *, details=None, **ignored):
         if details and "code" in details:
@@ -108,6 +108,8 @@ async def main() -> int:
     total = {k: sum(c[k] for c in usage.calls) for k in ("input", "cache_hit", "output")}
     print(f"\nvalid {valid}/{len(CASES)}, as expected {right}/{len(CASES)}, failed attempts {usage.errors}")
     print(f"billed calls {len(usage.calls)}, tokens {total}")
+    low, high = (sum(getattr(c["cost"], end) for c in usage.calls) for end in ("low", "high"))
+    print(f"cost USD {low} to {high}")
     return 0 if valid == len(CASES) else 1
 
 

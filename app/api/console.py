@@ -33,6 +33,7 @@ from app.db.repos.messages import MessageRepo
 from app.db.repos.ops import AlertRepo
 from app.db.repos.shipments import NdrRepo
 from app.db.tx import Tx
+from app.llm.types import CostRange
 from app.outbound.gate import Blocked, Failed, OutboundGate
 from app.outbound.guardrail import Block, Guardrail
 from app.recorder.events import ConversationUpdated
@@ -100,7 +101,7 @@ class ConversationSummary(BaseModel):
     deadline_at: datetime
     first_contact_at: datetime | None
     last_message_at: datetime | None
-    cost_inr: Decimal | None
+    cost_usd: CostRange | None
     version: int
     updated_at: datetime
 
@@ -493,7 +494,7 @@ class ConsoleService:
                     deadline_at=ndr.first_contact_deadline,
                     first_contact_at=conv.first_contact_at,
                     last_message_at=conv.last_message_at,
-                    cost_inr=costs.get(conv.id),
+                    cost_usd=costs.get(conv.id),
                     version=conv.version,
                     updated_at=conv.updated_at,
                 )

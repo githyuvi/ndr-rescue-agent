@@ -1,21 +1,18 @@
-"""Request shape and error mapping of both providers, with the real SDKs over a mock transport.
+"""Request shape and error mapping of each integrated model, with the real SDK over a mock transport.
 
 No request leaves the process.
 """
 
 import json
 
-import httpx
 import httpx2
 import openai
 import pytest
-from google import genai
-from google.genai import types
 from pydantic import SecretStr
 
-from app.understanding.providers.base import ProviderError
-from app.understanding.providers.deepseek import DeepSeekProvider
-from app.understanding.providers.gemini import GeminiProvider
+from app.llm.client import LlmClient
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderError
 from app.understanding.schema import WIRE_SCHEMA
 
 KEY = SecretStr("fake-key")
@@ -61,7 +58,7 @@ def chat(content='{"a":1}', finish="stop", choices=True) -> dict:
     }
 
 
-def deepseek(server: Server) -> DeepSeekProvider:
+def deepseek(server: Server) -> LlmClient:
     # openai 3 is built on httpx2
     client = openai.AsyncOpenAI(
         api_key="fake-key",
@@ -69,7 +66,7 @@ def deepseek(server: Server) -> DeepSeekProvider:
         max_retries=0,
         http_client=httpx2.AsyncClient(transport=server.transport(httpx2)),
     )
-    return DeepSeekProvider(KEY, client=client)
+    return LlmClient(DEEPSEEK_FLASH, KEY, client=client)
 
 
 async def test_deepseek_request_and_result():
@@ -92,7 +89,7 @@ async def test_deepseek_request_and_result():
 
 
 def test_deepseek_client_does_not_retry():
-    provider = DeepSeekProvider(KEY)
+    provider = LlmClient(DEEPSEEK_FLASH, KEY)
     assert provider._client.max_retries == 0
     assert str(provider._client.base_url).startswith("https://api.deepseek.com")
 
@@ -147,76 +144,3 @@ async def test_deepseek_unusable_answers_keep_their_usage(body, kind):
 async def test_deepseek_no_choices():
     with pytest.raises(ProviderError, match="empty"):
         await call(deepseek(Server(chat(choices=False))))
-
-
-# ----- Gemini -----
-
-
-def interaction(text='{"a":1}', status="completed") -> dict:
-    return {
-        "id": "i1",
-        "status": status,
-        "model": "gemini-3.8-flash",
-        "created": "2026-01-01T00:00:00Z",
-        "updated": "2026-01-01T00:00:00Z",
-        "steps": [{"type": "model_output", "content": [{"type": "text", "text": text}]}],
-        "usage": {
-            "total_input_tokens": 100, "total_output_tokens": 20, "total_thought_tokens": 5,
-            "total_cached_tokens": 64,
-        },  # fmt: skip
-    }
-
-
-def gemini(server: Server) -> GeminiProvider:
-    options = types.HttpOptions(
-        retry_options=types.HttpRetryOptions(attempts=1),
-        httpx_async_client=httpx.AsyncClient(transport=server.transport(httpx)),
-    )
-    return GeminiProvider(KEY, client=genai.Client(api_key="fake-key", vertexai=False, http_options=options))
-
-
-async def test_gemini_request_and_result():
-    server = Server(interaction())
-    result = await call(gemini(server))
-    url, body = server.requests[0]
-    assert url.endswith("/interactions")
-    assert body["model"] == "gemini-3.8-flash"
-    assert (body["system_instruction"], body["input"], body["store"]) == ("SYS", "USER", False)
-    assert body["generation_config"] == {"thinking_level": "low", "max_output_tokens": 2048}
-    assert body["response_format"]["mime_type"] == "application/json"
-    weekday = body["response_format"]["schema"]["properties"]["weekday"]
-    assert weekday["anyOf"][1] == {"type": "null"} and None not in weekday["anyOf"][0]["enum"]
-    assert WIRE_SCHEMA["properties"]["weekday"]["enum"][-1] is None  # the shared schema is untouched
-    assert (result.text, result.input_tokens, result.output_tokens, result.cache_read_tokens) == (
-        '{"a":1}', 100, 25, 64,
-    )  # fmt: skip
-
-
-@pytest.mark.parametrize(("status", "kind"), STATUS_KINDS)
-async def test_gemini_http_errors(status, kind):
-    server = Server(status=status)
-    with pytest.raises(ProviderError) as caught:
-        await call(gemini(server))
-    assert caught.value.kind == kind and len(server.requests) == 1
-
-
-@pytest.mark.parametrize(("fail", "kind"), [("ReadTimeout", "timeout"), ("ConnectError", "transient")])
-async def test_gemini_network_errors(fail, kind):
-    with pytest.raises(ProviderError) as caught:
-        await call(gemini(Server(fail=fail)))
-    assert caught.value.kind == kind
-
-
-@pytest.mark.parametrize(
-    ("body", "kind"),
-    [
-        (interaction(text=""), "empty"),
-        (interaction(status="incomplete"), "truncated"),
-        (interaction(status="failed"), "refused"),
-        (interaction(status="cancelled"), "transient"),
-    ],
-)
-async def test_gemini_unusable_answers(body, kind):
-    with pytest.raises(ProviderError) as caught:
-        await call(gemini(Server(body)))
-    assert caught.value.kind == kind

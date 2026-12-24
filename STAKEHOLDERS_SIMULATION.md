@@ -43,7 +43,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-33 | What counts as abuse | NDR Desk Lead | Decided |
 | SD-34 | "Don't message me, call me" | Ops Head | Decided |
 | SD-35 | "Call me before you deliver" | NDR Desk Lead | Proposed |
-| SD-36 | LLM prices in rupees | Ops Head | Proposed |
+| SD-36 | LLM prices in rupees | Ops Head | Decided |
 | SD-37 | Ops contact shown to customers | Ops Head | Proposed |
 | SD-38 | How the agent introduces itself | Brand owner | Proposed |
 | SD-39 | Telling customers about STOP | Client (legal) | Proposed |
@@ -56,6 +56,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-46 | STOP while a confirmed booking is still being made | Ops Head | Decided |
 | SD-47 | Discount ask while an address is being collected | Ops Head | Proposed |
 | SD-48 | Scope and date of the raw PII purge | Ops Head | Proposed |
+| SD-49 | Cost currency, price ranges and the cost target | Ops Head | Decided |
 
 ---
 
@@ -356,13 +357,13 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** the LLM prompt follows (a) until decided.
 
 ### SD-36: LLM prices in rupees
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Which price and exchange rate should cost metrics use?
 - **Context and evidence:** DeepSeek charges in US dollars, with different peak and off-peak rates. The `PRICE_LLM_*` variables are in rupees and are empty, so cost shows as null.
 - **Options:** (a) the peak rate at a fixed exchange rate; (b) the rate at the time of each call.
 - **Recommendation:** (a). It never understates cost.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** not applied; set in `.env`.
+- **Decision (stakeholder reply):** Rejected (2026-12-24): costs are in US dollars, see SD-49.
+- **Applied in:** nothing; the `PRICE_LLM_*` variables are removed.
 
 ### SD-37: Ops contact shown to customers
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
@@ -470,3 +471,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (b), run by hand on the date once the pilot end is fixed.
 - **Decision (stakeholder reply):** Pending.
 - **Applied in:** built as (a); DEV-029.
+
+### SD-49: Cost currency, price ranges and the cost target
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** In which currency are model costs kept, how is a price that varies shown, and what becomes of the ₹10 per rescue target?
+- **Context and evidence:** DeepSeek charges in US dollars at peak and off-peak rates, and its responses carry token counts but no cost.
+- **Options:** (a) USD ranges, target converted at a fixed rate; (b) rupees at one configured rate (SD-36); (c) USD with no target check.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a): all costs in US dollars; a price that varies is a range from the lower to the upper limit; the target is in USD at 1 USD = 90 INR, so $0.111 per rescue.
+- **Applied in:** `app/llm/pricing/`, `app/api/metrics.py`, migration `0002`, `PROJECT_REQUIREMENTS.md` §1, §2.1 and §8, DEV-031. Met only if the upper limit is within the target.

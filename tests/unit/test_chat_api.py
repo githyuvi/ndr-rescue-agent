@@ -316,7 +316,7 @@ async def test_the_ops_stream_and_metrics_use_the_given_guard(clock) -> None:
     app = FastAPI()
     add_error_handlers(app)
     app.include_router(stream_router(SseHubs(FakeDb()), require_ops))
-    app.include_router(metrics_router(FakeDb(), settings(), clock, require_ops))
+    app.include_router(metrics_router(FakeDb(), clock, require_ops))
     async with client(app) as http:
         for path in ("/api/stream", "/api/metrics?from=2026-12-01&to=2026-12-02"):
             assert (await http.get(path)).status_code == 401
@@ -340,7 +340,7 @@ async def test_a_bad_range_is_a_400(clock) -> None:
 
     app = FastAPI()
     add_error_handlers(app)
-    app.include_router(metrics_router(FakeDb(), settings(), clock, require_ops))
+    app.include_router(metrics_router(FakeDb(), clock, require_ops))
     async with client(app) as http:
         for query in ("", "?from=2026-12-02&to=2026-12-01", "?from=x&to=y"):
             response = await http.get(f"/api/metrics{query}")
@@ -355,19 +355,24 @@ def test_handed_over_is_split_by_reason() -> None:
     assert result["handed_over"] == {"no_reply": 3, "tries_exhausted": 1}
 
 
-def test_cost_is_null_until_every_price_is_known() -> None:
-    row = {"total": Decimal("3.0000"), "rescued": Decimal("1.0000"), "unpriced": 0}
-    assert _cost(row, True, 4, 2) == {
-        "currency": "INR",
-        "prices_configured": True,
-        "total": 3.0,
-        "rescued_cost": 1.0,
-        "non_rescued_cost": 2.0,
-        "avg_cost_per_attempt": 0.75,
-        "effective_cost_per_rescue": 1.5,
+def test_cost_is_a_usd_range_and_null_while_a_call_is_unpriced() -> None:
+    row = {
+        "total_low": Decimal("0.3"), "total_high": Decimal("0.6"),
+        "rescued_low": Decimal("0.1"), "rescued_high": Decimal("0.2"), "unpriced": 0,
+    }  # fmt: skip
+    assert _cost(row, 4, 6) == {
+        "currency": "USD",
+        "total": {"low": 0.3, "high": 0.6},
+        "rescued_cost": {"low": 0.1, "high": 0.2},
+        "non_rescued_cost": {"low": 0.2, "high": 0.4},
+        "avg_cost_per_attempt": {"low": 0.075, "high": 0.15},
+        "effective_cost_per_rescue": {"low": 0.05, "high": 0.1},
+        "target_per_rescue": 0.111,
+        "target_met": True,
     }
-    for configured, unpriced in ((False, 0), (True, 1)):
-        unknown = _cost(row | {"unpriced": unpriced}, configured, 4, 2)
-        assert unknown["total"] is None and unknown["effective_cost_per_rescue"] is None
-    assert _cost(row, True, 0, 0)["avg_cost_per_attempt"] is None
-    assert _cost(row, True, 4, 0)["effective_cost_per_rescue"] is None
+    # the upper limit decides: 0.6 over 5 rescues is 0.12
+    assert _cost(row, 8, 5)["target_met"] is False
+    unknown = _cost(row | {"unpriced": 1}, 4, 2)
+    assert unknown["total"] is None and unknown["target_met"] is None
+    assert _cost(row, 0, 0)["avg_cost_per_attempt"] is None
+    assert _cost(row, 4, 0)["effective_cost_per_rescue"] is None

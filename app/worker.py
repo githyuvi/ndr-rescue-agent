@@ -58,7 +58,7 @@ def build(
 ) -> WorkerProcess:
     """Wires the services. ``http`` comes from make_http_client."""
     crypto = Crypto(settings.require("pii_encryption_key"))
-    recorder = Recorder(settings)
+    recorder = Recorder()
     queue = JobQueue(db, recorder)
     tms = TmsClientFactory(settings, http, db, clock, None, alerts=recorder_alerts(db, recorder))
     brands = BrandService(db, recorder, clock)
