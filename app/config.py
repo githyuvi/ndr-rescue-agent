@@ -12,7 +12,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BeforeValidator, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BeforeValidator,
+    Field,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.enums import ChannelName, Priority
@@ -58,6 +65,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "development"
     web_host: str = "127.0.0.1"
     web_port: Annotated[int, Field(ge=1, le=65535)] = 8000
+    frontend_dist: Path = ROOT / "frontend" / "dist"
     database_url: SecretStr | None = None
     pii_encryption_key: SecretStr | None = None
 
@@ -89,6 +97,11 @@ class Settings(BaseSettings):
         if not isinstance(data, dict):
             return data
         return {k: v for k, v in data.items() if not (isinstance(v, str) and _PLACEHOLDER.fullmatch(v))}
+
+    @field_validator("frontend_dist")
+    @classmethod
+    def _from_the_repo(cls, value: Path) -> Path:
+        return ROOT / value  # an absolute value stays as it is
 
     @property
     def live_channel(self) -> ChannelName:
