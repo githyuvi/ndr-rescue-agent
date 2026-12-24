@@ -259,7 +259,7 @@ llm_allowed(ctx) = flow != ADDRESS
 ```text
 decide, Sig.Stop:
   if state == STOPPING or contact already opted out and a stop_confirm was sent: Decision(no change)
-  plan = StopPlan(now)                      # opt-out only, never an RTO (SD-41)
+  plan = StopPlan(now, awaiting = pending writes)   # opt-out only, never an RTO (SD-41, SD-46)
   Decision(state STOPPING, stop_plan = plan, suppress_contact = True,
            replies = [stop_confirm], jobs = [stop_plan job], timeline = [OPTED_OUT])
 
@@ -268,8 +268,9 @@ decide, Sig.Stop:
 **`advance_stop_plan` (under the lease; run inline after the STOP turn and then by the `stop_plan` job):**
 ```text
 plan = conv.stop_plan
-if an rto the customer confirmed earlier is still in flight:      # SD-20: opt-out goes after it
+for each write the customer confirmed earlier that is still in flight (an rto last):  # SD-20, SD-46
     writeback.execute(it, deadline); if still pending: live → Requeue(30 s); eval → needs_ops('stop_unsettled'), stop
+if one of those writes ended rejected or failed: needs_ops('stop_write_failed') on closing
 if 'opt_out' not in steps_done:
     execute opt_out; Pending → wait; Confirmed/Reconciled/Rejected → steps_done += 'opt_out'
 if 'opt_out' done: state CLOSED, outcome opted_out, resolved_at = now
