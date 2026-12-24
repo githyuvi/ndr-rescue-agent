@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Set up the project: dependencies, .env, a project-only PostgreSQL 18 cluster, migrations.
+# Set up the project: dependencies, .env, a project-only PostgreSQL 18 cluster, migrations,
+# and the frontend build when npm is available.
 # Safe to rerun. It never replaces an existing value in .env and never touches other clusters.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -52,4 +53,5 @@ if [ -f "$ROOT/app/cli.py" ]; then
 else
   echo "migrations: skipped, app/cli.py does not exist yet"
 fi
+build_frontend || die "the frontend did not build (NDR_SKIP_FRONTEND=1 sets up without it)"
 echo "setup: done"
