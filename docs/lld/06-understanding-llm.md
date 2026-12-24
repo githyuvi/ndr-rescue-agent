@@ -68,7 +68,7 @@ class GatewayError(BaseModel, frozen=True):
 
 ### 1.5 Wire schema sent to the model
 
-The nested `schedule.day` union is sent flattened, because a flat schema is easier for models to follow. `Understanding.from_wire()` rebuilds it, and rejects combinations that don't fit together. Gemini can enforce this schema. DeepSeek's JSON mode guarantees only a JSON object, not this schema, so the schema is also written into the system prompt (§3.8). Either way, our own validation (§3.7) decides what is accepted.
+The nested `schedule.day` union is sent flattened, because a flat schema is easier for models to follow. `Understanding.from_wire()` rebuilds it, and rejects combinations that don't fit together. DeepSeek's JSON mode guarantees only a JSON object, not this schema, so the schema is also written into the system prompt (§3.8). Either way, our own validation (§3.7) decides what is accepted.
 
 ```json
 {
@@ -135,10 +135,9 @@ class ProviderResult:
 class ProviderError(Exception):
     kind: Literal["timeout","transient","refused","truncated","empty","misconfigured"]
 
-# app/understanding/providers/
-class DeepSeekProvider(LlmProvider): ...        # §3.6, the default
-class GeminiProvider(LlmProvider): ...          # §3.6, the alternative
-def build_provider(settings: Settings) -> LlmProvider: ...   # by LLM_PROVIDER
+# app/llm/  (one folder per feature; see §3.6)
+class LlmClient(LlmProvider): ...               # one registered model's modules put together
+def build_provider(settings: Settings) -> LlmClient: ...   # by LLM_MODEL
 ```
 
 ## 3. Algorithms
@@ -243,61 +242,31 @@ understand(inp, conversation, deadline):
   return GatewayError(last kind)
 ```
 
-### 3.6 LLM providers: DeepSeek or Gemini
+### 3.6 Model modules (SD-49, DEV-031)
 
-The project owner chose a DeepSeek flash model or Gemini on 2026-12-24 (ARCHITECTURE.md §11). Both sit behind the `LlmProvider` port, so switching is a configuration change and nothing in the gateway depends on the provider. `LLM_PROVIDER` picks one (`deepseek`, the default, or `gemini`), and `LLM_MODEL` names the model.
+Everything that depends on the model is in `app/llm/`, one folder per feature. Each folder has an interface (`base.py`) and its implementations. The gateway, masking, validation and recording do not depend on the model.
 
-The facts below come from the providers' documentation as read on 2026-12-24. Model IDs and SDK details change, so the build checks them again before coding against them.
-
-| | DeepSeek (default) | Gemini (alternative) |
+| Folder | Interface | `deepseek-flash` |
 |---|---|---|
-| Model | `deepseek-flash` (DeepSeek-V4.1-Flash). `deepseek-v4-pro` also exists. | `gemini-3.8-flash` (stable). `gemini-3.5-flash-lite` is a cheaper stable option. |
-| API and SDK | OpenAI-compatible, base URL `https://api.deepseek.com`. Called with the `openai` Python SDK (`AsyncOpenAI(base_url=…)`). | The `google-genai` SDK (`from google import genai`). The docs show structured output on the Interactions API (`client.interactions.create(..., response_format={…, "mime_type": "application/json", "schema": …})`). The async form isn't stated, so the build confirms it. |
-| JSON output | `response_format={"type": "json_object"}`. A JSON object only, no schema enforcement. The prompt must contain the word "json" and an example. Invalid output comes back as **blank content** with `finish_reason = stop`, which must be retried. | Schema enforced from the JSON schema (a Pydantic model's `model_json_schema()` is accepted). |
-| Caching | Automatic prefix caching, best effort. Usage reports `prompt_cache_hit_tokens` and `prompt_cache_miss_tokens`. | Implicit caching on 2.5 and newer models, with a minimum prefix of 4,096 tokens on 3.x models. Usage reports `total_input_tokens` and `total_cached_tokens` (Interactions API). Our prompt may be shorter than 4,096 tokens, and then it is simply not cached. |
-| Price (per 1 M tokens, USD) | Cache hit $0.003–0.006, miss $0.15–0.30, output $0.60–1.20 (off-peak to peak) | See the provider's price page at build time |
+| `completion/` | connect, send, read the text | `DeepSeekChat`: OpenAI-compatible, JSON mode, thinking off, `temperature` 0, 400 tokens |
+| `usage/` | response to token counts | `DeepSeekUsage` |
+| `errors/` | exceptions and finish reasons to our error kinds | `DeepSeekErrors` |
+| `retry/` | attempts, per-call timeout, what is retried | `OneRetry`, 8 s |
+| `prompts/` | system prompt and its version | `UnderstandV1` |
+| `limits/` | concurrency, context, output (declared, not enforced) | 2500 concurrent, 1M context, 384K output |
+| `pricing/` | token counts to a USD `CostRange` | off-peak to peak |
 
-```python
-class DeepSeekProvider:
-    def __init__(self, api_key: SecretStr, model: str = "deepseek-flash") -> None:
-        self._client = openai.AsyncOpenAI(api_key=api_key.get_secret_value(),
-                                          base_url="https://api.deepseek.com",
-                                          max_retries=0,            # the gateway does the single retry
-                                          timeout=10.0)
-        self._model = model
+`registry.py` builds one `ModelSpec` per model. Every field is required, and `LLM_MODEL` must name a registered model, or the process does not start. Models may share implementations. To add a model: implement or reuse each feature, add the spec, and test it.
 
-    async def complete_json(self, *, system, user, schema, timeout_s) -> ProviderResult:
-        t0 = monotonic()
-        try:
-            r = await self._client.with_options(timeout=timeout_s).chat.completions.create(
-                model=self._model,
-                messages=[{"role": "system", "content": system},     # static: the cached prefix
-                          {"role": "user", "content": user}],
-                response_format={"type": "json_object"},
-                max_tokens=400,                                      # the output is small (§1.5)
-            )
-        except openai.APITimeoutError:                                  raise ProviderError("timeout")
-        except (openai.RateLimitError, openai.APIConnectionError,
-                openai.InternalServerError):                            raise ProviderError("transient")
-        except (openai.AuthenticationError, openai.PermissionDeniedError,
-                openai.NotFoundError, openai.BadRequestError):          raise ProviderError("misconfigured")
-        choice = r.choices[0]
-        if choice.finish_reason == "length":         raise ProviderError("truncated")
-        text = (choice.message.content or "").strip()
-        if not text:                                 raise ProviderError("empty")    # DeepSeek's invalid-JSON signal
-        u = r.usage
-        return ProviderResult(text, r.model, u.prompt_tokens, u.completion_tokens,
-                              cache_read_tokens=getattr(u, "prompt_cache_hit_tokens", 0) or 0,
-                              cache_write_tokens=0,
-                              latency_ms=int((monotonic() - t0) * 1000), request_id=r.id)
-```
+Prices of `deepseek-flash` per million tokens, read on 2026-12-24 from api-docs.deepseek.com/quick_start/pricing:
 
-`GeminiProvider` has the same shape:
-- It sends `system` as the system instruction, `user` as the input, and the schema in the JSON response format.
-- It maps SDK timeouts and HTTP 429 or 5xx errors to `transient` or `timeout`, auth and bad-request errors to `misconfigured`, and a blocked or empty response to `refused` or `empty`.
-- It reads the cached-token count from the usage fields in the table.
+| | Off-peak | Peak |
+|---|---|---|
+| Input, cache hit | $0.003 | $0.006 |
+| Input, cache miss | $0.15 | $0.30 |
+| Output | $0.60 | $1.20 |
 
-The exact Gemini calls are written once the SDK version is pinned.
+The response carries no cost and does not say which rate applied, so each call is stored as a range.
 
 Notes:
 - **Prompt caching.** Both providers cache a repeated prefix automatically. The system prompt is therefore a frozen string, with no dates, ids or per-conversation data, and it always comes first. Everything that changes goes in the user message.
@@ -325,7 +294,7 @@ The model returns the expression (for example "+2 days" or "Friday"). Code resol
 4. Day expressions: aaj / आज / இன்று = 0. kal / कल / நாளை = +1 when it refers to delivery. parso / परसों / நாளை மறுநாள் = +2. narso = +3. Weekday names in the 4 languages. "5 baje" → `clock_time` 17:00 unless "subah" or "morning" is said.
 5. Language: `hinglish` means Hindi words in Latin script.
 6. Few-shot examples: two per intent across the 4 languages, all synthetic and masked.
-7. The output format: the word "json", the wire schema of §1.5 written out field by field, and one complete example object. DeepSeek's JSON mode needs this (§3.6), and it does no harm with Gemini.
+7. The output format: the word "json", the wire schema of §1.5 written out field by field, and one complete example object. DeepSeek's JSON mode needs this (§3.6).
 
 The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timeline details, so G1 results can be traced to a prompt.
 
@@ -338,15 +307,14 @@ The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timelin
 | Refusal, truncation or blank content | Provider result (`finish_reason`, empty text) | Treated as an invalid output: retry once | A clarifying question |
 | Bad API key, unknown model, bad request | `ProviderError(misconfigured)` | No retry. Alert `llm_misconfigured`. Every LLM turn then gets the clarifying reply. | The agent can't understand free text. The desk sees the alert. |
 | Deadline nearly spent | `deadline.fits(1)` fails | `GatewayError("deadline")` | A clarifying question |
-| Prices not configured | Recorder | `cost_inr` is null (Q1) | Metrics show `prices_configured: false` |
 | Raw PII would reach the gateway | A type error: the gateway accepts only `MaskedText` | Caught at development time. The CI canary catches the rest (§6). | — |
 | Lexicon file missing at start-up | Loader | Start-up fails with an error | Deploy fails visibly |
 
 ## 5. Dependencies
 
-- `openai` (async client pointed at DeepSeek's OpenAI-compatible API), or `google-genai` for Gemini. Only the chosen one is needed at runtime. Also `pydantic`.
+- `openai` (async client pointed at DeepSeek's OpenAI-compatible API) and `pydantic`.
 - Internal: `app.recorder` (cost, timeline, alerts), `app.domain.address.detect_spans`, `app.core`.
-- Configuration: `LLM_PROVIDER` (new, planned: `deepseek` or `gemini`), `LLM_API_KEY`, `LLM_MODEL` (`deepseek-flash` by default), `PRICE_LLM_INPUT_PER_MTOK`, `PRICE_LLM_CACHED_INPUT_PER_MTOK` (new, planned), `PRICE_LLM_OUTPUT_PER_MTOK`. Each is added to `.env.example` when the code first reads it.
+- Configuration: `LLM_MODEL` (a registered model, `deepseek-flash` by default) and `LLM_API_KEY`. Prices are not configuration (§3.6).
 
 ## 6. Test plan
 
@@ -366,8 +334,8 @@ The prompt is versioned (`_v1`). The version is stored in the `LLM_CALL` timelin
 **PII canary** (CI, required to merge; HLD §5.1)
 - Seed 50 fake contacts whose names, phones, addresses and pincodes are unique random strings. Run the 300 gold conversations and a paraphrase set through the eval hooks with a recording fake provider. Fail the build if any seeded value appears in a captured `system` or `user` payload, in any log line, or in any `timeline_event.details`.
 
-**Provider contract** (manual or nightly, real API, small budget, for whichever provider is configured)
-- One call per language returns JSON that `from_wire` accepts. The DeepSeek check also measures how often JSON mode returns something that fails the schema; above 2% [Prop] it is a reason to try Gemini.
+**Provider contract** (manual or nightly, real API, small budget, for each registered model)
+- One call per language returns JSON that `from_wire` accepts. The DeepSeek check also measures how often JSON mode returns something that fails the schema; above 2% [Prop] it is a reason to integrate another model.
 - A second identical-prefix call reports cached tokens (`prompt_cache_hit_tokens > 0` on DeepSeek). The usage fields are recorded in `cost_record`.
 
 **Accuracy** (G1 hook, out of scope here): the eval harness reports intent accuracy per language on the 300 gold samples.

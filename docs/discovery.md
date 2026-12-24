@@ -24,7 +24,7 @@ The courier marks the attempt failed and the NDR lands in the TMS. The desk call
 | Re-attempt success | n/a | **> 70%** |
 | Median time to resolve | n/a | < 2 hours |
 | Time to first contact | n/a | ≤ 30 min |
-| Effective cost per rescue | n/a | ≤ ₹10 |
+| Effective cost per rescue | n/a | ≤ $0.111 (SD-49) |
 
 Effective cost per rescue = total agent cost (including failed attempts) ÷ rescued shipments. "Rescued" means a conversation that ended in a successful TMS write-back avoiding RTO: a re-attempt booked, an address updated or a prepaid switch. The delivery outcome is out of scope and not measured; a real deployment could later add a "delivered" metric from courier data (see SD-01 in `STAKEHOLDERS_SIMULATION.md`). Unit prices for LLM, messaging and voice are TBD.
 
@@ -57,7 +57,7 @@ Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 | 30-min first contact vs 30 req/min | SLA-aware prioritisation: rank NDRs by time left to the 30-min deadline, spend the request budget on first contacts before follow-ups |
 | Language null for about 31% of events | Detect from the first reply |
 | Bad or unserved pincodes | Check the pincode endpoint before any address write |
-| ₹10 per rescue limits LLM use | Templates for simple turns, few LLM calls, prompt and response caching for repeated prompts and queries, track cost per conversation |
+| $0.111 per rescue limits LLM use | Templates for simple turns, few LLM calls, prompt and response caching for repeated prompts and queries, track cost per conversation |
 | PII leak or false promise | Mask before prompts and logs; output guardrail |
 | "Rescued" counts write-backs, not deliveries | Agreed definition (SD-01); add a "delivered" metric from courier data in a real rollout |
 

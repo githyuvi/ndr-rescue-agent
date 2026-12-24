@@ -14,7 +14,7 @@ Stakeholder decisions (simulated, because this is a hackathon) are recorded in [
 **Context.** Dellivery ships for ~2,000 D2C brands. About **18%** of cash-on-delivery (COD) orders fail on the first attempt (NDR = non-delivery report). Causes: customer unreachable, wrong address, "not ordered"/refused, COD not ready, future delivery requested.
 
 **Pain.**
-- Each failure that becomes an RTO (return-to-origin) costs the brand **₹150–200** in two-way freight. Brands are leaving Dellivery over RTO rates.
+- Each failure that becomes an RTO (return-to-origin) costs the brand **$1.67–2.22** in two-way freight. Brands are leaving Dellivery over RTO rates.
 - The 40-person NDR desk (Gurugram) calls customers manually from a spreadsheet. They reach only **~35%**, usually after the courier has already marked the shipment for return.
 
 **Our role.** Forward Deployed Engineer at Dellivery: understand the workflow, integrate with their systems, and ship an AI agent that:
@@ -30,7 +30,7 @@ Stakeholder decisions (simulated, because this is a hackathon) are recorded in [
 | Re-attempt success (see §2.1) | n/a | **> 70%** |
 | Median time to resolve | n/a | **< 2 hours** |
 | Time to first contact | n/a | **≤ 30 min** after failed attempt, for new NDRs only, not older backlog (SD-06) |
-| Effective cost per rescue (see §2.1) | n/a | **≤ ₹10** |
+| Effective cost per rescue (see §2.1) | n/a | **≤ $0.111** |
 
 ---
 
@@ -86,7 +86,7 @@ The client wants cost per rescued shipment but did not define how to compute it.
 | **Effective cost per rescue** *(proposed name for the headline metric)* | Total cost ÷ number of rescued shipments |
 
 Notes:
-- Effective cost per rescue deliberately includes the spend on failed attempts, so it is the honest number to show finance. The target is **≤ ₹10**.
+- Effective cost per rescue deliberately includes the spend on failed attempts, so it is the honest number to show finance. The target is **≤ $0.111**. All costs are reported in US dollars as a lower and an upper limit, and the target is met only if the upper limit is within it (SD-49; the original ₹10 converted at 1 USD = 90 INR).
 - Cost components and their unit prices (per LLM token, per message, per voice minute): TBD.
 
 ---
@@ -277,7 +277,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - [ ] **M4** Write-back + per-shipment event timeline
 - [ ] **M5** Ops console: live list, filters, conversation view, takeover, metrics
 - [ ] **M6** PII masking (prompts + logs), no-promise guardrail, STOP opt-out
-- [ ] **G1** Eval harness over 300 conversations + cost metrics (effective cost per rescue target ≤ ₹10)
+- [ ] **G1** Eval harness over 300 conversations + cost metrics (effective cost per rescue target ≤ $0.111)
 - [ ] **G2** Per-brand config (tone, allowed actions, languages)
 - [ ] **B1** Voice call for non-responders (future scope, SD-17)
 - [ ] **B2** Pincode serviceability check
@@ -292,7 +292,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - Ambiguity in relative dates ("parso", "day after tomorrow", Sundays, the +3-day cap) needs deterministic date resolution in code, not the LLM.
 - Webhook drops events, so poll as the source of truth and dedupe by `ndr_id`.
 - The 30-minute SLA vs 30 req/min: batch and prioritise polling and writes.
-- Cost target ≤ ₹10 per rescue constrains model choice and the number of LLM calls.
+- Cost target ≤ $0.111 per rescue constrains model choice and the number of LLM calls.
 - A wrong reschedule risk: always confirm back, and make writes idempotent and auditable.
 - "Rescued" is now defined (SD-01). Cost unit prices are still TBD (§2.1).
 
