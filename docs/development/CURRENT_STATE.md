@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–12 built. **Next:** open items below. **Branch:** `feat/phase-11-12` (00–10 merged to `main`; 11–12 in a PR).
+**Updated:** 2026-12-24. **Phase:** 00–12 built. **Next:** open items below. **Branch:** `feat/phase-11-12` (00–10 merged to `main`; 11–12 in PR #10).
 
 ## Done
 | Phase | Delivered |
@@ -31,7 +31,7 @@ The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with 
 - Proposed deviations await the project owner (see `docs/deviations.md`).
 - SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
-- Not verified: Docker, CI on GitHub, Gemini, native-language wording, NDR closure and the sweep cycle live, writes to the live sandbox, Safari.
+- Not verified: Docker, Gemini, native-language wording, NDR closure and the sweep cycle live, writes to the live sandbox, Safari.
 - LLM prices are not configured, so cost is null.
 - Address parser: weak on unseen phrasing.
 - No phase covers deployment.

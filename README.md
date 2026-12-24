@@ -93,7 +93,7 @@ Demo-only accounts with fake credentials.
 | Phase 09: ingestion and worker | ✅ | Polling, baseline, sweep, closure, webhook, worker; live baseline of 2000 sandbox NDRs with no 429 |
 | Phase 10: console and chat API | ✅ | Ops login, conversations, takeover, desk actions, chat, live updates, metrics, brands |
 | Phase 11: frontend | ✅ | Customer chat and ops console; walked through in Chrome with [screenshots](docs/development/screenshots/); Safari not checked |
-| Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI written but not yet seen to pass on GitHub |
+| Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
