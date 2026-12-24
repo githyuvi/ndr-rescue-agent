@@ -28,7 +28,7 @@ class ConversationSummary(BaseModel):
     language: Language | None; state: State; mode: Mode; assigned_to: str | None
     outcome: Outcome | None; needs_ops: bool; needs_ops_reason: str | None
     is_new: bool; deadline_at: datetime; first_contact_at: datetime | None; last_message_at: datetime | None
-    cost_inr: Decimal | None; version: int; updated_at: datetime
+    cost_usd: CostRange | None; version: int; updated_at: datetime
 
 class ConversationDetail(ConversationSummary):
     customer: CustomerView        # {name, phone, preferred_language, opted_out}: raw, console only [Arch A5]
@@ -221,11 +221,11 @@ All metrics come from our own tables (Arch §5.2), with a 5 s cache per `(from, 
 | `time_to_first_contact.new_ndrs` | over `ndr_event.is_new`: p50 and p90 of `first_contact_at − attempted_at` (`percentile_cont`), and the share within 30 min (SD-06). On the web chat this includes the time until the customer opens the chat (SD-16). |
 | `time_to_first_contact.backlog` | p50 of the same, for `not is_new` |
 | `time_to_resolve` | p50 and p90 of `resolved_at − first_contact_at` over resolved conversations; `from_failed_attempt_p50` uses `resolved_at − attempted_at` (SD-23) |
-| `cost` | sums of `cost_record.cost_inr` (LLM calls only; web chat messages cost nothing), split into rescued and not rescued. `prices_configured` is false while a price variable is unset, and the totals are then null (Q1). `avg_cost_per_attempt = total / attempted`. `effective_cost_per_rescue = total / rescued`, null when `rescued = 0`. |
+| `cost` | US dollars, each figure a `{low, high}` range: sums of `cost_record.cost_usd_low` and `cost_usd_high` (LLM calls only), split into rescued and not rescued; null while any call in it is unpriced. `avg_cost_per_attempt = total / attempted`. `effective_cost_per_rescue = total / rescued`, null when `rescued = 0`. `target_per_rescue` is 0.111, and `target_met` compares the upper limit with it (SD-49). |
 
 **Channel breakdown (SD-31, decided).** `channel` is optional. Without it, the figures cover every channel, and the response always adds `by_channel: {webchat: {...}, eval: {...}}` with the same fields, so grader traffic is never silently counted as pilot results.
 
-Per-conversation `cost_inr` in `ConversationSummary` is the sum of that conversation's cost records, or null if any of them is null.
+Per-conversation `cost_usd` in `ConversationSummary` is the sum of that conversation's cost records as `{low, high}`, or null if any of them is unpriced.
 
 ### 3.7 SSE hubs (HLD §3.8, §4.5, README L9)
 

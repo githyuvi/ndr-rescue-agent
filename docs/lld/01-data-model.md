@@ -246,7 +246,9 @@ CREATE TABLE cost_record (
   conversation_id  text NOT NULL REFERENCES conversation(id),
   component        text NOT NULL CHECK (component IN ('llm')),   -- web chat messages cost nothing
   units            jsonb NOT NULL,                  -- {provider, model, input, output, cache_hit}
-  cost_inr         numeric(12,4),                   -- null while prices are unset (Q1)
+  cost_inr         numeric(12,4),                   -- unused since migration 0002
+  cost_usd_low     numeric(14,8),                   -- added by 0002: lower and upper limit (SD-49)
+  cost_usd_high    numeric(14,8),
   latency_ms       int,
   at               timestamptz NOT NULL DEFAULT now()
 );
@@ -428,9 +430,8 @@ class Recorder:
     async def timeline(self, tx: Tx, *, tenant_ref: str, awb: str, type: TimelineType,
                        source: Source, details: MaskedDetails = {}, ndr_id: str | None = None,
                        conversation_id: str | None = None, write_id: str | None = None) -> None: ...
-    async def cost(self, tx: Tx, *, conversation_id: str, component: Literal["llm", "message"],
-                   units: dict[str, int | str], latency_ms: int | None) -> Decimal | None: ...
-        """Prices the units from Settings (PRICE_*). Returns null when a needed price is unset (Q1)."""
+    async def cost(self, tx: Tx, *, conversation_id: str, units: dict[str, int | str], cost: CostRange, latency_ms: int | None) -> None: ...
+        """``cost`` is in US dollars, from the model's pricing module (06 §3.6)."""
     async def notify(self, tx: Tx, event: ChangeEvent) -> None: ...
         """SELECT pg_notify('rescue_events', <json>). PostgreSQL delivers it only if tx commits,
         so this is 'after commit' (HLD §3.8)."""
@@ -474,22 +475,11 @@ The statement runs in its own short transaction. No connection is held while the
 
 The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only while the current status is `queued` or `sent`. A status update applies only if its rank is higher than the current one. Duplicate or out-of-order webhooks are therefore harmless (HLD §4.2).
 
-### 3.5 Priced cost
+### 3.5 Priced cost (SD-49)
 
-- LLM: `(input − cache_hit) × PRICE_LLM_INPUT_PER_MTOK + cache_hit × PRICE_LLM_CACHED_INPUT_PER_MTOK + output × PRICE_LLM_OUTPUT_PER_MTOK`, divided by 10^6, with prices in INR. If the cached price is unset, cache hits are charged at the full input price, which overstates the cost.
+- Each model's pricing module turns the token counts into a `CostRange` in US dollars (06 §3.6).
 - Messages cost nothing on the web chat, so there is no message component (SD-16).
-- Providers whose price changes with the time of day (DeepSeek has off-peak prices) are priced at the configured rate. Configure the peak rate, so the cost is not understated [LLD].
-- If the input or output price is unset, `cost_inr` is null and the metrics report `prices_configured: false` (HLD §4.4).
-
-### 3.6 Raw-PII purge (SD-26)
-
-`cli purge-raw-pii --before <date>` runs in one transaction per 1,000 conversations:
-1. For conversations whose `resolved_at` or `updated_at` is before the date: null `draft_enc`.
-2. For their messages: replace `text` with its masked form (06 §3.4).
-3. For their writes: replace `payload_enc` with the sealed masked payload.
-4. For contacts with no conversation after the date: replace `phone_enc` and `name_enc` with sealed `"[purged]"`. `phone_hash` is kept, so the suppression list still works.
-
-The timeline, outcomes and cost records are not touched. The date to pass is open item R-01 (README §10).
+- Migration `0002` priced the calls recorded before it from their stored token counts. A row without a price has null in both columns, and any total that includes it is null.
 
 ## 4. Error handling
 

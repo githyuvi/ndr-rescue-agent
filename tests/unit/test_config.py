@@ -40,7 +40,7 @@ def test_env_example_lists_every_setting_and_loads():
     assert names == {field.upper() for field in Settings.model_fields} | COMPOSE_ONLY
     settings = load_settings(EXAMPLE)  # placeholders and empty values count as not set
     assert settings.database_url is None and settings.tms_api_key is None
-    assert settings.tms_base_url is None and settings.price_llm_input_per_mtok is None
+    assert settings.tms_base_url is None
 
 
 def test_unknown_variables_are_ignored_and_secrets_hidden(tmp_path):
