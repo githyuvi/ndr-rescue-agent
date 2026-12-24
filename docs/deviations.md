@@ -26,8 +26,10 @@ Differences between the documents and the code: `PRD → Architecture → HLD �
 | DEV-020 | Jobs and write-back details that differ from the LLD | 05 | Proposed |
 | DEV-021 | LLM gateway details that differ from the LLD | 04 | Proposed |
 | DEV-022 | Channel and outbound details that differ from the LLD | 06 | Proposed |
+| DEV-023 | Conversation engine details that differ from the LLD | 07 | Proposed |
+| DEV-024 | Web process and eval hook details that differ from the LLD | 08 | Proposed |
 
-Files of phases 00 to 06 are built; the rest are listed as planned.
+Files of phases 00 to 08 are built; the rest are listed as planned.
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
@@ -219,3 +221,36 @@ Files of phases 00 to 06 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/channels/`, `app/outbound/`, `app/domain/brands.py`.
+
+### DEV-023: Conversation engine details
+- **Reference:** LLD 05 §1.4, §2, §3.3, §3.6–§3.10 and §6. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| STOP does nothing once the contact is opted out and confirmed | It does nothing only when this conversation is stopping or opted out | Another shipment's opt-out would be lost (SD-43) | One more TMS opt-out; still one message |
+| Abuse closes from any state | A closed, stopping or writing conversation is only flagged | Keeps a rescued outcome (SD-13) and lets STOP and writes finish (SD-42) | No closing message there |
+| `callback_request` hands over "from any open state" | While a write is in flight, or after a rescue, it only flags the desk | The write result still has to be applied | The desk sees it in needs-ops |
+| A refused write restarts the transaction | The refusal is decided in the same transaction | A rollback would lose the `WRITE_REFUSED` timeline entry | None |
+| `ConversationChanges` carries the draft; `decide` adds every job | `Decision.draft` is sealed by the caller; the STOP plan job is added by `TurnService`, and not for eval | `decide` stays free of keys and I/O; the worker holds no grader keys | None |
+| `LeaseBusy` and `ConversationBusy`; `handle_inbound(deadline)` | One error, `ConversationBusy`; a `wait` argument | One thing to catch | None |
+| Cancel is an interrupt that confirms again | A second "cancel" while confirming a cancel also counts a try | Otherwise it can repeat for ever | Handover after three |
+| A day is stored as the customer said it | Stored as the resolved calendar date | "Tomorrow" must not move overnight | None |
+| An unavailable pincode check keeps the draft | The unchecked pincode is dropped | It could later be confirmed unchecked | The customer resends it |
+| A failed desk write follows the same table | It changes nothing unless the conversation was waiting for it | The desk already sees the failure | None |
+| Table tests in YAML | Python tables in `tests/unit/test_decide.py` | No loader to maintain | None |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/conversation/`, `app/jobs/handlers.py`.
+
+### DEV-024: Web process and eval hook details
+- **Reference:** LLD 10 §3.9, LLD 05 §3.11. **Actual (proposed):**
+
+| LLD | Built | Reason | Impact |
+|---|---|---|---|
+| A closed conversation accepts messages without the key, with no reply | The message runs the normal turn | A STOP worded freely must still suppress the contact | A change request after a restart still gets "the booking stands" |
+| Start for an NDR with an active conversation returns it | If that conversation is on another channel: 409 `CONVERSATION_BUSY` | The eval hooks must not take over a customer chat | Only with our own TMS key |
+| No listen address defined | `WEB_HOST` and `WEB_PORT` | A container has to listen on `0.0.0.0` | Two new variables |
+| Not specified | Idle grader keys are dropped hourly after 24 h; `setup.sh` also seeds brands; `server.sh` accepts `NDR_RUN_DIR` and `NDR_LOG_DIR` | Memory, start-up and test isolation | None |
+
+- **Alternatives:** follow the documents literally.
+- **Files:** `app/api/`, `app/web.py`, `scripts/`, `.env.example`.

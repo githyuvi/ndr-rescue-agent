@@ -19,7 +19,7 @@ from app.recorder.recorder import Recorder
 from app.understanding.providers import LlmProvider, ProviderError, ProviderResult, build_provider
 from app.understanding.schema import WIRE_SCHEMA, GatewayError, Understanding, UnderstandInput
 
-__all__ = ["PROMPT_VERSION", "SYSTEM_PROMPT", "LlmGateway", "build_provider"]
+__all__ = ["PROMPT_VERSION", "SYSTEM_PROMPT", "LlmGateway", "LlmProvider", "build_provider"]
 
 log = logging.getLogger(__name__)
 
