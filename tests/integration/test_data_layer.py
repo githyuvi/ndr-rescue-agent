@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,6 @@ import asyncpg
 import pytest
 from pydantic import SecretStr
 
-from app.config import Settings
 from app.core.crypto import Crypto
 from app.core.enums import (
     Action,
@@ -39,8 +39,8 @@ from app.core.records import (
     StopPlan,
 )
 from app.db.errors import FencingLost
-from app.db.migrate import applied_versions, latest_version, migrate
-from app.db.pool import connect_dedicated
+from app.db.migrate import applied_versions, latest_version, migrate, migration_files
+from app.db.pool import Database, connect_dedicated
 from app.db.repos.access import BrandRepo, SessionRepo, UserRepo
 from app.db.repos.contacts import ContactRepo
 from app.db.repos.conversations import ConversationFilter, ConversationRepo
@@ -51,6 +51,8 @@ from app.db.repos.messages import MessageRepo
 from app.db.repos.ops import AlertRepo, HeartbeatRepo, PincodeCacheRepo, RateRepo
 from app.db.repos.shipments import NdrRepo, ShipmentRepo
 from app.db.repos.write import WriteRepo
+from app.llm.registry import MODELS
+from app.llm.types import CostRange, Usage
 from app.recorder.details import UnmaskedDetail
 from app.recorder.events import ConversationUpdated
 from app.recorder.recorder import Recorder
@@ -66,8 +68,8 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def recorder(**settings) -> Recorder:
-    return Recorder(Settings(_env_file=None, **settings))
+def recorder() -> Recorder:
+    return Recorder()
 
 
 def sealed(text: str) -> Sealed:
@@ -157,9 +159,9 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001"]]
+        assert sorted(results) == [[], ["0001", "0002"]]
         assert await migrate(first) == []
-        assert await applied_versions(first) == {latest_version()}
+        assert await applied_versions(first) == {"0001", latest_version()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         assert {r["tablename"] for r in tables} == {
             "schema_migrations", "brand_config", "ops_user", "ops_session", "customer_session",
@@ -187,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001"
+    assert run() == "migrations: applied 0001, 0002"
     assert run() == "migrations: up to date"
 
 
@@ -370,11 +372,15 @@ async def test_notify_is_dropped_on_rollback(db):
 async def test_cost_records_and_totals(db):
     conv = await seed_conversation(db)
     units = {"provider": "deepseek", "model": "deepseek-flash", "input": 1000, "output": 200, "cache_hit": 0}
-    priced = recorder(price_llm_input_per_mtok=10, price_llm_output_per_mtok=40)
+    cost = CostRange(Decimal("0.00027000"), Decimal("0.00054000"))
     async with db.tx() as tx:
-        assert await priced.cost(tx, conversation_id=conv.id, units=units, latency_ms=5) == Decimal("0.0180")
-        assert await CostRepo().totals(tx, [conv.id]) == {conv.id: Decimal("0.0180")}
-        assert await recorder().cost(tx, conversation_id=conv.id, units=units, latency_ms=None) is None
+        for latency in (5, None):
+            await recorder().cost(tx, conversation_id=conv.id, units=units, cost=cost, latency_ms=latency)
+        total = CostRange(Decimal("0.00054000"), Decimal("0.00108000"))
+        assert await CostRepo().totals(tx, [conv.id]) == {conv.id: total}
+        await tx.execute(
+            "INSERT INTO cost_record (conversation_id, component, units) VALUES ($1,'llm','{}')", conv.id
+        )
         assert await CostRepo().totals(tx, [conv.id]) == {conv.id: None}
 
 
@@ -677,3 +683,33 @@ async def test_access_cache_and_heartbeat_repositories(db):
         await beats.beat(tx, "worker:h:1", "worker", now())
         await beats.beat(tx, "worker:h:1", "worker", now())
         assert await beats.age_s(tx, "worker") == 0
+
+
+async def test_migration_0002_prices_the_calls_already_recorded(make_database, tmp_path):
+    first, second = (path for _, path in migration_files())
+    url = await asyncio.to_thread(make_database)
+    connection = await connect_dedicated(url)
+    try:
+        shutil.copy(first, tmp_path)
+        await migrate(connection, tmp_path)
+        database = await Database.connect(url)
+        try:
+            conv = await seed_conversation(database)
+        finally:
+            await database.close()
+        flash = '{"model": "deepseek-flash", "input": 1000, "output": 200, "cache_hit": 600}'
+        for units in (flash, '{"model": "other"}'):
+            await connection.execute(
+                "INSERT INTO cost_record (conversation_id, component, units) "
+                "VALUES ($1,'llm',$2::text::jsonb)",
+                conv.id,
+                units,
+            )
+        shutil.copy(second, tmp_path)
+        assert await migrate(connection, tmp_path) == ["0002"]
+        rows = await connection.fetch("SELECT cost_usd_low, cost_usd_high FROM cost_record ORDER BY id")
+    finally:
+        await connection.close()
+    # the same figures the pricing module gives for these tokens
+    expected = MODELS["deepseek-flash"].pricing.cost(Usage(1000, 200, 600))
+    assert [tuple(r) for r in rows] == [(expected.low, expected.high), (None, None)]

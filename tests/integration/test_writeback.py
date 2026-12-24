@@ -49,7 +49,7 @@ class World:
     def __init__(self, db, clock, fake, http) -> None:
         self.db, self.clock, self.fake = db, clock, fake
         settings = Settings(tms_api_key=SecretStr(OWN), _env_file=None)
-        self.recorder = Recorder(settings)
+        self.recorder = Recorder()
         self.eval_keys = EvalKeyStore(CRYPTO, clock, settings.rate_ceilings, rng=random.Random(2))
         factory = TmsClientFactory(
             settings, http, db, clock, self.eval_keys, alerts=recorder_alerts(db, self.recorder)

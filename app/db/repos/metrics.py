@@ -93,9 +93,13 @@ class MetricsRepo:
     ) -> dict[str, Any]:
         """Sums of the priced records, and how many records have no price."""
         record = await tx.fetchrow(
-            _BASE + "SELECT coalesce(sum(r.cost_inr), 0) AS total, "
-            "coalesce(sum(r.cost_inr) FILTER (WHERE base.outcome = ANY($5::text[])), 0) AS rescued, "
-            "count(*) FILTER (WHERE r.cost_inr IS NULL) AS unpriced "
+            _BASE + "SELECT coalesce(sum(r.cost_usd_low), 0) AS total_low, "
+            "coalesce(sum(r.cost_usd_high), 0) AS total_high, "
+            "coalesce(sum(r.cost_usd_low) FILTER (WHERE base.outcome = ANY($5::text[])), 0) "
+            "AS rescued_low, "
+            "coalesce(sum(r.cost_usd_high) FILTER (WHERE base.outcome = ANY($5::text[])), 0) "
+            "AS rescued_high, "
+            "count(*) FILTER (WHERE r.cost_usd_low IS NULL) AS unpriced "
             "FROM base JOIN cost_record r ON r.conversation_id = base.id",
             start,
             end,

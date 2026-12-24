@@ -6,27 +6,22 @@ It takes only MaskedText (I2) and returns validated data or a GatewayError, neve
 import asyncio
 import json
 import logging
-from pathlib import Path
 
 from app.config import Settings
 from app.core.clock import Clock, today_ist
 from app.core.deadline import Deadline
 from app.core.enums import AlertKind, Source, TimelineType
-from app.core.errors import ConfigError
 from app.core.records import ConversationRef
 from app.db.pool import Database
+from app.llm.client import LlmProvider
+from app.llm.registry import build_provider
+from app.llm.types import ProviderError, ProviderResult
 from app.recorder.recorder import Recorder
-from app.understanding.providers import LlmProvider, ProviderError, ProviderResult, build_provider
 from app.understanding.schema import WIRE_SCHEMA, GatewayError, Understanding, UnderstandInput
 
-__all__ = ["PROMPT_VERSION", "SYSTEM_PROMPT", "LlmGateway", "LlmProvider", "build_provider"]
+__all__ = ["LlmGateway", "LlmProvider", "build_provider"]
 
 log = logging.getLogger(__name__)
-
-PROMPT_VERSION = "understand_v1"
-ATTEMPTS = 2  # one retry
-MIN_BUDGET_S = 1.0  # no call is started with less than this left
-CALL_TIMEOUT_S = 8.0
 
 _GATEWAY_KIND = {
     "timeout": "timeout",
@@ -36,18 +31,6 @@ _GATEWAY_KIND = {
     "empty": "invalid_output",
     "misconfigured": "misconfigured",
 }
-
-
-def _load_prompt() -> str:
-    path = Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.md"
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError:
-        raise ConfigError(f"prompt file {path.name} is missing") from None
-
-
-# Frozen: no dates, ids or per-conversation data, so that the providers can cache the prefix.
-SYSTEM_PROMPT = _load_prompt()
 
 
 def _code(value: str) -> str:
@@ -85,15 +68,16 @@ class LlmGateway:
         """Raises only for our own faults (database down, say), never for the model's."""
         user = self._user_message(inp)
         failure = "transient"
-        for attempt in range(1, ATTEMPTS + 1):
-            if not deadline.fits(MIN_BUDGET_S):
+        retry = self._provider.spec.retry
+        for attempt in range(1, retry.attempts + 1):
+            if not deadline.fits(retry.min_budget_s):
                 return GatewayError(kind="deadline")
-            result, error, understanding = await self._attempt(user, deadline.cap(CALL_TIMEOUT_S))
+            result, error, understanding = await self._attempt(user, deadline.cap(retry.call_timeout_s))
             await self._record(conversation, attempt, result, error, understanding)
             if understanding is not None:
                 return understanding
             failure = _GATEWAY_KIND.get(error, "invalid_output")
-            if error == "misconfigured":
+            if not retry.should_retry(error):
                 break
         return GatewayError(kind=failure)
 
@@ -104,8 +88,9 @@ class LlmGateway:
         try:
             # The SDK timeouts apply per read; this one bounds the whole call.
             async with asyncio.timeout(timeout_s):
+                system = self._provider.spec.prompt.system
                 result = await self._provider.complete_json(
-                    system=SYSTEM_PROMPT, user=user, schema=WIRE_SCHEMA, timeout_s=timeout_s
+                    system=system, user=user, schema=WIRE_SCHEMA, timeout_s=timeout_s
                 )
         except TimeoutError:
             return None, "timeout", None
@@ -156,6 +141,7 @@ class LlmGateway:
                         "output": result.output_tokens,
                         "cache_hit": result.cache_read_tokens,
                     },
+                    cost=self._provider.spec.pricing.cost(result.usage),
                     latency_ms=latency_ms,
                 )
             details = {
@@ -163,7 +149,7 @@ class LlmGateway:
                 "ok": error is None,
                 "provider": provider,
                 "model": model,
-                "prompt": PROMPT_VERSION,
+                "prompt": self._provider.spec.prompt.version,
                 "latency_ms": latency_ms,
             }
             if error:

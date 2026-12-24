@@ -11,7 +11,8 @@ import re
 import unicodedata
 from typing import Any
 
-from app.understanding.providers.base import ProviderError, ProviderResult
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderError, ProviderResult
 from app.understanding.script import detect_script
 
 
@@ -41,6 +42,7 @@ _INTENTS = (  # first match wins
 class StandIn:
     name = "stand-in"
     model = "keywords"
+    spec = DEEPSEEK_FLASH  # its prompt and retry policy; a run without --live reports no cost
 
     def classify(self, message: str, language_hint: str | None) -> dict[str, Any]:
         text = unicodedata.normalize("NFC", message).casefold()
@@ -78,7 +80,7 @@ class StandIn:
     ) -> ProviderResult:
         asked = json.loads(user)
         wire = self.classify(asked["message"], asked["language_hint"])
-        return ProviderResult(json.dumps(wire), self.model, 0, 0, 0, 0, 0, None)
+        return ProviderResult(json.dumps(wire), self.model, 0, 0, 0, 0, None)
 
 
 class NoModel:
@@ -86,6 +88,7 @@ class NoModel:
 
     name = "none"
     model = "none"
+    spec = DEEPSEEK_FLASH
 
     async def complete_json(self, **_: Any) -> ProviderResult:
         raise ProviderError("transient")
@@ -99,7 +102,7 @@ class Guarded:
     """Counts calls, caps them, and refuses to send a prompt that holds seeded customer data."""
 
     def __init__(self, inner: Any, *, max_calls: int | None = None) -> None:
-        self.name, self.model = inner.name, inner.model
+        self.name, self.model, self.spec = inner.name, inner.model, inner.spec
         self._inner = inner
         self._max_calls = max_calls
         self._secrets: tuple[str, ...] = ()

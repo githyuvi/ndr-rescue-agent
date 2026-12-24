@@ -1,21 +1,18 @@
 """The only writer of timeline_event, cost_record and pg_notify (HLD section 2.1, LLD 01 section 2.2)."""
 
 from collections.abc import Mapping
-from decimal import Decimal
 from typing import Any
 
-from app.config import Settings
 from app.core.enums import AlertKind, Source, TimelineType
 from app.db.repos.ops import AlertRepo
 from app.db.tx import Tx
+from app.llm.types import CostRange
 from app.recorder.details import check_details
 from app.recorder.events import AlertChanged, ChangeEvent
-from app.recorder.pricing import llm_cost_inr
 
 
 class Recorder:
-    def __init__(self, settings: Settings, alerts: AlertRepo | None = None) -> None:
-        self._settings = settings
+    def __init__(self, alerts: AlertRepo | None = None) -> None:
         self._alerts = alerts or AlertRepo()
 
     async def timeline(
@@ -52,31 +49,22 @@ class Recorder:
         *,
         conversation_id: str,
         units: Mapping[str, int | str],
+        cost: CostRange,
         latency_ms: int | None,
-    ) -> Decimal | None:
+    ) -> None:
         """Records one LLM call. ``units``: provider, model, input, output, cache_hit (token counts).
 
-        Returns the cost in INR, or None while a needed PRICE_* variable is unset (Q1).
+        ``cost`` is in US dollars, from the model's own pricing module.
         """
-        checked = check_details(units)
-        settings = self._settings
-        cost = llm_cost_inr(
-            input_tokens=int(checked.get("input", 0)),
-            output_tokens=int(checked.get("output", 0)),
-            cache_hit_tokens=int(checked.get("cache_hit", 0)),
-            input_price=settings.price_llm_input_per_mtok,
-            cached_input_price=settings.price_llm_cached_input_per_mtok,
-            output_price=settings.price_llm_output_per_mtok,
-        )
         await tx.execute(
-            "INSERT INTO cost_record (conversation_id, component, units, cost_inr, latency_ms) "
-            "VALUES ($1,'llm',$2,$3,$4)",
+            "INSERT INTO cost_record (conversation_id, component, units, cost_usd_low, cost_usd_high, "
+            "latency_ms) VALUES ($1,'llm',$2,$3,$4,$5)",
             conversation_id,
-            checked,
-            cost,
+            check_details(units),
+            cost.low,
+            cost.high,
             latency_ms,
         )
-        return cost
 
     async def notify(self, tx: Tx, event: ChangeEvent) -> None:
         """PostgreSQL delivers it only if the transaction commits."""

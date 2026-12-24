@@ -47,7 +47,7 @@ def test_fenced_changes_cannot_touch_takeover_columns(name):
 
 
 def test_migrations_are_numbered(tmp_path):
-    assert latest_version() == "0001"
+    assert latest_version() == "0002"
     (tmp_path / "0001_a.sql").write_text("")
     (tmp_path / "0001_b.sql").write_text("")
     with pytest.raises(ValueError):

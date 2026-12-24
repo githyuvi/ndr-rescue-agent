@@ -29,7 +29,7 @@ forbidden_modules =
     app.api
 
 [importlinter:contract:i1-tms-http]
-name = I1: only app.tms (and the LLM providers) use httpx
+name = I1: only app.tms (and the LLM completion modules) use httpx
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -45,6 +45,12 @@ source_modules =
     app.understanding.masker
     app.understanding.gateway
     app.understanding.schema
+    app.llm.types
+    app.llm.pricing
+    app.llm.limits
+    app.llm.usage
+    app.llm.prompts
+    app.llm.retry
     app.domain
     app.writeback
     app.channels
@@ -57,7 +63,7 @@ forbidden_modules =
     httpx
 
 [importlinter:contract:i2-sdks]
-name = I2: only the providers import an LLM SDK
+name = I2: only the model completion and error modules import an LLM SDK
 type = forbidden
 allow_indirect_imports = True
 source_modules =
@@ -74,6 +80,12 @@ source_modules =
     app.understanding.masker
     app.understanding.gateway
     app.understanding.schema
+    app.llm.types
+    app.llm.pricing
+    app.llm.limits
+    app.llm.usage
+    app.llm.prompts
+    app.llm.retry
     app.domain
     app.writeback
     app.channels
@@ -84,15 +96,32 @@ source_modules =
     app.cli
 forbidden_modules =
     openai
-    google
 
 [importlinter:contract:i2-providers]
-name = I2: only the gateway imports the LLM providers
+name = I2: only the gateway (through the registry) can call a model
 type = protected
 protected_modules =
-    app.understanding.providers
+    app.llm.registry
+    app.llm.client
+    app.llm.completion
 allowed_importers =
     app.understanding.gateway
+    app.llm.registry
+    app.llm.client
+
+[importlinter:contract:pricing]
+name = Pricing is independent: token counts in, US dollars out
+type = forbidden
+source_modules =
+    app.llm.pricing
+forbidden_modules =
+    openai
+    httpx
+    app.config
+    app.db
+    app.llm.client
+    app.llm.registry
+    app.llm.completion
 
 [importlinter:contract:i3-channels]
 name = I3: only the outbound gate (and the entry points that wire it) imports the channel registry
@@ -123,7 +152,6 @@ forbidden_modules =
     httpx
     asyncpg
     openai
-    google
     app.db
     app.tms
     app.recorder

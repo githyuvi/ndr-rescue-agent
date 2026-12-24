@@ -27,9 +27,10 @@ from app.jobs.handlers import register_conversation_handlers, register_write_han
 from app.jobs.maintenance import Maintenance
 from app.jobs.queue import JobQueue
 from app.jobs.runner import JobRunner
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderResult
 from app.recorder.recorder import Recorder
 from app.tms.client import make_http_client
-from app.understanding.providers import ProviderResult
 from app.web import build
 from app.writeback import reads
 
@@ -68,6 +69,7 @@ ANSWERS = {
 
 class ScriptedProvider:
     """Answers by a phrase of the message. ``during`` runs once, in the middle of a turn."""
+    spec = DEEPSEEK_FLASH
 
     name = "scripted"
     model = "scripted-1"
@@ -85,7 +87,7 @@ class ScriptedProvider:
             await hook()
         await asyncio.sleep(self.pause)
         answer = next((v for k, v in ANSWERS.items() if k in message.lower()), wire("unclear"))
-        return ProviderResult(json.dumps(answer), self.model, 10, 5, 0, 0, 1, None)
+        return ProviderResult(json.dumps(answer), self.model, 10, 5, 0, 1, None)
 
 
 @pytest.fixture
@@ -115,7 +117,7 @@ class World:
     def __init__(self, db, clock, fake, web, http, provider, settings) -> None:
         self.db, self.clock, self.fake, self.web = db, clock, fake, web
         self.http, self.provider, self.turns = http, provider, web.turns
-        recorder = Recorder(settings)
+        recorder = Recorder()
         self.queue = JobQueue(db, recorder)
         self.writeback = web.turns._writeback
         self.inbound = InboundRouter(db, recorder, self.queue, clock, ContactRepo(CRYPTO))

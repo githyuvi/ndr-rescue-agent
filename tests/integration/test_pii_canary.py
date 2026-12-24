@@ -29,9 +29,10 @@ from app.db.pool import Database
 from app.db.repos.access import UserRepo
 from app.domain.brands import seed_brands
 from app.jobs.purge import PURGED, Purger
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderError, ProviderResult
 from app.recorder.events import CHAT_EVENTS, RESCUE_EVENTS
 from app.tms.client import make_http_client
-from app.understanding.providers import ProviderError, ProviderResult
 
 from .fake_tms import FakeTms
 from .test_chat_api import open_stream, serving
@@ -59,6 +60,7 @@ def leaks(text: str) -> list[str]:
 
 class SpyProvider:
     """Records every prompt. Answers by a phrase of the (masked) message."""
+    spec = DEEPSEEK_FLASH
 
     name = "scripted"
     model = "scripted-1"
@@ -72,14 +74,14 @@ class SpyProvider:
         if "outage" in message:
             raise ProviderError("misconfigured")
         if "garbled" in message:  # an unusable answer that quotes the request
-            return ProviderResult(f"I cannot: {user} {NAME} {PHONE}", self.model, 10, 5, 0, 0, 1, None)
+            return ProviderResult(f"I cannot: {user} {NAME} {PHONE}", self.model, 10, 5, 0, 1, None)
         if "day after tomorrow" in message:
             answer = wire("schedule", day_kind="relative", offset_days=2, slot="morning")
         elif "tomorrow evening" in message:
             answer = wire("schedule", day_kind="relative", offset_days=1, slot="evening")
         else:
             answer = wire("unclear")
-        return ProviderResult(json.dumps(answer), self.model, 10, 5, 0, 0, 1, None)
+        return ProviderResult(json.dumps(answer), self.model, 10, 5, 0, 1, None)
 
 
 @pytest.fixture

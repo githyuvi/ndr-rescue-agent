@@ -7,7 +7,6 @@ An empty value or a ``your-...-here`` placeholder counts as not set.
 import os
 import re
 from datetime import timedelta
-from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -50,7 +49,6 @@ def _positive(value: timedelta) -> timedelta:
 
 Duration = Annotated[timedelta, BeforeValidator(lambda v: _positive(parse_duration(v)))]
 Ceiling = Annotated[int, Field(ge=0, le=30)]
-Price = Annotated[Decimal, Field(ge=0)]
 
 
 class Settings(BaseSettings):
@@ -76,12 +74,8 @@ class Settings(BaseSettings):
     rate_ceiling_p2: Ceiling = 12
     rate_ceiling_p3: Ceiling = 8
 
-    llm_provider: Literal["deepseek", "gemini"] = "deepseek"
     llm_api_key: SecretStr | None = None
     llm_model: str = "deepseek-flash"
-    price_llm_input_per_mtok: Price | None = None
-    price_llm_cached_input_per_mtok: Price | None = None
-    price_llm_output_per_mtok: Price | None = None
 
     eval_hooks_enabled: bool = False
     eval_turn_time_limit: Duration = timedelta(seconds=35)
