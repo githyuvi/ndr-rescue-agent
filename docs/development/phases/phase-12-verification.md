@@ -1,6 +1,6 @@
 # Phase 12: System verification
 
-**Status:** Done (2026-12-24). The CI workflow has not run on GitHub. **Design:** HLD §5.1; requirements §10.3 (in [`docs/lld/`](../../lld/README.md)). **Depends on:** all.
+**Status:** Done (2026-12-24). **Design:** HLD §5.1; requirements §10.3 (in [`docs/lld/`](../../lld/README.md)). **Depends on:** all.
 Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](../../deviations.md).
 
 ## Tasks
