@@ -2,12 +2,12 @@
 
 from collections.abc import Sequence
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from app.db.tx import Tx
+from app.llm.types import CostRange
 
 
 class TimelineRow(BaseModel):
@@ -51,11 +51,14 @@ class TimelineRepo:
 
 
 class CostRepo:
-    async def totals(self, tx: Tx, conversation_ids: Sequence[str]) -> dict[str, Decimal | None]:
-        """Per conversation with cost records. None when any of its records is unpriced."""
+    async def totals(self, tx: Tx, conversation_ids: Sequence[str]) -> dict[str, CostRange | None]:
+        """USD per conversation with cost records. None when any of its records is unpriced."""
         records = await tx.fetch(
-            "SELECT conversation_id, CASE WHEN count(*) = count(cost_inr) THEN sum(cost_inr) END AS total "
+            "SELECT conversation_id, count(*) = count(cost_usd_low) AS priced, "
+            "sum(cost_usd_low) AS low, sum(cost_usd_high) AS high "
             "FROM cost_record WHERE conversation_id = ANY($1::text[]) GROUP BY conversation_id",
             list(conversation_ids),
         )
-        return {r["conversation_id"]: r["total"] for r in records}
+        return {
+            r["conversation_id"]: CostRange(r["low"], r["high"]) if r["priced"] else None for r in records
+        }

@@ -23,7 +23,7 @@ JOBS = JobRepo()
 
 @pytest.fixture
 def queue(db) -> JobQueue:
-    return JobQueue(db, Recorder(Settings(_env_file=None)))
+    return JobQueue(db, Recorder())
 
 
 def job(clock, kind=JobKind.FIRST_CONTACT, priority=2, sort_s=0, **extra) -> NewJob:

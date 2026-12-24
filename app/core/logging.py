@@ -117,5 +117,5 @@ def configure_logging(process: str, level: int = logging.INFO, stream: TextIO | 
     root.handlers = [handler]
     root.setLevel(level)
     # These log URLs or payloads at INFO.
-    for noisy in ("httpx", "httpcore", "openai", "google_genai"):
+    for noisy in ("httpx", "httpcore", "openai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

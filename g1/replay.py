@@ -42,7 +42,8 @@ class Usage:
     input_tokens: int
     output_tokens: int
     cache_hit_tokens: int
-    cost_inr: float
+    cost_usd_low: float
+    cost_usd_high: float
     latency_ms: int
 
 
@@ -55,7 +56,7 @@ async def _admin(sql: str) -> None:
 
 
 @asynccontextmanager
-async def stack(provider, prices: dict):
+async def stack(provider):
     """A migrated throwaway database, the fake TMS, and the web and worker processes wired to both."""
     if urlsplit(ADMIN_URL).hostname not in ("localhost", "127.0.0.1"):
         raise SystemExit("error: the harness only creates databases on a local server")
@@ -81,7 +82,6 @@ async def stack(provider, prices: dict):
                 pii_encryption_key=SecretStr(base64.b64encode(secrets.token_bytes(32)).decode()),
                 eval_hooks_enabled=True,
                 _env_file=None,
-                **prices,
             )
             async with make_http_client(fake.url) as tms_http:
                 web = web_process.build(settings, db, tms_http, clock, provider)
@@ -197,11 +197,12 @@ async def replay(s, gold: dict, ndr: dict, number: int) -> Run:
 async def usage(db: Database) -> Usage:
     async with db.tx() as tx:
         row = await tx.fetchrow(
-            "SELECT count(*) AS calls, count(cost_inr) AS priced, "
+            "SELECT count(*) AS calls, count(cost_usd_low) AS priced, "
             "coalesce(sum((units->>'input')::bigint), 0)::bigint AS input, "
             "coalesce(sum((units->>'output')::bigint), 0)::bigint AS output, "
             "coalesce(sum((units->>'cache_hit')::bigint), 0)::bigint AS hit, "
-            "coalesce(sum(cost_inr), 0)::float8 AS cost, coalesce(sum(latency_ms), 0)::bigint AS latency "
+            "coalesce(sum(cost_usd_low), 0)::float8 AS low, coalesce(sum(cost_usd_high), 0)::float8 AS high, "
+            "coalesce(sum(latency_ms), 0)::bigint AS latency "
             "FROM cost_record"
         )
-    return Usage(*(row[k] for k in ("calls", "priced", "input", "output", "hit", "cost", "latency")))
+    return Usage(*(row[k] for k in ("calls", "priced", "input", "output", "hit", "low", "high", "latency")))

@@ -64,7 +64,7 @@ def build(
 ) -> WebProcess:
     """Wires the services. ``http`` comes from make_http_client. A missing file or key raises here."""
     crypto = Crypto(settings.require("pii_encryption_key"))
-    recorder = Recorder(settings)
+    recorder = Recorder()
     queue = JobQueue(db, recorder)
     eval_keys = EvalKeyStore(crypto, clock, settings.rate_ceilings)
     tms = TmsClientFactory(
@@ -116,7 +116,7 @@ def build(
         brands_router(db=db, brands=brands, auth=auth),
         chat_router(db, settings, crypto, clock, inbound, hubs),
         stream_router(hubs, auth.require_ops),
-        metrics_router(db, settings, clock, auth.require_ops),
+        metrics_router(db, clock, auth.require_ops),
         tms_webhook_router(db, recorder),
     ):
         app.include_router(router)

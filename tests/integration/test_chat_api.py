@@ -51,7 +51,7 @@ class World:
         self.db = db
         self.settings = Settings(tms_api_key=OWN, pii_encryption_key=KEY, _env_file=None)
         self.clock = SystemClock()
-        self.recorder = Recorder(self.settings)
+        self.recorder = Recorder()
         queue = JobQueue(db, self.recorder)
         registry = build_registry(self.settings, self.recorder)
         self.gate = OutboundGate(db, registry, self.recorder, queue, self.clock)
@@ -63,7 +63,7 @@ class World:
             chat_router(db, self.settings, CRYPTO, self.clock, self.inbound, self.hubs)
         )
         self.app.include_router(stream_router(self.hubs, allow_ops))
-        self.app.include_router(metrics_router(db, self.settings, self.clock, allow_ops))
+        self.app.include_router(metrics_router(db, self.clock, allow_ops))
 
     async def conversation(
         self,
@@ -423,10 +423,11 @@ async def seed(
                 )
         for cost in costs:
             await tx.execute(
-                "INSERT INTO cost_record (conversation_id, component, units, cost_inr) "
-                "VALUES ($1,'llm','{}',$2)",
+                "INSERT INTO cost_record (conversation_id, component, units, cost_usd_low, cost_usd_high) "
+                "VALUES ($1,'llm','{}',$2,$3)",
                 cid,
                 None if cost is None else Decimal(cost),
+                None if cost is None else Decimal(cost) * 2,
             )
 
 
@@ -457,16 +458,6 @@ async def seed_set(world: World) -> None:
     await seed(world, opened=DAY - timedelta(days=10), contact_after=1)  # outside the window
 
 
-def priced(world: World) -> FastAPI:
-    settings = world.settings.model_copy(
-        update={"price_llm_input_per_mtok": Decimal(1), "price_llm_output_per_mtok": Decimal(2)}
-    )
-    app = FastAPI()
-    add_error_handlers(app)
-    app.include_router(metrics_router(world.db, settings, world.clock, allow_ops))
-    return app
-
-
 RANGE = {"from": "2026-12-20", "to": "2026-12-21"}
 
 
@@ -480,7 +471,7 @@ async def fetch(app: FastAPI, **params: str) -> dict:
 
 async def test_every_figure_equals_the_hand_computed_value(world) -> None:
     await seed_set(world)
-    m = await fetch(priced(world))
+    m = await fetch(world.app)
     assert (m["attempted"], m["contacted"], m["replied"], m["resolved"], m["rescued"]) == (6, 5, 3, 3, 2)
     assert m["reattempt_success_rate"] == 0.3333
     assert m["by_outcome"] == {
@@ -505,26 +496,23 @@ async def test_every_figure_equals_the_hand_computed_value(world) -> None:
         "from_failed_attempt_p50": 6600.0,
     }
     assert m["cost"] == {
-        "currency": "INR",
-        "prices_configured": True,
-        "total": 4.0,
-        "rescued_cost": 1.5,
-        "non_rescued_cost": 2.5,
-        "avg_cost_per_attempt": 0.6667,
-        "effective_cost_per_rescue": 2.0,
+        "currency": "USD",
+        "total": {"low": 4.0, "high": 8.0},
+        "rescued_cost": {"low": 1.5, "high": 3.0},
+        "non_rescued_cost": {"low": 2.5, "high": 5.0},
+        "avg_cost_per_attempt": {"low": 0.66666667, "high": 1.33333333},
+        "effective_cost_per_rescue": {"low": 2.0, "high": 4.0},
+        "target_per_rescue": 0.111,
+        "target_met": False,
     }
     assert m["by_channel"]["webchat"]["attempted"] == 5
     assert m["by_channel"]["eval"]["attempted"] == 1
     assert m["by_channel"]["eval"]["rescued"] == 1
 
 
-async def test_filters_and_unset_prices(world) -> None:
+async def test_filters_and_unpriced_calls(world) -> None:
     await seed_set(world)
-    unpriced = await fetch(world.app)
-    assert unpriced["cost"]["prices_configured"] is False
-    assert unpriced["cost"]["total"] is None and unpriced["cost"]["avg_cost_per_attempt"] is None
-
-    app = priced(world)
+    app = world.app
     web = await fetch(app, channel="webchat")
     assert (web["attempted"], web["channel"]) == (5, "webchat")
     assert web["by_channel"]["eval"]["attempted"] == 1
@@ -532,8 +520,9 @@ async def test_filters_and_unset_prices(world) -> None:
     assert (other["attempted"], other["by_channel"]["webchat"]["attempted"]) == (1, 0)
     empty = await fetch(app, brand="Nobody")
     assert empty["attempted"] == 0 and empty["reattempt_success_rate"] is None
-    assert empty["time_to_resolve"]["p50"] is None and empty["cost"]["total"] == 0.0
+    assert empty["time_to_resolve"]["p50"] is None
+    assert empty["cost"]["total"] == {"low": 0.0, "high": 0.0}
 
     await seed(world, contact_after=5, costs=(None,))
-    later = await fetch(priced(world))
-    assert later["cost"]["prices_configured"] is True and later["cost"]["total"] is None
+    later = await fetch(app, to="2026-12-22")  # another window, so not the cached figures
+    assert later["cost"]["total"] is None and later["cost"]["target_met"] is None

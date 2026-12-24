@@ -13,10 +13,11 @@ from app.core.records import ConversationRef, NewConversation, NewNdr, Sealed
 from app.db.repos.contacts import ContactRepo
 from app.db.repos.conversations import ConversationRepo
 from app.db.repos.shipments import NdrRepo, ShipmentRepo
+from app.llm.registry import DEEPSEEK_FLASH
+from app.llm.types import ProviderError, ProviderResult
 from app.recorder.recorder import Recorder
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, Masker
-from app.understanding.providers import ProviderError, ProviderResult
 from app.understanding.schema import GatewayError, Intent, UnderstandInput
 
 CRYPTO = Crypto(Settings(_env_file=None, pii_encryption_key="A" * 43 + "=").pii_encryption_key)
@@ -29,7 +30,7 @@ GOOD = {
 
 
 class ScriptedProvider:
-    name, model = "deepseek", "deepseek-flash"
+    name, model, spec = "deepseek", "deepseek-flash", DEEPSEEK_FLASH
 
     def __init__(self, *outcomes) -> None:
         self.outcomes = list(outcomes)
@@ -38,7 +39,7 @@ class ScriptedProvider:
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
-        return ProviderResult(outcome, "deepseek-flash", 1000, 200, 0, 0, 7, "req-1")
+        return ProviderResult(outcome, "deepseek-flash", 1000, 200, 0, 7, "req-1")
 
 
 async def seed_conversation(db) -> ConversationRef:
@@ -66,9 +67,9 @@ async def seed_conversation(db) -> ConversationRef:
 
 
 async def understand(db, ref: ConversationRef, *outcomes):
-    settings = Settings(_env_file=None, price_llm_input_per_mtok=10, price_llm_output_per_mtok=40)
+    settings = Settings(_env_file=None)
     clock = SystemClock()
-    gateway = LlmGateway(ScriptedProvider(*outcomes), Recorder(settings), db, clock, settings)
+    gateway = LlmGateway(ScriptedProvider(*outcomes), Recorder(), db, clock, settings)
     known = KnownPII(("Asha",), "9876500001", "12 MG Road", "Pune", "411001")
     inp = UnderstandInput(
         message=Masker().mask("Asha here, kal shaam ko 9876500001", known)[0],
@@ -89,8 +90,9 @@ async def test_cost_and_timeline_rows_for_each_call(db):
     assert out.intent is Intent.SCHEDULE
 
     costs = await rows(db, "SELECT * FROM cost_record ORDER BY id")
-    assert [(c["conversation_id"], c["component"], c["cost_inr"], c["latency_ms"]) for c in costs] == [
-        (ref.conversation_id, "llm", Decimal("0.0180"), 7)
+    columns = ("conversation_id", "component", "cost_usd_low", "cost_usd_high", "latency_ms")
+    assert [tuple(c[k] for k in columns) for c in costs] == [
+        (ref.conversation_id, "llm", Decimal("0.00027000"), Decimal("0.00054000"), 7)
     ] * 2
     assert costs[0]["units"] == {
         "provider": "deepseek", "model": "deepseek-flash", "input": 1000, "output": 200, "cache_hit": 0,
