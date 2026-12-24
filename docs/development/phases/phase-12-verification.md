@@ -40,4 +40,4 @@ Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](
 
 **Purge:** `cli purge-raw-pii` is built and tested on throwaway databases only (DEV-029).
 
-**Not done:** a write run against the live TMS sandbox (named in the master plan), Docker, a CI run on GitHub.
+**Not done:** a write run against the live TMS sandbox (named in the master plan), Docker. The CI workflow passed on PR #10.

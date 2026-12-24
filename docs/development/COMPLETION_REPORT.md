@@ -23,7 +23,7 @@ scripts/server.sh start   # http://127.0.0.1:8000
 ## Known limitations
 - Accuracy on unseen phrasing is unmeasured; the live sample was small and from the same repetitive set.
 - The PII masker misses names and address words it has no known value for.
-- Not verified: Docker, CI on GitHub, Gemini, native-language wording, live sandbox writes, Safari.
+- Not verified: Docker, Gemini, native-language wording, live sandbox writes, Safari.
 - Cost per rescue is not known until LLM prices are set.
 - No deployment.
 
