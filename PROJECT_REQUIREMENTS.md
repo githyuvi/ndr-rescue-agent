@@ -77,7 +77,7 @@ The client wants cost per rescued shipment but did not define how to compute it.
 | **Rescued shipment** | A shipment where the agent's conversation ended in a successful TMS write-back that avoids RTO (re-attempt scheduled, address updated, or prepaid switch). Whether the delivery then succeeds is **out of scope** and not measured. A real deployment could later add a "delivered" metric from courier data (SD-01) |
 | **Re-attempt success** | A booked re-attempt, an address update or a prepaid switch counts as a success (SD-02). Rate = successes ÷ attempted shipments (SD-03) |
 | **Attempted shipment** | Any shipment where the agent started a conversation, whatever the outcome |
-| **First contact** | The opener is delivered: WhatsApp reports it delivered, or the eval hook returns it (SD-23) |
+| **First contact** | The opener is delivered: the customer's web chat screen receives it, or the eval hook returns it (SD-23) |
 | **Resolved** | The conversation reached a final outcome: rescued, RTO, opted out, abuse-closed, or closed in the TMS. Hand-overs to ops are reported separately as "escalated". Time to resolve runs from first contact, with "from failed attempt" reported alongside (SD-23) |
 | **Rescued shipment cost** | Sum of agent cost (LLM, messaging, voice, other per-conversation cost) over rescued shipments |
 | **Non-rescued shipment cost** | Same cost sum over attempted shipments that were not rescued (RTO, opt-out, abuse, no reply, off-topic) |
@@ -122,7 +122,7 @@ Notes:
 ### Out of scope (decided)
 
 - Tracking the delivery outcome after a write-back (SD-01).
-- SMS, and collecting WhatsApp opt-in ourselves (WhatsApp Cloud API is the pilot channel, SD-16; customers are treated as opted in at checkout by their brand, SD-27).
+- SMS and WhatsApp. The customer channel is a WhatsApp-style web chat in our own frontend (SD-16).
 - Confirming COD orders before dispatch, upstream of NDRs. A possible "what next" idea (SD-18).
 - Voice calls (B1) for now (SD-17).
 
@@ -131,7 +131,7 @@ Notes:
 ```
 TMS NDR events (poll / webhook)
    → agent orchestrator
-   → customer channel (WhatsApp Cloud API for the pilot, SD-16)
+   → customer channel (a WhatsApp-style web chat for the pilot, SD-16)
    → TMS write-back
    → ops console
 ```
@@ -265,7 +265,7 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 - Re-attempt window: today → +3 days, no Sundays, 3 slots only.
 - Legal: no phone numbers or addresses in third-party AI logs or prompts; placeholders only (SD-05). STOP is permanent.
 - Brand policy: no refunds, discounts or free-delivery promises.
-- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable. Chosen: WhatsApp through the WhatsApp Cloud API (SD-16). Business-started messages (opener, reminder) must use Meta-approved templates, only customers who opted in may be messaged (the brands collect opt-in at checkout, SD-27), and free text is allowed only within 24 hours of the customer's last message. Template wording and approval, and what happens when an opener can't be delivered, are SD-29 (proposed). Outside production, only allow-listed demo numbers are messaged (SD-28).
+- Channel: a web chat is expected. Telegram or Twilio sandbox is acceptable. Chosen: a WhatsApp-style web chat in the same frontend as the ops console (SD-16). Customers sign in with their phone number only, with no password or verification; this is accepted for the hackathon only. Nothing is sent to any phone number.
 
 ---
 
