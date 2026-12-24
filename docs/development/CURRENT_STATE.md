@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–08 done. **Next:** 09. **Branch:** `feat/phase-7-8` (00–06 merged to `main`; 07–08 not committed).
+**Updated:** 2026-12-24. **Phase:** 00–08 done. **Next:** 09. **Branch:** `feat/phase-7-8` (00–06 merged to `main`; 07–08 in PR #8).
 
 ## Done
 | Phase | Delivered |
