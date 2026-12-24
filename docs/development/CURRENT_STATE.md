@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–13 built. **Next:** open items below. **Branch:** `feat/phase-13-llm-modules` (00–12 merged to `main`; 13 not committed).
+**Updated:** 2026-12-24. **Phase:** 00–13 built. **Next:** open items below. **Branch:** `feat/phase-13-llm-modules` (00–12 merged to `main`; 13 in PR #11).
 
 ## Done
 | Phase | Delivered |
@@ -37,4 +37,4 @@ The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with 
 - No phase covers deployment.
 
 ## Next action
-Review phase 13 ([phase file](phases/phase-13-llm-modules.md)), then commit and open a PR when asked.
+Review phase 13 ([phase file](phases/phase-13-llm-modules.md)), then merge PR #11.
