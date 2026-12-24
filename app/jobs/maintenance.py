@@ -1,6 +1,6 @@
 """Periodic upkeep in the worker (LLD 04 sections 3.5 and 3.7).
 
-Built here: write recovery and job clean-up. Phase 09 passes the other sweeps as ``extra``.
+Built in: write recovery and job clean-up. The worker passes the others as ``extra``.
 """
 
 import asyncio
@@ -8,9 +8,12 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 
+from app.core.clock import Clock
 from app.core.enums import AlertKind
 from app.db.pool import Database
+from app.db.repos.access import SessionRepo
 from app.db.repos.jobs import JobRepo
+from app.db.repos.ops import PincodeCacheRepo, RateRepo
 from app.recorder.recorder import Recorder
 from app.writeback.executor import WriteBack
 
@@ -19,6 +22,18 @@ log = logging.getLogger(__name__)
 INTERVAL_S = 600.0
 
 Sweep = Callable[[], Awaitable[object]]
+
+
+def housekeeping_sweep(db: Database, clock: Clock) -> Sweep:
+    """Expired sessions, old rate windows and stale pincode answers (LLD 04 §3.7)."""
+
+    async def sweep() -> None:
+        async with db.tx() as tx:
+            await SessionRepo().delete_expired(tx, clock.now())
+            await RateRepo().prune(tx)
+            await PincodeCacheRepo().prune(tx)
+
+    return sweep
 
 
 class Maintenance:

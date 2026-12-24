@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–08 done. **Next:** 09. **Branch:** `feat/phase-7-8` (00–06 merged to `main`; 07–08 in PR #8).
+**Updated:** 2026-12-24. **Phase:** 00–10 done. **Next:** 11. **Branch:** `feat/phase-9-10` (00–08 merged to `main`; 09–10 in PR #9).
 
 ## Done
 | Phase | Delivered |
@@ -14,26 +14,28 @@
 | 06 | Channel port, web chat and eval providers, inbound router, templates, guardrail, gate, brands, `cli seed-brands` |
 | 07 | `decide()`, flows, lease, `TurnService`, STOP plan, timers, desk actions, job handlers |
 | 08 | FastAPI app, health, eval hooks, `python -m app.web` |
+| 09 | Ingestion (baseline, cursor, sweep, closure), TMS webhook, worker, heartbeat and monitor |
+| 10 | Ops login, console API, chat API, SSE, metrics, brands, `cli seed-demo-users` |
 
 Results are in each phase file.
 
 ## Test results (2026-12-24)
-`scripts/test-unit.sh`: 2808 passed, 7 import contracts kept. `scripts/test-integration.sh`: 103 passed, three runs in a row. Full conversations by `curl` against the running server passed.
+`scripts/test-unit.sh`: 2873 passed, 7 import contracts kept. `scripts/test-integration.sh`: 133 passed. Web and worker ran through `server.sh` against the dev sandbox.
 
-## For phase 09
-- Wire `JobRunner` with `register_write_handlers` (listener = `TurnService`), `register_send_handler` and `register_conversation_handlers`; `Maintenance` with `stale_send_sweep`. `app.web.build` shows how the services are built.
-- The worker has no `EvalKeyStore`. Eval reminders and handovers need no TMS call, so it can run them.
-- Ingestion creates conversations as `tests/integration/test_conversation.py::World.webchat` does, then enqueues `first_contact`.
-- Heartbeat, `worker_stale`, and `scripts/server.sh start worker` (it starts `app/worker.py` once it exists).
+## For phase 11
+- API contracts: LLD 10. Demo logins are in the README.
+- Chat SSE sets `event:` only for `resync`. Console writes, including login, need the `Origin` header.
+- A thread appears only after its opener is delivered (DEV-012).
+
+## Local state
+The dev database holds the 2000 sandbox NDRs from the live check, with reminders queued. Starting the server again runs those jobs.
 
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
-- SD-35 to SD-39, SD-42 and SD-43 are Proposed.
-- Until the worker exists, no reminder, handover or retry job runs on the running server.
-- A message that always fails to send gets a new job every 10 minutes with no final limit. Fix in phase 09.
-- Not verified: Docker files, real TMS sandbox, Gemini, native-language wording, two processes sending one write at once.
+- SD-35 to SD-39 and SD-42 to SD-45 are Proposed.
+- Not verified: Docker files, Gemini, native-language wording, NDR closure and the sweep cycle live, two processes sending one write at once.
 - Address parser: weak on unseen phrasing (4 and 5 of 12 before generic fixes). Recheck in phase 12.
-- `TMS_API_KEY` is not in `.env`; needed from phase 09.
+- No phase covers deployment.
 
 ## Next action
-Phase 09 (ingestion and worker).
+Phase 11 (frontend).

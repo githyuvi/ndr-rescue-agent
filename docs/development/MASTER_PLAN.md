@@ -1,6 +1,6 @@
 # Master plan: NDR Rescue Agent
 
-**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–08 approved and built on 2026-12-24; 09–12 not started.
+**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–10 approved and built on 2026-12-24; 11–12 not started.
 **Sources:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) → [`ARCHITECTURE.md`](../../ARCHITECTURE.md) → [`docs/hld/HLD.md`](../hld/HLD.md) → [`docs/lld/`](../lld/README.md). Business decisions: [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md).
 **Progress:** [`CURRENT_STATE.md`](CURRENT_STATE.md). **Differences from the design:** [`docs/deviations.md`](../deviations.md) (DEV-xx).
 
@@ -57,7 +57,7 @@ Neither suite imports the other, and there is no shared `tests/fakes/` (DEV-002)
 | `LLM_API_KEY` | Works against DeepSeek; `deepseek-flash` exists | — |
 | `DATABASE_URL` | Placeholder | `setup.sh` fills it in, only while it is a placeholder |
 | `PII_ENCRYPTION_KEY` | Missing | `setup.sh` generates it if absent, and never replaces it |
-| `TMS_API_KEY` | Missing | Question 1 below |
+| `TMS_API_KEY` | Set to a fresh sandbox tenant | — |
 | `WHATSAPP_*` in `.env` | Unused (SD-16) | Ignored. You can delete them. |
 
 Scripts: `setup.sh` (safe to rerun), `server.sh` (`start`, `stop`, `status`, for web and worker), `test-unit.sh`, `test-integration.sh`.

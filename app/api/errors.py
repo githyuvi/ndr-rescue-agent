@@ -5,6 +5,7 @@ Nothing from a request is echoed: a body can hold a TMS key or customer text.
 
 import logging
 
+import asyncpg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -34,6 +35,11 @@ async def _invalid(request: Request, error: RequestValidationError) -> JSONRespo
     return _response(BadRequest("the request body is not valid", **names))
 
 
+async def _unstorable(request: Request, error: Exception) -> JSONResponse:
+    """A NUL character in a path, query or field: PostgreSQL cannot hold it, so it is a bad request."""
+    return _response(BadRequest("the request holds a character that cannot be used"))
+
+
 async def _unexpected(request: Request, error: Exception) -> JSONResponse:
     log.error("api.unexpected", extra={"code": type(error).__name__, "method": request.method})
     return _response(AppError("something went wrong"))
@@ -42,4 +48,5 @@ async def _unexpected(request: Request, error: Exception) -> JSONResponse:
 def add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(RequestValidationError, _invalid)
+    app.add_exception_handler(asyncpg.CharacterNotInRepertoireError, _unstorable)
     app.add_exception_handler(Exception, _unexpected)

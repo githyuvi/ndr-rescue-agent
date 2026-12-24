@@ -385,6 +385,10 @@ flowchart LR
 | Eval key and process count | One web process, or routing that keeps a conversation on one process (HLD T18) | Store the grader key encrypted with a time limit | Follows the decision to keep the key in memory only (§4.5). Async I/O lets one process serve many graders. |
 | Opening language when unknown | English, then switch to whatever the customer replies in (SD-15) | Region from pincode (rejected, SD-14); always ask | A guess from the pincode is not allowed. A wrong first language costs one message. |
 
+| Live updates | SSE fed by PostgreSQL `LISTEN`/`NOTIFY`; only the Recorder notifies, ids and no PII in events | Client polling; a message broker | No new component, and the worker's changes reach browsers connected to the web process. A missed stretch is answered with `resync`. |
+| Ops sign-in | Server-side sessions (only a token hash stored), argon2 passwords, `Origin` check on writes | Signed tokens held by the browser | A session can be ended at once, and the database holds nothing that can be replayed. |
+| Worker health | Both processes write a heartbeat; the web process raises and clears `worker_stale` | An external monitor | A stopped worker is visible on the console without extra infrastructure. |
+
 ---
 
 ## 13. Assumptions
