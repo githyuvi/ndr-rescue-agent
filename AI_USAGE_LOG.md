@@ -669,3 +669,32 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - **Reviewed:** TBD
 - **Feedback:** `CLAUDE.md` section too long; add the update-or-new check
 - **Approval:** Pending
+
+## ACT-024: Rewrite the README setup section
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Documentation
+
+### Human Direction
+
+- Asked for the setup section to be rewritten to be simpler to follow, as step 1, step 2 and so on
+
+### AI Execution
+
+- Rewrote Setup as seven numbered steps, checked against `.env.example` and the scripts
+- Moved the test commands and other notes into new "Tests" and "More details" sections
+
+### AI Decisions / Recommendations
+
+- Kept all earlier information, outside the numbered steps
+
+### Human Decisions
+
+- TBD
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
