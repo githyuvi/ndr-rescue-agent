@@ -486,6 +486,30 @@ async def test_a_stop_whose_opt_out_fails_first_is_finished_by_the_job(world) ->
     assert world.fake.applied["AWB1", "opt-out"] == 1
 
 
+@pytest.mark.parametrize("booking_fails", [False, True])
+async def test_stop_while_a_booking_is_pending_sends_the_booking_first(world, booking_fails) -> None:
+    cid = await world.webchat("AWB1")
+    for text in ("day after tomorrow morning", "yes", "STOP"):
+        message_id = await world.chat(cid, text)
+        if text == "yes":
+            world.fake.script.extend(["500"] * 4)
+        await world.turns.handle_inbound(cid, message_id, deadline=Deadline.after(world.clock, 30))
+        if text == "yes":
+            assert (await world.conversation(cid)).state is State.WRITING
+            if booking_fails:
+                world.shipment("AWB1", OWN)["opted_out"] = True  # the TMS will refuse it
+    await world.clock.sleep(120)
+    await world.maintenance.run_once()
+    await world.drain()
+    conv = await world.conversation(cid)
+    assert (conv.state, conv.outcome) == (State.CLOSED, Outcome.OPTED_OUT)
+    assert world.fake.applied["AWB1", "reattempt"] == (0 if booking_fails else 1)
+    assert world.fake.applied["AWB1", "opt-out"] == 1
+    assert (conv.needs_ops, conv.needs_ops_reason) == (
+        (True, "stop_write_failed") if booking_fails else (False, None)
+    )
+
+
 async def test_an_ndr_closed_elsewhere_closes_quietly(world) -> None:
     cid = await world.webchat("AWB1")
     await world.turns.on_ndr_closed(cid)

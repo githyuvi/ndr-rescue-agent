@@ -216,7 +216,7 @@ class Rules:
         words = tokens(text)
         if self.is_exact_stop(text):
             return Stop()
-        if flow is Flow.ADDRESS and self._is_stop_phrase(words):
+        if self._is_stop_phrase(words):  # in every flow: opting out must not depend on the model
             return Stop()
         if hit := _find(words, self._lex["abuse"]):
             return Abuse(hit)

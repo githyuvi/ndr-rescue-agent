@@ -59,38 +59,41 @@ def context(
     writes: dict | None = None,
     **conv,
 ) -> TurnContext:
-    row = dict(
-        id="C1",
-        tenant_ref="t",
-        ndr_id="N1",
-        channel=ChannelName("eval"),
-        flow=flow,
-        state=state,
-        mode=Mode.AGENT,
-        assigned_to=None,
-        language=Language.EN,
-        version=1,
-        lease_owner=None,
-        lease_token=0,
-        lease_until=None,
-        draft=None,
-        tries={},
-        declined=(),
-        stop_plan=None,
-        outcome=None,
-        outcome_reason=None,
-        needs_ops=False,
-        needs_ops_reason=None,
-        abuse_flag=False,
-        reminder_sent_at=None,
-        opened_at=NOW,
-        first_contact_at=NOW,
-        last_inbound_at=None,
-        last_message_at=NOW,
-        resolved_at=None,
-        created_at=NOW,
-        updated_at=NOW,
-    ) | conv
+    row = (
+        dict(
+            id="C1",
+            tenant_ref="t",
+            ndr_id="N1",
+            channel=ChannelName("eval"),
+            flow=flow,
+            state=state,
+            mode=Mode.AGENT,
+            assigned_to=None,
+            language=Language.EN,
+            version=1,
+            lease_owner=None,
+            lease_token=0,
+            lease_until=None,
+            draft=None,
+            tries={},
+            declined=(),
+            stop_plan=None,
+            outcome=None,
+            outcome_reason=None,
+            needs_ops=False,
+            needs_ops_reason=None,
+            abuse_flag=False,
+            reminder_sent_at=None,
+            opened_at=NOW,
+            first_contact_at=NOW,
+            last_inbound_at=None,
+            last_message_at=NOW,
+            resolved_at=None,
+            created_at=NOW,
+            updated_at=NOW,
+        )
+        | conv
+    )
     return TurnContext(
         conv=ConversationRow(**row),
         ndr=NdrFacts("t", "N1", "AWB1", "Plum", reason, None, payment_mode, "Pune", "Kurta"),
@@ -176,9 +179,7 @@ OBSERVATIONS = {
     "off_topic": llm(Intent.OFF_TOPIC),
     "non_text": Observation(now=NOW, language=Language.EN, non_text=True),
     "unclear": llm(Intent.UNCLEAR),
-    "gateway_failed": Observation(
-        now=NOW, language=Language.EN, rule=rules.NeedsLLM(), gateway_failed=True
-    ),
+    "gateway_failed": Observation(now=NOW, language=Language.EN, rule=rules.NeedsLLM(), gateway_failed=True),
     "yes": ruled(rules.Yes()),
     "no": ruled(rules.No()),
     "schedule": llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING),
@@ -296,6 +297,24 @@ def test_a_discount_is_declined_and_the_question_repeated() -> None:
     assert keys(decide(context(), llm(Intent.DISCOUNT_OR_REFUND))) == ["decline_discount", "ask_day"]
     with_day = decide(context(), llm(Intent.DISCOUNT_OR_REFUND, day=TOMORROW, slot=Slot.EVENING))
     assert keys(with_day) == ["decline_discount", "confirm_reattempt"]
+
+
+@pytest.mark.parametrize(
+    ("flow", "question", "allowed", "options"),
+    [
+        (Flow.PREPAID, Question.ACCEPTANCE, ALL_FIXES, ("reattempt", "prepaid", "cancel")),
+        (Flow.REFUSAL, Question.REASON, ("reattempt",), ("reattempt", "cancel")),
+        (Flow.PREPAID, Question.ACCEPTANCE, ("prepaid",), ("prepaid", "cancel")),
+    ],
+)
+def test_a_discount_ask_is_answered_with_a_re_attempt_or_return_offer(
+    flow, question, allowed, options
+) -> None:
+    ctx = context(flow, draft=Draft(question=question), allowed=allowed)
+    decision = decide(ctx, llm(Intent.DISCOUNT_OR_REFUND))
+    assert keys(decision) == ["decline_discount", "refusal_options"]
+    assert decision.replies[0].parts[1].values["options"] == options
+    assert not decision.writes
 
 
 def test_off_topic_is_steered_back_and_non_text_costs_no_try() -> None:
@@ -511,9 +530,7 @@ def test_an_unresolved_write_is_not_resumed_while_in_flight() -> None:
         settled_at=None,
         created_at=NOW,
     )
-    ctx = context(
-        state=State.HANDED_OVER, outcome_reason="write_unresolved", writes={Action.REATTEMPT: row}
-    )
+    ctx = context(state=State.HANDED_OVER, outcome_reason="write_unresolved", writes={Action.REATTEMPT: row})
     assert keys(decide(ctx, llm(Intent.UNCLEAR))) == ["write_pending_notice"]
 
 
