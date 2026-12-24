@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -12,6 +13,7 @@ from pydantic import SecretStr
 from app.channels.inbound import InboundRouter
 from app.channels.port import InboundMessage
 from app.config import Settings
+from app.core.clock import IST
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
 from app.core.enums import ChannelName, Flow, JobKind, Mode, Outcome, State, WriteStatus
@@ -61,10 +63,19 @@ def wire(intent: str, **over) -> dict:
 
 ANSWERS = {
     "day after tomorrow morning": wire("schedule", day_kind="relative", offset_days=2, slot="morning"),
+    "tomorrow morning": wire("schedule", day_kind="relative", offset_days=1, slot="morning"),
     "tomorrow evening": wire("schedule", day_kind="relative", offset_days=1, slot="evening"),
     "switch me to online": wire("accept_prepaid"),
     "never ordered": wire("not_ordered"),
 }
+
+
+def bookable_day(days_ahead: int) -> str:
+    """"tomorrow" or "day after tomorrow", for tests on the real clock. Re-attempts cannot fall on a
+    Sunday, so when the day asked for is one, this names the other."""
+    if (datetime.now(IST) + timedelta(days=days_ahead)).weekday() == 6:
+        days_ahead = 3 - days_ahead
+    return "tomorrow" if days_ahead == 1 else "day after tomorrow"
 
 
 class ScriptedProvider:
