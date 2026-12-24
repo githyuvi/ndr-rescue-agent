@@ -13,7 +13,14 @@ import uvicorn
 from fastapi import FastAPI
 
 from app.api.app import create_app
+from app.api.auth import OpsAuth, auth_router
+from app.api.brands import brands_router
+from app.api.chat import chat_router
+from app.api.console import console_router
 from app.api.eval import EvalService
+from app.api.metrics import metrics_router
+from app.api.sse import SseHubs, close_on_exit, stream_router
+from app.api.tms_webhook import tms_webhook_router
 from app.channels.inbound import InboundRouter
 from app.channels.registry import build_registry
 from app.config import Settings, load_settings
@@ -25,6 +32,8 @@ from app.core.logging import configure_logging
 from app.db.pool import Database
 from app.db.repos.contacts import ContactRepo
 from app.domain.brands import BrandService
+from app.jobs.heartbeat import Heartbeat
+from app.jobs.monitor import WorkerMonitor
 from app.jobs.queue import JobQueue
 from app.outbound.composer import ReplyComposer
 from app.outbound.gate import OutboundGate
@@ -45,6 +54,9 @@ class WebProcess:
     app: FastAPI
     turns: TurnService
     eval_keys: EvalKeyStore
+    hubs: SseHubs
+    monitor: WorkerMonitor
+    heartbeat: Heartbeat
 
 
 def build(
@@ -60,6 +72,8 @@ def build(
     )
     rules = Rules(Lexicons.load())
     brands = BrandService(db, recorder, clock)
+    # The console sends through the same gate as the agent, so no message skips its checks.
+    gate = OutboundGate(db, build_registry(settings, recorder), recorder, queue, clock)
     turns = TurnService(
         db=db,
         settings=settings,
@@ -67,7 +81,7 @@ def build(
         crypto=crypto,
         recorder=recorder,
         queue=queue,
-        gate=OutboundGate(db, build_registry(settings, recorder), recorder, queue, clock),
+        gate=gate,
         writeback=WriteBack(db, tms, queue, recorder, crypto, clock),
         brands=brands,
         tms=tms,
@@ -75,6 +89,7 @@ def build(
         rules=rules,
         composer=ReplyComposer(),
     )
+    inbound = InboundRouter(db, recorder, queue, clock, ContactRepo(crypto), rules)
     service = None
     if settings.eval_hooks_enabled:
         service = EvalService(
@@ -87,10 +102,26 @@ def build(
             tms=tms,
             brands=brands,
             turns=turns,
-            inbound=InboundRouter(db, recorder, queue, clock, ContactRepo(crypto), rules),
+            inbound=inbound,
             rules=rules,
         )
-    return WebProcess(create_app(db, eval_service=service), turns, eval_keys)
+    app = create_app(db, eval_service=service)
+    auth = OpsAuth(db, clock)
+    hubs = SseHubs(db)
+    for router in (
+        auth_router(auth),
+        console_router(
+            db=db, clock=clock, crypto=crypto, recorder=recorder, turns=turns, gate=gate, auth=auth
+        ),
+        brands_router(db=db, brands=brands, auth=auth),
+        chat_router(db, settings, crypto, clock, inbound, hubs),
+        stream_router(hubs, auth.require_ops),
+        metrics_router(db, settings, clock, auth.require_ops),
+        tms_webhook_router(db, recorder),
+    ):
+        app.include_router(router)
+    monitor = WorkerMonitor(db, recorder, clock)
+    return WebProcess(app, turns, eval_keys, hubs, monitor, Heartbeat(db, clock))
 
 
 async def _sweep_keys(keys: EvalKeyStore, clock: Clock) -> None:
@@ -116,13 +147,22 @@ async def serve(settings: Settings) -> None:
                     access_log=False,
                 )
             )
-            sweeper = asyncio.create_task(_sweep_keys(web.eval_keys, clock))
+            close_on_exit(server, web.hubs)  # open streams would otherwise hold up shutdown
+            stop = asyncio.Event()
+            tasks = [
+                asyncio.create_task(_sweep_keys(web.eval_keys, clock)),
+                asyncio.create_task(web.heartbeat.run("web", stop)),
+                asyncio.create_task(web.monitor.run(stop)),
+            ]
             try:
-                await server.serve()
+                async with web.hubs:
+                    await server.serve()
             finally:
-                sweeper.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await sweeper
+                stop.set()
+                for task in tasks:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
     finally:
         await db.close()
 
