@@ -1,6 +1,6 @@
 # ndr-rescue-agent
 
-An agent which solves the RTO (return-to-origin) problem for Delhivery by rescuing failed deliveries (NDR). Built for the Accio India AI Open 2026-27 Hackathon.
+An agent which solves the RTO (return-to-origin) problem for Dellivery by rescuing failed deliveries (NDR). Built for the Accio India AI Open 2026-27 Hackathon.
 
 ## Setup
 
