@@ -1,0 +1,50 @@
+[project]
+name = "ndr-rescue-agent"
+version = "0.1.0"
+description = "NDR Rescue Agent: recovers failed deliveries through a customer chat and an ops console."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "asyncpg",
+    "cryptography",
+    "fastapi",
+    "httpx",
+    "pydantic>=2",
+    "pydantic-settings",
+    "python-ulid",
+    "pyyaml",
+    "tzdata",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis",
+    "import-linter",
+    "pytest",
+    "pytest-asyncio",
+    "pytest-timeout",
+    "ruff",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+# G004: no f-strings in log calls (LLD README section 4)
+select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "G004"]
+
+[tool.ruff.lint.per-file-ignores]
+# enum member lists are written compactly, as in LLD README section 2
+"app/core/enums.py" = ["E702"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+timeout = 120
+addopts = "--strict-markers"
