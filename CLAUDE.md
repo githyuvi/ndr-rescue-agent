@@ -18,15 +18,7 @@ These rules apply to every change Claude makes in this repo.
 - **`.env.example`**: link to it and describe each variable.
 - **Test logins**: demo-only accounts (role, username, fake password).
 - **Feature status**: table of feature / status (✅ done, 🚧 in progress, ⬜ planned) / notes.
-- **AI usage log**: one entry per material AI contribution (code, design, docs), appended whenever Claude contributes. Each entry has these fields:
-
-  | Field | Example |
-  |-------|---------|
-  | Date | 2026-12-22 |
-  | Tool | Claude Code (Sonnet 5.5) |
-  | Used for | Planning the data model, writing the auth endpoints |
-  | What I did myself | Rewrote the query logic, fixed bugs |
-  | Human review | Reviewed all code; rejected the suggested caching approach because X |
+- **AI usage log**: the summary table (see §6).
 
 Update the README in the same change as any feature, config, setup or login change. Do not remove sections; mark them "TBD" instead.
 
@@ -55,3 +47,9 @@ This is a hackathon, so there are no real stakeholders (client, project owner, O
 - Never force-push, rewrite history or delete branches without explicit approval.
 - Prefer editing existing files over creating new ones. Don't add features beyond what was asked.
 - Do not invent facts about the stack, APIs or credentials; ask or mark TBD.
+
+## 6. AI Usage Documentation
+
+- Record every meaningful activity in `AI_USAGE_LOG.md` (detail) and the README "AI usage log" table (one line), in the same change as the work. Follow the pattern of the existing entries.
+- First check whether the work continues an existing entry: if so, update that entry and its row; if not, add the next `ACT-NNN`.
+- Record the model actually used. Never invent human involvement, decisions, reviews or approvals; write `TBD` if unknown. A merge or commit request is not approval.
