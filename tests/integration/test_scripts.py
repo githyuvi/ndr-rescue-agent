@@ -9,9 +9,11 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import asyncpg
+import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,13 +83,40 @@ def test_setup_twice_changes_nothing_the_second_time(sandbox):
     assert asyncio.run(check_database(url, "select to_regclass('keep_me')::text")) == "keep_me"
 
 
-def test_server_script_handles_missing_entry_points(sandbox):
-    _, env = sandbox
+def test_server_script_starts_the_web_process_and_skips_what_is_not_built(sandbox):
+    base, env = sandbox
     run(env, "scripts/setup.sh")
-    for action in ("status", "start", "stop"):
-        output = run(env, "scripts/server.sh", action)
-        for name in ("web", "worker"):
-            if not (ROOT / "app" / f"{name}.py").exists():
-                assert f"{name}: " in output
+    port = free_port()
+    env |= {
+        "NDR_RUN_DIR": str(base / "run"),  # never the developer's own pid files
+        "NDR_LOG_DIR": str(base / "logs"),
+        "WEB_PORT": str(port),
+        "TMS_BASE_URL": "http://127.0.0.1:9",  # nothing is called at start-up
+        "LLM_API_KEY": "fake-llm-key-for-tests",
+        "EVAL_HOOKS_ENABLED": "false",
+    }
+    try:
+        started = run(env, "scripts/server.sh", "start")
+        assert "web: started" in started
+        if not (ROOT / "app" / "worker.py").exists():
+            assert "worker: not built yet" in started
+        assert get(f"http://127.0.0.1:{port}/healthz")[0] == 200
+        status, body = get(f"http://127.0.0.1:{port}/readyz")
+        assert (status, body["database"], body["migrations"]) == (200, True, True)
+        assert get(f"http://127.0.0.1:{port}/api/eval/conversations")[0] == 404  # the flag is off
+        assert "web: running" in run(env, "scripts/server.sh", "status")
+    finally:
+        run(env, "scripts/server.sh", "stop")
     assert "postgres: stopped" in run(env, "scripts/server.sh", "stop", "--db")
     assert "postgres: stopped" in run(env, "scripts/server.sh", "status")
+
+
+def get(url: str) -> tuple[int, dict]:
+    """The server needs a moment after the script returns."""
+    for _ in range(50):
+        try:
+            response = httpx.get(url, timeout=2, trust_env=False)
+            return response.status_code, response.json()
+        except httpx.ConnectError:
+            time.sleep(0.1)
+    raise AssertionError("the server did not answer")

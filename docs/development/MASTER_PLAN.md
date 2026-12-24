@@ -1,6 +1,6 @@
 # Master plan: NDR Rescue Agent
 
-**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–06 approved and built on 2026-12-24; 07–12 not started.
+**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–08 approved and built on 2026-12-24; 09–12 not started.
 **Sources:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) → [`ARCHITECTURE.md`](../../ARCHITECTURE.md) → [`docs/hld/HLD.md`](../hld/HLD.md) → [`docs/lld/`](../lld/README.md). Business decisions: [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md).
 **Progress:** [`CURRENT_STATE.md`](CURRENT_STATE.md). **Differences from the design:** [`docs/deviations.md`](../deviations.md) (DEV-xx).
 

@@ -1,19 +1,22 @@
 """Handler registration. Each phase adds its kinds to one ``dict[JobKind, Handler]`` for the runner.
 
-Here: write_retry, write_settled and send_message, plus the sweep for unsent messages.
-process_inbound, stop_plan, first_contact, ndr_closed, reminder and handover belong to later phases.
+Here: write_retry, write_settled and send_message, plus the sweep for unsent messages, and the kinds
+that run a conversation turn: process_inbound, stop_plan, first_contact, ndr_closed, reminder, handover.
 """
 
 from typing import Protocol
 
+from app.conversation.lease import ConversationBusy
+from app.conversation.turn_service import TurnService
 from app.core.clock import Clock
+from app.core.deadline import Deadline
 from app.core.enums import JobKind, State
 from app.core.records import JobRow
 from app.db.pool import Database
 from app.db.repos.conversations import ConversationRepo
 from app.db.repos.messages import MessageRepo
 from app.jobs.maintenance import Sweep
-from app.jobs.queue import JobQueue
+from app.jobs.queue import JobQueue, Requeue
 from app.jobs.runner import Handler
 from app.outbound.gate import Deferred, OutboundGate, send_job
 from app.writeback.executor import WriteBack
@@ -75,3 +78,41 @@ def stale_send_sweep(db: Database, queue: JobQueue, clock: Clock) -> Sweep:
                 await queue.enqueue(tx, send_job(message.id, message.conversation_id, clock.now()))
 
     return sweep
+
+
+TURN_BUDGET_S = 60.0  # below the runner's handler timeout
+BUSY_DELAY_S = 1.0
+STOP_DELAY_S = 30.0
+
+
+def register_conversation_handlers(
+    handlers: dict[JobKind, Handler], *, turns: TurnService, clock: Clock
+) -> None:
+    """Each job runs one TurnService entry point. A busy lease only puts the job back."""
+
+    def on(kind: JobKind, run) -> None:
+        async def handle(job: JobRow) -> None:
+            try:
+                await run(job)
+            except ConversationBusy:
+                raise Requeue(BUSY_DELAY_S) from None
+
+        handlers[kind] = handle
+
+    def deadline() -> Deadline:
+        return Deadline.after(clock, TURN_BUDGET_S)
+
+    async def stop_plan(job: JobRow) -> None:
+        result = await turns.advance_stop_plan(job.conversation_id, deadline=deadline())
+        if result.state_after is State.STOPPING:  # the opt-out is still in flight
+            raise Requeue(STOP_DELAY_S)
+
+    on(
+        JobKind.PROCESS_INBOUND,
+        lambda job: turns.handle_inbound(job.conversation_id, job.message_id, deadline=deadline()),
+    )
+    on(JobKind.STOP_PLAN, stop_plan)
+    on(JobKind.FIRST_CONTACT, lambda job: turns.start(job.conversation_id, deadline=deadline()))
+    on(JobKind.NDR_CLOSED, lambda job: turns.on_ndr_closed(job.conversation_id))
+    on(JobKind.REMINDER, lambda job: turns.on_timer(job.conversation_id, "reminder"))
+    on(JobKind.HANDOVER, lambda job: turns.on_timer(job.conversation_id, "handover"))
