@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 echo "== test isolation"
 uv run python scripts/check_test_isolation.py
 echo "== ruff"
-uv run ruff check app tests g1 scripts/env_setup.py scripts/check_test_isolation.py scripts/lint_imports.py
+uv run ruff check app tests eval_harness scripts/env_setup.py scripts/check_test_isolation.py scripts/lint_imports.py
 echo "== import rules"
 uv run python scripts/lint_imports.py
 echo "== unit tests"

@@ -1,4 +1,4 @@
-"""``python -m g1``: replay, score, report. Use scripts/g1.sh, which also starts the database."""
+"""``python -m eval_harness``: replay, score, report. Use scripts/eval-harness.sh."""
 
 import argparse
 import asyncio
@@ -26,7 +26,7 @@ MAX_LIVE_CALLS = 150
 
 
 def _arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="g1", description="Outcome accuracy on the gold conversations.")
+    parser = argparse.ArgumentParser(prog="eval_harness", description="Accuracy on the gold conversations.")
     parser.add_argument("--live", action="store_true", help="the real provider from .env (billed)")
     parser.add_argument("--llm", choices=("stand-in", "none"), default="stand-in", help="without --live")
     parser.add_argument("--sample", type=int, help=f"stratified sample; --live: at most {MAX_LIVE_SAMPLE}")
@@ -34,7 +34,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--only", help="comma-separated conversation ids")
     parser.add_argument("--conversations", type=Path, default=ROOT / "local" / "sample_conversations.jsonl")
     parser.add_argument("--events", type=Path, default=ROOT / "local" / "ndr_events.jsonl")
-    parser.add_argument("--report", type=Path, help="JSON report (default: local/g1/<mode>.json)")
+    parser.add_argument("--report", type=Path, help="JSON report (default: local/eval_harness/<mode>.json)")
     args = parser.parse_args()
     if args.live:
         args.sample = args.sample or MAX_LIVE_SAMPLE
@@ -121,7 +121,7 @@ async def run(args: argparse.Namespace) -> dict:
 
 def show(report: dict) -> None:
     sent, distinct = report["customer_messages"], report["distinct_customer_messages"]
-    print(f"\nG1: {report['mode']} ({report['model']}), {report['conversations']} conversations")
+    print(f"\nEval harness: {report['mode']} ({report['model']}), {report['conversations']} conversations")
     print(f"{sent} customer messages, {distinct} distinct")
     print(f"{'gold action':<16}{'passed':>8}{'total':>7}{'accuracy':>10}")
     for name, t in [*report["by_action"].items(), ("OVERALL", report["overall"])]:
@@ -142,7 +142,7 @@ def main() -> None:
     args = _arguments()
     logging.disable(logging.ERROR)  # the report is the output
     report = asyncio.run(run(args))
-    path = args.report or ROOT / "local" / "g1" / f"{report['mode']}.json"
+    path = args.report or ROOT / "local" / "eval_harness" / f"{report['mode']}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     show(report)

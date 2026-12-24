@@ -8,8 +8,8 @@ Phases 00–12: ingestion from the TMS, the conversation agent for five failure 
 |---|---|
 | Unit tests | 2980 passed, plus 21 frontend |
 | Integration tests | 139 passed |
-| G1, keyword stand-in | 299/300 |
-| G1, live DeepSeek sample | 50/50 |
+| Eval harness, keyword stand-in | 299/300 |
+| Eval harness, live DeepSeek sample | 50/50 |
 | Fault soak, 1,000 outcomes | No double effect |
 | Browser walkthrough | Passed, [screenshots](screenshots/) |
 
