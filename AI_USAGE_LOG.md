@@ -1,0 +1,670 @@
+# AI usage log
+
+Detailed record of AI-assisted work, one entry per logical activity, oldest first. The rules are in `CLAUDE.md` (AI Usage Documentation); the summary table is in `README.md`.
+
+Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table, which stays available in git history. PRs named under Artifacts were merged by the owner's account; no GitHub review was recorded on any of them, so a merge is not counted as approval.
+
+## ACT-001: Repository rules and documentation skeletons
+
+- **Date:** 2026-12-22
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+- **Activity Type:** Generation | Documentation
+
+### AI Execution
+
+- Scaffolded `CLAUDE.md`, `.gitignore`, `.env.example`, README and ARCHITECTURE skeletons
+- Later the same day changed the AI usage log fields to Date, Tool, Used for, What I did myself, Human review (commit `7e8c25d`)
+
+### Human Decisions
+
+- Own contribution: TBD
+
+### Human Review
+
+- **Reviewed:** Recorded as "Reviewed by repo owner"
+- **Approval:** TBD (a review is recorded, an approval is not)
+
+## ACT-002: Project requirements
+
+- **Date:** 2026-12-23
+- **Tool:** Claude, then Claude Code
+- **Model:** TBD for the draft; Sonnet 5.5 for the revision
+- **Activity Type:** Generation | Modification
+
+### Human Direction
+
+- Extracted the hackathon website content and supplied it as input
+- Wrote the review points; was to define the cost-metric inputs and "rescued" criteria
+
+### AI Execution
+
+- Drafted `PROJECT_REQUIREMENTS.md` (requirements, API spec, checklist) from the hackathon content
+- Applied the review feedback to it
+- Artifacts: PR #1
+
+### Human Decisions
+
+- Removed informal wording and hackathon dates and repo rules from the main body
+- Required names to live in one stakeholder table
+- Supplied the cost-metric definitions
+- Had hackathon-only requirements moved into a separate section (§10)
+
+### Human Review
+
+- **Reviewed:** `PROJECT_REQUIREMENTS.md` draft, by Yuvraj Singh
+- **Feedback:** The changes under Human Decisions
+- **Approval:** TBD (reviewed; no explicit approval recorded). README feature status also notes it needs checking against the original brief
+
+## ACT-003: M1 discovery note
+
+- **Date:** 2026-12-23
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+- **Activity Type:** Generation | Modification
+
+### Human Direction
+
+- Specified two risk mitigations: SLA-aware prioritisation and prompt/query caching
+
+### AI Execution
+
+- Wrote `docs/discovery.md` (users, process, metrics, scope, risks) from `PROJECT_REQUIREMENTS.md`
+- First draft exceeded 2 pages and was cut to these sections on review
+- Revised the two risk mitigations
+- Artifacts: PR #1
+
+### AI Decisions / Recommendations
+
+- Left the "rescued" definition and cost inputs as TBD rather than inventing them ("rescued" since decided in SD-01)
+
+### Human Review
+
+- **Reviewed:** `docs/discovery.md`, including the revised mitigations, by Yuvraj Singh
+- **Feedback:** Cut the draft to the required sections
+- **Approval:** TBD (reviewed; no explicit approval recorded)
+
+## ACT-004: pr-create skill
+
+- **Date:** 2026-12-23
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+- **Activity Type:** Generation
+
+### AI Execution
+
+- Added the `pr-create` skill (`.claude/skills/pr-create/`), commit `e49bd58`
+- Added to this log during the 2026-12-24 restructure; the evidence is the commit and its co-author line
+- Artifacts: PR #1
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+
+## ACT-005: Architecture draft
+
+- **Date:** 2026-12-23
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Generation
+
+### Human Direction
+
+- Supplied the brief and the scope rules for the document
+
+### AI Execution
+
+- Wrote `ARCHITECTURE.md` from `PROJECT_REQUIREMENTS.md` and `docs/discovery.md`: components, Mermaid diagrams, workflows, data model, integrations, security, reliability, deployment, recommended stack, trade-offs, assumptions, open questions
+- Artifacts: PR #2
+
+### AI Decisions / Recommendations
+
+- The tech stack (§11) was a recommendation; unknowns were left as open questions
+
+### Human Decisions
+
+- Decided each council review point (ACT-007)
+
+### Human Review
+
+- **Reviewed:** The document, by Yuvraj Singh, through the council review (ACT-006); re-read the updated document on 2026-12-24
+- **Approval:** Approved (document, 2026-12-24). The stack was still awaiting sign-off then; the README later records Python + FastAPI, DeepSeek or Gemini as chosen by the project owner
+
+## ACT-006: Council review and sandbox experiments
+
+- **Date:** 2026-12-23
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Review | Experimentation | Research
+
+### Human Direction
+
+- Asked for the experiments and the crawl; supplied `ndr_events.jsonl` and `sample_conversations.jsonl`
+
+### AI Execution
+
+- Ran a council review of the requirements and architecture
+- Ran sandbox experiments: write semantics, validation, feed and rate limit, lost responses, a full shipment crawl, post-write tests
+- Analysed the sample data files
+- Artifacts: PR #2
+
+### AI Decisions / Recommendations
+
+- Review points, each with its evidence (decided in ACT-007)
+
+### Human Review
+
+- **Reviewed:** Yuvraj Singh read every review point with its evidence before deciding (ACT-007)
+- **Approval:** TBD (points were decided in ACT-007; no approval of the review as a whole is recorded)
+
+## ACT-007: Stakeholder decisions applied to requirements and architecture
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Documentation | Modification
+
+### Human Direction
+
+- Made every decision listed under Human Decisions
+
+### AI Execution
+
+- Added the stakeholder-decision rule to `CLAUDE.md`
+- Wrote `STAKEHOLDERS_SIMULATION.md`
+- Applied the decisions to `PROJECT_REQUIREMENTS.md` and `ARCHITECTURE.md`
+- Artifacts: PR #2
+
+### AI Decisions / Recommendations
+
+- Made four proposals, later decided by the owner
+- Proposed a glossary and pincode-based opening language (both rejected)
+
+### Human Decisions
+
+- Rescued definition, refusal flow, PII placeholders, 30-minute scope, STOP → RTO (later replaced, SD-41), prepaid handling, no slot change, Telegram channel (later changed, SD-16), bonus scope, architecture fixes
+- Rejected the glossary and the pincode-based opening language; kept B1 as future scope
+- Set the no-reply waits (reminder after 12 h, handover 12 h later, configurable, 5 min in eval)
+- Ruled out writes after RTO, but allowed the opt-out write (SD-20)
+- Confirmed keeping the grader key in memory for the life of the conversation
+
+### Human Review
+
+- **Reviewed:** The review points and proposals
+- **Approval:** Approved (the decisions listed)
+
+## ACT-008: Architecture fixes for polling and rate limiting
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+- **Activity Type:** Modification
+
+### Human Direction
+
+- Raised two concerns: (1) incremental polling assumes new NDRs always have higher IDs; (2) the token bucket is in memory
+
+### AI Execution
+
+- Made the `ndr_id` cursor an optimisation backed by a count check, an order check and a rolling background sweep (`ARCHITECTURE.md` §6)
+- Moved the own-key rate limiter from process memory to PostgreSQL with a shared `Retry-After` block and a single-poller lock (§3, §8, §12)
+- Added Q15
+
+### Human Decisions
+
+- Approved the fixes
+
+### Human Review
+
+- **Reviewed:** The fixes, re-read by Yuvraj Singh
+- **Approval:** Approved (2026-12-24)
+
+## ACT-009: High-level design
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Generation
+
+### Human Direction
+
+- Ran the `/hld` skill; chose the inputs and the output folder
+
+### AI Execution
+
+- Wrote `docs/hld/HLD.md` from `PROJECT_REQUIREMENTS.md` and `ARCHITECTURE.md`: component and process design, conversation and write state machines, data flows, eval/console/Telegram/TMS/LLM contracts, rate-limit and latency budgets, 10x analysis, trade-offs with alternatives
+- Artifacts: PR #3
+
+### AI Decisions / Recommendations
+
+- Proposed SD-21 to SD-26 in `STAKEHOLDERS_SIMULATION.md` and refinements to `ARCHITECTURE.md` (HLD §8)
+
+### Human Decisions
+
+- Accepted the HLD and its refinements, and the SD-21 to SD-26 recommendations except the Telegram part (recorded in ACT-010)
+
+### Human Review
+
+- **Reviewed:** The HLD and its proposals, by Yuvraj Singh
+- **Approval:** Approved (HLD and refinements; SD-21 to SD-26 except the Telegram part). The later WhatsApp parts are covered by ACT-010
+
+## ACT-010: HLD refinements and WhatsApp channel redesign
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Modification
+
+### Human Direction
+
+- Accepted the HLD and its refinements
+- Changed the channel to WhatsApp (SD-16)
+
+### AI Execution
+
+- Applied refinements R1–R8 to `ARCHITECTURE.md`
+- Recorded SD-21 to SD-26 as decided
+- Rewrote the channel design for WhatsApp Cloud API across `ARCHITECTURE.md`, `docs/hld/HLD.md`, `PROJECT_REQUIREMENTS.md` and `docs/discovery.md`
+- Artifacts: PR #3
+
+### AI Decisions / Recommendations
+
+- Proposed SD-27 and SD-28; moved the unanswered template and undeliverable-opener parts of SD-27 to SD-29 (proposed)
+
+### Human Decisions
+
+- Decided SD-27 (opt-in assumed at checkout) and SD-28 (allow-list, with their own number kept in `.env`)
+- WhatsApp was later dropped (ACT-012), so SD-27 to SD-29 no longer apply
+
+### Human Review
+
+- **Reviewed:** SD-27 and SD-28
+- **Approval:** Pending (the WhatsApp design: templates, 24-hour window, demo allow-list, webhook contract; superseded by ACT-012)
+
+## ACT-011: WhatsApp Cloud API onboarding
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Documentation
+
+### Human Direction
+
+- TBD
+
+### AI Execution
+
+- Added the WhatsApp variables to `.env.example` and described all variables in the README
+- Guided the Cloud API onboarding
+- The variables were removed again in ACT-012
+
+### Human Decisions
+
+- Own contribution: TBD
+- Later dropped WhatsApp (SD-16, ACT-012)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+
+## ACT-012: Low-level design
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Generation | Modification | Research
+
+### Human Direction
+
+- Ran the `/lld` skill; chose Python + FastAPI, one file per module and the backend scope
+- Asked for a swappable channel provider (WhatsApp now, Telegram or a chat link later)
+- Then dropped WhatsApp for a WhatsApp-style web chat in the same frontend as the console, with sign-in by phone number only
+
+### AI Execution
+
+- Wrote `docs/lld/`: PostgreSQL DDL, Python signatures, algorithms, error tables and test plans for every backend module and the console API
+- Made the customer channel a provider-neutral port; marked the §11 stack as chosen and added the port to `ARCHITECTURE.md`
+- Revision: rewrote the channel as a web chat (09) and the HTTP API with customer chat and frontend routes (10), replaced the LLM adapter with DeepSeek and Gemini after checking their docs (06), stored message text unencrypted (01)
+- Updated `ARCHITECTURE.md`, `STAKEHOLDERS_SIMULATION.md` (SD-16 changed; SD-23 note; SD-27 to SD-29 no longer apply), the HLD status note, `PROJECT_REQUIREMENTS.md`, `docs/discovery.md`, the README and `.env.example` (WhatsApp variables removed)
+- Artifacts: PR #4
+
+### AI Decisions / Recommendations
+
+- Proposed SD-30 and SD-31
+- Filled HLD gaps (LLD README §9, D1–D11), which need the owner's review
+
+### Human Decisions
+
+- Decided SD-30 (each language in its own script, Hinglish in Latin script) and SD-31
+- Chose DeepSeek flash or Gemini
+- Ruled out encrypting message text
+
+### Human Review
+
+- **Reviewed:** SD-30 and SD-31 (decided). Review of the LLD itself is not recorded
+- **Approval:** Pending
+
+## ACT-013: Development plan and deviation log
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Generation | Verification
+
+### Human Direction
+
+- Ran the `/engineering-executor` skill; chose PostgreSQL 18 and supplied the DeepSeek key in `.env`
+
+### AI Execution
+
+- Checked the LLD against the requirements, gold samples, sandbox logs and the live DeepSeek API
+- Wrote `docs/development/` and `docs/deviations.md`
+- Artifacts: PR #5
+
+### AI Decisions / Recommendations
+
+- Proposed SD-32 (decided in ACT-016)
+
+### Human Decisions
+
+- Approved DEV-001 (PostgreSQL 18); approved phases 00–03 to be built
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending (the plan as a whole; phases 00–03 were approved for building)
+
+## ACT-014: Phases 00–03: foundation, data layer, domain rules, TMS client
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code, with parallel subagents
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Verification
+
+### Human Direction
+
+- Asked for phases 0–3 to be executed with subagents
+
+### AI Execution
+
+- Built phases 00–03 with unit and integration tests
+- Updated `.env.example` and the README
+- Artifacts: PR #6
+
+### AI Decisions / Recommendations
+
+- Added DEV-015 to DEV-019 (proposed)
+- Proposed SD-33 and SD-34 (decided in ACT-015)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
+
+## ACT-015: Abuse and callback rules (SD-33, SD-34)
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation
+
+### Human Direction
+
+- Decided SD-33 and SD-34
+
+### AI Execution
+
+- Recorded both decisions
+- Added the rule that sends "don't message me, call me" to the desk, with tests and design doc updates
+- Artifacts: PR #6
+
+### Human Decisions
+
+- SD-33: clear insults only
+- SD-34: route to ops
+
+### Human Review
+
+- **Reviewed:** The two questions
+- **Approval:** Pending (implementation; SD-33 and SD-34 are decided)
+
+## ACT-016: Phases 04–06: LLM gateway, write-back, channels
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code, with parallel subagents
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Verification
+
+### Human Direction
+
+- Asked for phases 4–6 with subagents
+
+### AI Execution
+
+- Built the LLM gateway, jobs and write-back, channels and outbound (customer wording in 4 languages), with tests
+- Artifacts: PR #7
+
+### AI Decisions / Recommendations
+
+- Added DEV-020 to DEV-022 (proposed)
+- Proposed SD-35 to SD-40
+
+### Human Decisions
+
+- Decided SD-32
+- Approved DEV-007, DEV-008 and DEV-011
+
+### Human Review
+
+- **Reviewed:** The items decided or approved above
+- **Approval:** Pending (phases 04–06 and the customer wording)
+
+## ACT-017: STOP opts out only (SD-41)
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Modification
+
+### Human Direction
+
+- STOP means opt out and nothing else; it does not return the shipment (the gold eval cases record this)
+
+### AI Execution
+
+- Recorded SD-41 and applied it to the requirements, design docs and two code files
+- Artifacts: PR #7
+
+### AI Decisions / Recommendations
+
+- Had treated STOP as also leading to a return to origin (SD-08, SD-21)
+
+### Human Decisions
+
+- Decided SD-41, replacing SD-08 and SD-21; SD-40 closed
+
+### Human Review
+
+- **Reviewed:** The STOP behaviour
+- **Feedback:** Overrode the earlier STOP → RTO handling
+- **Approval:** Pending (implementation; SD-41 is decided)
+
+## ACT-018: Phases 07–08: conversation engine and eval hooks
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Verification
+
+### Human Direction
+
+- Asked for phases 7 and 8
+
+### AI Execution
+
+- Built the conversation engine, web process and eval hooks with unit and integration tests and a `curl` run against the server
+- Artifacts: PR #8
+
+### AI Decisions / Recommendations
+
+- Added DEV-023 and DEV-024 (proposed)
+- Proposed SD-42 and SD-43
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
+
+## ACT-019: Phases 09–10: ingestion, worker, console and chat APIs
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code, with parallel subagents
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Verification
+
+### Human Direction
+
+- Asked for phases 9 and 10 with subagents
+- Freed disk space after it filled up
+
+### AI Execution
+
+- Built ingestion, worker, console, chat, SSE and metrics APIs with unit, integration and end-to-end tests
+- Ran web and worker against the dev sandbox
+- Artifacts: PR #9
+
+### AI Decisions / Recommendations
+
+- Added DEV-025 to DEV-027 (proposed)
+- Proposed SD-44 and SD-45
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
+
+## ACT-020: Phases 11–12: frontend and system verification
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code, with parallel subagents
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Verification | Experimentation
+
+### Human Direction
+
+- Asked for phases 11 and 12 with subagents
+
+### AI Execution
+
+- Built the React frontend and its serving, CI workflow, accuracy harness with two agent fixes, fault soak, PII canary and `purge-raw-pii`
+- Ran a browser walkthrough and a 50-conversation live DeepSeek sample
+- Artifacts: PR #10
+
+### AI Decisions / Recommendations
+
+- Added DEV-028 to DEV-030 (proposed)
+- Proposed SD-46 to SD-48
+
+### Human Decisions
+
+- Decided SD-46: send the pending booking first, then the opt-out
+
+### Human Review
+
+- **Reviewed:** The SD-46 question
+- **Approval:** Pending (phases 11–12; SD-46 is decided)
+
+## ACT-021: Per-model LLM modules and USD costs (phase 13)
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code, with subagents for the research
+- **Model:** Sonnet 5.6
+- **Activity Type:** Research | Implementation | Refactoring | Verification
+
+### Human Direction
+
+- Asked to research DeepSeek pricing, rate limits, concurrency and whether cost is returned by the API
+- Set the design rules: one module per LLM feature per model behind the same interface, costs in USD only, varying prices as ranges
+- Set the target at ₹10 per rescue converted at 1 USD = 90 INR
+
+### AI Execution
+
+- Researched DeepSeek pricing and limits
+- Built per-model modules in `app/llm/`, USD cost ranges, migration `0002`, removal of Gemini
+- Updated the requirements and design docs
+- Artifacts: PR #11
+
+### AI Decisions / Recommendations
+
+- Proposed the module design and development plan
+- Added DEV-031 and SD-49
+
+### Human Decisions
+
+- Approved the plan
+- Decided SD-49; rejected SD-36 (rupee prices)
+
+### Human Review
+
+- **Reviewed:** The plan
+- **Approval:** Pending (the implementation; the plan was approved)
+
+## ACT-022: Rename the accuracy harness folder
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Refactoring
+
+### Human Direction
+
+- Asked for a name that does not come from a requirement number
+
+### AI Execution
+
+- Renamed `g1/` to `eval_harness/` and `scripts/g1.sh` to `scripts/eval-harness.sh`
+- Artifacts: PR #12
+
+### AI Decisions / Recommendations
+
+- Suggested the name `eval_harness`
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
+
+## ACT-023: Restructure the AI usage documentation
+
+- **Date:** 2026-12-24
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Documentation | Refactoring
+
+### Human Direction
+
+- Asked for a one-line README table plus this detailed log, a migration of all history, a `CLAUDE.md` rule that does not bloat it, and no changes to application code or unrelated docs
+- Asked to keep the `CLAUDE.md` section concise, relying on the existing entries for the pattern
+- Required a check, for any new work, whether it updates an existing entry or needs a new one
+
+### AI Execution
+
+- Migrated the README table into this log, replaced the table, updated `CLAUDE.md`
+- Checked that SD, DEV and file references from the old table are present
+
+### AI Decisions / Recommendations
+
+- Merged the two rows each for requirements, discovery note and low-level design
+- Backfilled ACT-004 from git
+
+### Human Decisions
+
+- Confirmed "Dellivery" is the correct spelling and "Delhivery" was wrong
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Feedback:** `CLAUDE.md` section too long; add the update-or-new check
+- **Approval:** Pending
