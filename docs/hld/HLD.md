@@ -1,6 +1,7 @@
 # HLD: Dellivery NDR Rescue Agent
 
 **Status:** Accepted by the project owner on 2026-12-24. Revised the same day when the project owner changed the customer channel from a Telegram bot to the WhatsApp Cloud API (SD-16). The WhatsApp parts (§2.4, §3.1, §3.2, §4.2, §4.13) were written after that decision and have not been reviewed yet.
+**Superseded in part (2026-12-24):** the project owner later dropped WhatsApp. The customer channel is now a WhatsApp-style web chat in the same frontend as the ops console (SD-16), and the LLM is DeepSeek or Gemini. The WhatsApp parts of this HLD (§2.2 I9, §2.4 undeliverable openers, §3.1 stages 5–6, §3.2 stage 1 and 8, §4.2, §4.4 demo recipient, §4.13 `WHATSAPP_*` variables) no longer apply. The low-level design replaces them ([`docs/lld/09-customer-channels.md`](../lld/09-customer-channels.md), [`docs/lld/10-http-api.md`](../lld/10-http-api.md); list of changes in [`docs/lld/README.md`](../lld/README.md) §9). The rest of this HLD stands.
 **Inputs:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) (M1–M6, G1–G2, B1–B3, §10), [`ARCHITECTURE.md`](../../ARCHITECTURE.md) (approved 2026-12-24), [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md), and the sandbox experiment logs (kept locally, not committed).
 
 **How this relates to ARCHITECTURE.md.** The architecture sets the structure and the key decisions. It leaves out API contracts and schemas on purpose. This HLD adds:

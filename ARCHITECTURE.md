@@ -1,8 +1,8 @@
 # Architecture: Dellivery NDR Rescue Agent
 
-**Status:** Approved by the project owner on 2026-12-24 (greenfield, nothing built yet). Revised the same day after two review concerns, on polling (§6) and rate limiting (§3, §8, §12). The project owner approved the revision on 2026-12-24. Revised again on 2026-12-24 after the project owner accepted the high-level design ([`docs/hld/HLD.md`](docs/hld/HLD.md)): its refinements R1–R8 are applied here, and the customer channel moved from a Telegram bot to the WhatsApp Cloud API (SD-16, changed by the project owner). The WhatsApp design was written after that decision and has not been reviewed yet. The technology stack in §11 is a recommendation and still needs the project owner's sign-off.
+**Status:** Approved by the project owner on 2026-12-24 (greenfield, nothing built yet). Revised the same day after two review concerns, on polling (§6) and rate limiting (§3, §8, §12). The project owner approved the revision on 2026-12-24. Revised again on 2026-12-24 after the project owner accepted the high-level design ([`docs/hld/HLD.md`](docs/hld/HLD.md)): its refinements R1–R8 are applied here, and the customer channel moved from a Telegram bot to the WhatsApp Cloud API (SD-16). Later on 2026-12-24 the project owner dropped WhatsApp as overkill for the hackathon: the customer channel is now a WhatsApp-style web chat in the same frontend as the ops console, with sign-in by phone number only (SD-16). The same day the project owner chose the stack in §11 (Python and FastAPI; DeepSeek or Gemini as the LLM), asked for the customer channel to stay swappable (§3, Channel adapters), and decided that message text is stored unencrypted. The low-level design ([`docs/lld/`](docs/lld/README.md)) is a draft and has not been reviewed yet.
 **Source of requirements:** [`PROJECT_REQUIREMENTS.md`](PROJECT_REQUIREMENTS.md) (requirement IDs M1–M6, G1–G2, B1–B3) and [`docs/discovery.md`](docs/discovery.md).
-**Scope of this document:** system structure, components, data flows and key decisions. API contracts, state machines and budgets are in the HLD ([`docs/hld/HLD.md`](docs/hld/HLD.md)). Code-level design is not covered.
+**Scope of this document:** system structure, components, data flows and key decisions. API contracts, state machines and budgets are in the HLD ([`docs/hld/HLD.md`](docs/hld/HLD.md)). Code-level design (schemas, signatures, algorithms, tests) is in the LLD ([`docs/lld/`](docs/lld/README.md)).
 **Business decisions:** recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx. Entries marked *proposed* are not yet decided.
 
 ---
@@ -47,14 +47,14 @@ flowchart LR
     WB["Write-back<br/>outbox, idempotency, reconciliation"]
     TC["TMS client<br/>shared per-key rate limiter, retry, pagination"]
     COST["Cost meter"]
-    API["HTTP API<br/>console, WhatsApp webhook, eval hooks"]
+    API["HTTP API<br/>console, customer chat, eval hooks"]
     RT["Realtime push (SSE)"]
   end
 
   DB[("PostgreSQL<br/>NDRs, conversations, messages,<br/>timeline, outbox, jobs, cost,<br/>poll state, rate-limit windows")]
   LLM["Hosted LLM<br/>(placeholders, no raw PII)"]
-  CH["Customer channel<br/>WhatsApp Cloud API (pilot)"]
-  CON["Ops console (browser)"]
+  CH["Customer web chat (browser)<br/>same frontend as the console"]
+  CON["Ops console (browser)<br/>same frontend as the customer chat"]
   GRD["Graders / test clients"]
   EVH["Eval harness (G1, offline)"]
 
@@ -102,12 +102,12 @@ flowchart LR
 | **Understanding (NLU)** | Detects language and script (Unicode script first, the LLM for English vs Hinglish). Replaces PII with placeholders (§5.3). Calls the LLM for a structured intent and slots, validated against a schema. Catches STOP and clear abuse in code before any LLM call. STOP is an exact match on the word. Abuse uses a keyword list per language, with the LLM as backup for anything the list misses. Skips the LLM entirely for address text (§5.3). | LLM, Cost meter |
 | **Domain rules** | Turns relative dates ("parso", "day after tomorrow", weekday names) into IST dates. Enforces today to +3 days, no Sundays, three slots. Checks the pincode format in code (6 digits) first, then serviceability through the TMS (B2, results cached per pincode). Parses address replies. Applies per-brand allowed actions, tone, languages and ops contact (G2). The brand's languages set the opener language only. Replies always follow the customer's language (SD-25). | TMS client |
 | **Write-back** | Turns a confirmed outcome into a TMS write. Records it in the outbox before sending, derives a stable idempotency key from the conversation, action and payload, retries with the same key, and reads shipment state to reconcile if retries run out. It tries the write inline in the turn first; the outbox is the durable record, and the worker retries live writes left pending. A 409 or 422 marks the write *rejected*, a definite "not applied", so the conversation can ask again and send a corrected write. Before any retry more than 30 minutes after the first attempt, it reads shipment state first, because how long the TMS keeps a key is unknown (A4). Records every step on the timeline. At most one active or successful write per action type per NDR, so a booked slot is never changed, by the agent or a desk user (SD-13, SD-24). Rejected writes don't count. Writes in a fixed order where the TMS requires one: after a booking, an address update or a prepaid switch, STOP writes RTO before opt-out (SD-08, SD-21). Once an RTO is confirmed, the ledger refuses every further write on that shipment, from the agent or a human (SD-19), because the TMS would accept a re-attempt and undo the RTO. The only exception is the opt-out write (SD-20). | TMS client, DB |
-| **Reply composer** | Builds outbound text from per-language templates (English, Hinglish, Hindi in Devanagari, Tamil in Tamil script; native script is B3, in scope per SD-17) in the brand's tone. Puts real values back in place of placeholders only after any LLM step. Runs the output guardrail (no refunds, discounts or free-delivery promises; no leaked placeholders) and falls back to a safe template when it trips. The guardrail also checks desk messages (SD-24). Reviewed templates skip the word-list check, because a template that declines a discount would trip it. Messages the business starts (the opener and the reminder), and any message when the 24-hour WhatsApp window is closed, use Meta-approved WhatsApp templates (wording and approval: SD-29, proposed). | Outbound gate |
-| **Outbound gate** | The last check before anything reaches a customer. Blocks every message to opted-out customers, stops agent messages while a human has taken over, and enforces "one reminder only". It reads the opt-out and takeover state fresh from the database on every send, not from the state loaded at the start of the turn, so a STOP or a takeover that lands mid-turn takes effect at once. It allows free text only inside the 24-hour WhatsApp window. Outside production it sends only to allow-listed demo numbers, never to NDR phone numbers (SD-28). | Channel adapters |
-| **Channel adapters** | One interface over the customer channels. The pilot channel is WhatsApp through the WhatsApp Cloud API (SD-16): messages go out through the Graph API messages endpoint with a system-user token, and incoming messages and delivery statuses (sent, delivered, read, failed) arrive on our WhatsApp webhook. The business can message the customer's phone directly, but a conversation it starts must open with a Meta-approved template, and only opted-in customers may be messaged. Pilot customers are treated as opted in at checkout by their brand (SD-27). An opener that can't be delivered goes to ops (SD-29, proposed). An *eval* adapter collects replies for the synchronous eval response. Voice (B1) is future scope and would plug in behind the same interface. | Customer |
-| **HTTP API + realtime** | Endpoints for the ops console (list, filters, conversation view, takeover, metrics), the WhatsApp webhook (verification handshake, then signed incoming messages and statuses), the TMS webhook receiver and the eval hooks (only when the env flag is on). Pushes live updates to the console over Server-Sent Events. The worker's changes reach the web process through PostgreSQL `LISTEN/NOTIFY`, which carries ids only, never PII. | All of the above |
+| **Reply composer** | Builds outbound text from per-language templates (English, Hinglish, Hindi in Devanagari, Tamil in Tamil script; native script is B3, in scope per SD-17) in the brand's tone. Puts real values back in place of placeholders only after any LLM step. Runs the output guardrail (no refunds, discounts or free-delivery promises; no leaked placeholders) and falls back to a safe template when it trips. The guardrail also checks desk messages (SD-24). Reviewed templates skip the word-list check, because a template that declines a discount would trip it. The template wording is written during the build; no outside approval is needed (SD-29). | Outbound gate |
+| **Outbound gate** | The last check before anything reaches a customer. Blocks every message to opted-out customers, stops agent messages while a human has taken over, and enforces "one reminder only". It reads the opt-out and takeover state fresh from the database on every send, not from the state loaded at the start of the turn, so a STOP or a takeover that lands mid-turn takes effect at once. Rules that depend on the channel (a session window, templates, whether the business may start a conversation) come from the channel's declared capabilities. The web chat has none of these limits. | Channel adapters |
+| **Channel adapters** | One provider-neutral interface over the customer channels, so the provider can be swapped. Each provider declares its capabilities: whether the business may start a conversation, whether a session window limits free text, and whether it sends pre-approved templates. The outbound gate enforces the rules from those declarations, so no module outside the provider knows which platform is in use. The pilot channel is a **WhatsApp-style web chat** in our own frontend (SD-16). The agent posts messages into the customer's chat inbox, and the customer's browser receives them live over Server-Sent Events. A customer signs in by typing their phone number, with no password or verification, accepted by the project owner for the hackathon only. Delivery is "delivered" when the customer's chat screen fetches the message and "read" when the thread is on screen. An *eval* adapter collects replies for the synchronous eval response. WhatsApp, Telegram or voice (B1) could be added later behind the same interface ([`docs/lld/09-customer-channels.md`](docs/lld/09-customer-channels.md) §3.6). | Customer |
+| **HTTP API + realtime** | Endpoints for the ops console (list, filters, conversation view, takeover, metrics), the customer web chat (sign-in by phone number, chat list, thread, send, read receipts), the TMS webhook receiver and the eval hooks (only when the env flag is on). Pushes live updates to the console and to the customer's chat over Server-Sent Events. Serves the one React frontend that holds both. The worker's changes reach the web process through PostgreSQL `LISTEN/NOTIFY`, which carries ids only, never PII. | All of the above |
 | **Ops console** | Browser app for the desk and the Ops Head: live conversation list with filters, conversation and timeline view, takeover and hand-back, metrics (contacted, resolved, rescued %, time to first contact, time to resolve, cost metrics from §2.1 of the requirements). | HTTP API |
-| **Cost meter** | Records the cost of every LLM call, message and voice minute against its conversation, using unit prices from config (prices TBD). Meta charges for WhatsApp template messages, so the opener and the reminder are a real per-conversation cost. Feeds console metrics and the eval harness. | DB |
+| **Cost meter** | Records the cost of every LLM call against its conversation (and voice minutes, if B1 is built), using unit prices from config (prices TBD). Web chat messages cost nothing. Feeds console metrics and the eval harness. | DB |
 | **Eval harness (G1)** | Offline runner that replays the 300 sample conversations through the same agent code against a TMS (sandbox or a fake that injects faults), scores outcomes against the gold labels and reports cost metrics. Not part of the live request path. | HTTP API or the agent code directly |
 
 ---
@@ -120,14 +120,14 @@ flowchart LR
 2. New `ndr_id`s are stored with a first-contact deadline. Duplicates are ignored.
 3. The scheduler picks NDRs in order of time left to the deadline. The 30-minute target applies only to new NDRs, those that arrive after start-up (SD-06). They come first. The older backlog is worked through after them in deadline order.
 4. The orchestrator opens a conversation. The opening language comes from `preferred_language`. The language is never guessed from the pincode (SD-14). When `preferred_language` is null (about 31% of events), the opener is in English, and the conversation switches to whatever the customer replies in (SD-15).
-5. The opener for the reason code goes out through the outbound gate as a Meta-approved WhatsApp template in the opening language. First contact needs **no TMS request**, because the NDR event already holds what we need. First contact counts when WhatsApp reports the opener *delivered* (SD-23). If the send fails or the number is not on WhatsApp, the conversation goes to ops at once (SD-29, proposed). The 30-minute target therefore depends mainly on how fast polling picks up new NDRs.
+5. The opener for the reason code is posted through the outbound gate into the customer's web chat inbox, in the opening language and its own script (SD-30). First contact needs **no TMS request**, because the NDR event already holds what we need. First contact counts when the opener is *delivered*, which on the web chat means the customer's chat screen has received it (SD-23). Time to first contact therefore depends on how fast polling picks up new NDRs **and** on when the customer opens the chat, which nothing in the web chat prompts them to do (SD-16).
 
 ### 4.2 Customer turn to confirmed write-back
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant C as Customer (WhatsApp)
+  participant C as Customer (web chat)
   participant O as Orchestrator
   participant N as Understanding
   participant L as LLM
@@ -177,10 +177,10 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 | **Abuse** | Close politely and offer the ops contact. No write-back. Flagged in the console. |
 | **Off-topic / discount or refund ask** | Steer back to the delivery, or decline and offer a re-attempt or a return. The output guardrail backs this up. |
 | **Slot change after booking** | Not allowed (SD-13), through the agent or the console (SD-24). The agent says the booking stands, and any further request goes to ops, who handle it outside our system (assumption A7). |
-| **No reply** | 12 hours after the opening message, the scheduler sends exactly one reminder, as a WhatsApp template because the customer has not opened the 24-hour window. It waits another 12 hours (configurable; 5 minutes for each wait in the eval setup), then escalates to the ops queue (SD-12). Voice (B1) is future scope (SD-17). |
+| **No reply** | 12 hours after the opening message, the scheduler posts exactly one reminder to the customer's chat. It waits another 12 hours (configurable; 5 minutes for each wait in the eval setup), then escalates to the ops queue (SD-12). Voice (B1) is future scope (SD-17). |
 | **After RTO** | The conversation ends. Nothing more is written to the shipment, whoever asks (SD-19). The opt-out write is the only exception (SD-20). |
 | **New failure on the same shipment** | Arrives as a new NDR and starts a new conversation. It is not linked to the earlier NDR (SD-07). |
-| **Human takeover** | A desk user takes a conversation. The agent stops sending, and the user's messages go through the same outbound gate. Any write the human makes goes through the same idempotent write-back path and ledger, and is recorded on the timeline. Desk messages pass the same guardrail (SD-24). When the 24-hour WhatsApp window is closed, the desk can only send the approved follow-up template. The user can hand back to the agent. An ops lead can also release another user's takeover (SD-24). |
+| **Human takeover** | A desk user takes a conversation. The agent stops sending, and the user's messages go through the same outbound gate. Any write the human makes goes through the same idempotent write-back path and ledger, and is recorded on the timeline. Desk messages pass the same guardrail (SD-24). The desk's messages appear in the customer's chat at once. The user can hand back to the agent. An ops lead can also release another user's takeover (SD-24). |
 | **NDR closed in the TMS mid-conversation** | Ingestion sees the status change. The orchestrator ends the conversation and no write is made. |
 
 ### 4.5 Eval hooks (hackathon, behind an env flag)
@@ -204,7 +204,7 @@ Every step (message in and out, LLM call metadata, validation result, write atte
 | **NDR event** | tenant ref (a label for the TMS key's tenant, never the key) + ndr_id as the key, awb, brand, reason_code, courier_remark, attempt_no, attempted_at, payment_mode, cod_amount, first-contact deadline, new or backlog (SD-06), TMS status, handled by us (SD-10) | Belongs to a Shipment and a Customer contact. Has zero or one active Conversation. |
 | **Shipment** | awb, last known TMS status | Has many NDR events and Timeline events. |
 | **Customer contact** | contact id, phone (stored encrypted, with a hash for lookup), name, preferred / detected language, opted-out flag | Has many NDR events. Opt-out applies to the contact, not only the shipment (Q8). |
-| **Conversation** | id, ndr_id, origin (whatsapp / eval), state, language and script, mode (agent / human), assigned desk user, version, lease owner and expiry, reminder sent, failed-try counts, needs-ops flag and reason, recipient (encrypted; outside production an allow-listed demo number, SD-28), WhatsApp window open until (last customer message + 24 h), outcome, opened / first-contact / resolved times | Has many Messages, Write actions, Jobs and Cost records. |
+| **Conversation** | id, ndr_id, channel (webchat / eval), state, language and script, mode (agent / human), assigned desk user, version, lease owner and expiry, reminder sent, failed-try counts, needs-ops flag and reason, outcome, opened / first-contact / resolved times | Has many Messages, Write actions, Jobs and Cost records. |
 | **Message** | conversation, direction, author (customer / agent / human / system), kind (opener / reply / reminder / STOP confirmation / handover / human), text, language, channel message id (unique, for dedupe), delivery (queued / sent / delivered / read / failed / blocked / awaiting pickup), sent time | Belongs to a Conversation. |
 | **Write action (outbox)** | conversation, action type, payload, idempotency key, source (agent / human), status (pending / sent / confirmed / reconciled / rejected / failed), reject code, attempt count | Belongs to a Conversation. Has Timeline events. At most one active or successful row per NDR and action type, enforced by a partial unique index. |
 | **Timeline event** | awb, type, source (ingestion / agent / human / TMS), time, masked details | Append-only. Belongs to a Shipment. |
@@ -237,7 +237,7 @@ erDiagram
 - **We own** conversations, messages, the outbox, the timeline, cost records, brand config and the suppression list.
 - **Metrics** (contacted, resolved, rescued %, re-attempt success, time to first contact, time to resolve, cost per attempt, effective cost per rescue) are computed from our own records. Pilot volume does not need a separate analytics store.
 - **"Rescued"** is a successful write-back that avoids RTO: a re-attempt booked, an address updated or a prepaid switch (SD-01, SD-02). The delivery outcome is out of scope. The TMS shows no delivery status after `REATTEMPT_SCHEDULED`, so no metric depends on what happens after our write.
-- **Time to first contact** is reported for new NDRs only. The backlog is reported separately (SD-06). First contact is when the opener is delivered: WhatsApp reports it delivered, or the eval hook returns it (SD-23).
+- **Time to first contact** is reported for new NDRs only. The backlog is reported separately (SD-06). First contact is when the opener is delivered: the customer's web chat screen receives it, or the eval hook returns it (SD-23).
 - **Resolved** means a final outcome: rescued, RTO, opted out, abuse-closed or closed in the TMS. Hand-overs to ops are reported separately as "escalated". Time to resolve runs from first contact, and "from failed attempt" is reported alongside (SD-23).
 
 ### 5.3 PII flow
@@ -256,7 +256,7 @@ flowchart LR
 - Names, phone numbers, pincodes, address text and other sensitive personal data are replaced with placeholders before any LLM call and before anything is written to logs (SD-05). For example, the prompt reads "the customer's phone number [phone number] and address: [address]", never the real values. A redaction filter on the logger is a second line of defence.
 - **Address text never goes to the LLM.** While the conversation is collecting an address, the reply is parsed by code (pincode pattern, landmark markers such as "near", "ke paas", "opp", Tamil equivalents, the rest taken as line1). Confirming back to the customer catches parsing mistakes. This follows the legal rule (no customer addresses to third-party AI), at the cost of a less flexible parser. This rule matched all 55 gold address samples, but those samples are heavily templated and the graders' hidden conversations will be phrased more freely. The parser is therefore tested on paraphrased variants as well (G1).
 - Raw PII is kept only in the database (encrypted where it is sensitive) and shown only to authenticated desk users. It is kept for the pilot plus 30 days, then deleted or irreversibly masked. Masked timelines, outcomes and cost records are kept (SD-26).
-- **WhatsApp is the messaging channel, not an AI service.** Meta receives the recipient's phone number, the message text and the template parameters, because it delivers them. The legal rule on third-party AI (SD-05) is unchanged: no LLM sees raw PII.
+- **Message text is stored as plain text** (the project owner's decision, 2026-12-24), access-controlled like the rest of the database. Names, phone numbers and addresses stay encrypted. The customer web chat shows a customer's conversations to anyone who types their phone number; this is accepted for the hackathon only (SD-16). No third-party messaging service receives customer data.
 
 ---
 
@@ -269,19 +269,19 @@ flowchart LR
 | **TMS writes** | Outbox, then idempotent POST with retry, then reconciliation by shipment read. | Re-attempt rules (today to +3 days, no Sundays, three slots) are checked in code before sending. |
 | **TMS pincode check (B2)** | Format checked in code first (6 digits), then the pincode endpoint before every address write. Results cached per pincode. | A bad format never costs a TMS request. Caching saves rate-limit budget. Cache lifetime TBD. |
 | **LLM provider** | One gateway: mask, call, validate against schema, record cost. Static prompt parts cached by the provider where it supports that. | Provider TBD (§11). About one call per customer turn. Templates cover fixed turns so they need no call. |
-| **Customer channel** | Adapter interface. WhatsApp Cloud API in the pilot (SD-16). Replies go out through the Graph API messages endpoint, as free text inside the 24-hour window and as approved templates otherwise. Incoming messages and delivery statuses arrive on our webhook: Meta first checks it with a verify-token handshake, then signs every POST with the app secret (`X-Hub-Signature-256`). Messages are deduplicated by WhatsApp message id. The access token, phone number id, app secret and verify token come from environment variables. | Templates must be approved by Meta before the demo. Customers are treated as opted in at checkout by their brand (SD-27). Template wording and approval: SD-29, proposed. Meta caps how many customers a business can start conversations with per day, and the cap rises over time (Q16). The test number can only message a few registered recipient numbers, and outside production our gate allows only demo numbers (SD-28). The system-user token expires (60 days in the onboarding guide) and must be rotated. |
+| **Customer channel** | Adapter interface. A web chat in our own frontend (SD-16): customer messages arrive on our chat API, and our messages reach the browser over SSE. | No external service, credentials or per-message cost. A real deployment would need a way to bring customers to the chat (a link by SMS, or a messaging provider behind the same adapter). |
 | **Voice (B1)** | Future scope (SD-17). Would use the same adapter interface, triggered from the no-reply path. | Telephony and speech provider TBD. Sending customer audio to a third-party AI raises the same legal question as text (Q9). |
 
 ---
 
 ## 7. Security and privacy
 
-- **Secrets:** environment variables only (our TMS key, the WhatsApp access token and app secret, the LLM key). Never in the repo, logs or timeline (see `CLAUDE.md`). Live writes always use our own TMS key. TMS keys that graders pass in through the eval hooks are held in memory only, for the life of that conversation. They are never stored in the database and are scrubbed from logs.
+- **Secrets:** environment variables only (our TMS key and the LLM key). Never in the repo, logs or timeline (see `CLAUDE.md`). Live writes always use our own TMS key. TMS keys that graders pass in through the eval hooks are held in memory only, for the life of that conversation. They are never stored in the database and are scrubbed from logs.
 - **PII:** masked before LLM calls and logs (§5.3). Sensitive fields encrypted at rest. Phone numbers looked up by hash.
 - **Opt-out:** a permanent suppression list checked by the outbound gate on every message, whether from the agent, a reminder or a human. It is enforced in code, not in the prompt. It takes effect at once, even if the TMS opt-out write fails and is still being retried.
 - **No false promises:** prompt rules, templates that cannot make promises, and an output guardrail on every LLM-shaped reply (refund, discount and free-delivery terms in all four languages). When it trips, a safe template goes out instead.
-- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. An ops lead can also release another user's takeover and edit brand config (SD-24). The WhatsApp webhook rejects any POST whose signature does not match the app secret.
-- **Who can be messaged:** outside production the outbound gate sends only to allow-listed demo numbers, never to the phone numbers in NDR data, which may belong to real people (SD-28).
+- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. An ops lead can also release another user's takeover and edit brand config (SD-24).  Customers sign in to the web chat with their phone number only (SD-16, hackathon only).
+- **Who can see a chat:** whoever signs in with the customer's phone number. Nothing is sent to any phone, so the earlier allow-list of demo numbers is no longer needed (SD-28 no longer applies).
 - **Eval hooks:** off unless the env flag is on. When on, they act only on the caller's own sandbox tenant through the key the caller supplies.
 - **Transport:** HTTPS everywhere, handled by the hosting platform.
 
@@ -301,7 +301,7 @@ flowchart LR
 | LLM error, timeout or invalid output | One retry, then a clarifying-question template. The conversation never stalls and no write happens on unvalidated data. |
 | Two actors on one conversation (agent and human) | Each conversation is processed one turn at a time, under a lease with a fencing token. Takeover switches the mode atomically, and the outbound gate reads the mode fresh on every send, so the agent cannot reply after a human takes over, even mid-turn. |
 | A turn crashes while holding the lease | The lease runs out after 60 seconds, and the conversation is picked up again. Writes are safe to repeat because of the idempotency key and the ledger. |
-| WhatsApp send fails or is rate-limited | Retryable errors are retried with backoff. An opener that can't be delivered goes to ops (SD-29, proposed). An expired or revoked token raises a console alert. |
+| Customer's browser is offline | Messages wait in the chat inbox and are delivered when the customer next opens the chat. |
 
 ---
 
@@ -309,7 +309,7 @@ flowchart LR
 
 - **The binding constraint is the TMS rate limit** (30 req/min per key), not our compute. The design reduces TMS calls: no TMS call for first contact, incremental polling (about 2 requests per poll instead of 40 for a full sweep, plus about 3 requests a minute for the background sweep), pincode format checks in code and cached serviceability checks, reconciliation reads only when a result is unclear, and priority scheduling.
 - **Pilot scale** (about 2,000 NDRs per sandbox key) fits on one instance with one PostgreSQL database.
-- **First limit at 10x:** the rolling sweep of the open feed. 20,000 open NDRs means about 400 pages, so about 130 minutes a cycle within budget instead of 15 (HLD §5.3). The open feed also grows over time, because NDRs stay open after an address update or prepaid switch (SD-10, SD-11). Fixes need TMS Engineering (Q4, Q11, Q15). WhatsApp's daily cap on new conversations is the second limit (Q16).
+- **First limit at 10x:** the rolling sweep of the open feed. 20,000 open NDRs means about 400 pages, so about 130 minutes a cycle within budget instead of 15 (HLD §5.3). The open feed also grows over time, because NDRs stay open after an address update or prepaid switch (SD-10, SD-11). Fixes need TMS Engineering (Q4, Q11, Q15).
 - **Path to more scale**, only if needed: run several web instances behind a load balancer, with requests for one eval conversation always routed to the same instance (§4.5); the per-conversation leases and the own-key rate limiter are already shared through PostgreSQL; split the worker into its own process pool; use several TMS keys or a higher negotiated limit (TBD with TMS Engineering).
 - **Cost** (≤ ₹10 per rescue) is managed by design. Templates cover fixed turns, there is about one small-model call per customer turn, static prompt parts are cached, and the cost meter tracks cost per conversation so the G1 eval can check the target before go-live.
 
@@ -321,15 +321,14 @@ flowchart LR
 flowchart LR
   DEV["Developer / CI<br/>tests + eval harness"] -->|container image| HOST
   subgraph HOST["Container host (always-on)"]
-    WEB["Web process<br/>API, SSE, static console,<br/>WhatsApp webhook"]
+    WEB["Web process<br/>API, SSE, frontend<br/>(console + customer chat)"]
     WRK["Worker process<br/>poller, scheduler, write-back"]
   end
   HOST --> PG[("Managed PostgreSQL")]
   HOST --> TMSX["TMS sandbox"]
   HOST --> LLMX["LLM provider"]
-  HOST <-->|Graph API, webhook| WAX["WhatsApp Cloud API"]
   USERS["Desk, graders"] -->|HTTPS| WEB
-  CUSTX["Customers"] <--> WAX
+  CUSTX["Customers (browser)"] -->|HTTPS + SSE| WEB
 ```
 
 - One container image runs as two processes (web and worker), or as a single process in the smallest setup. Both use the same database.
@@ -339,9 +338,9 @@ flowchart LR
 
 ---
 
-## 11. Recommended technology stack
+## 11. Technology stack
 
-*Recommendations only. Not yet confirmed by the project owner.*
+*Chosen by the project owner on 2026-12-24, for the low-level design. The LLM is DeepSeek or Gemini, per the project owner. Library-level choices (asyncpg with hand-written SQL, SQL migrations, httpx, argon2) and their trade-offs are in [`docs/lld/README.md`](docs/lld/README.md) §8.*
 
 | Layer | Recommendation | Why |
 |---|---|---|
@@ -349,10 +348,10 @@ flowchart LR
 | TMS HTTP | An async HTTP client with our own limiter and retry layer | Retry, `Retry-After`, idempotency and priority rules are specific enough to write ourselves rather than configure in a generic library. |
 | Database | PostgreSQL | One store for relational data, JSON event payloads, durable timers and a job queue (row locking). No separate broker needed at pilot scale. |
 | Background work | Worker in the same codebase, reading jobs from PostgreSQL | Fewer moving parts than Celery or Redis. Can be replaced later if needed. |
-| Frontend | React SPA (Vite), served by the backend | One deploy for the ops console. Live updates over SSE. |
-| Customer channel | WhatsApp Cloud API (Meta Graph API), with a webhook for incoming messages and statuses (SD-16) | Decided as the pilot channel. Reaches the customer's phone directly and is what customers already use. Cloud API is hosted by Meta, so there is no business solution provider in between. A webhook fits the always-on web process. |
+| Frontend | One React SPA (Vite), served by the backend, holding both the ops console and the customer web chat (SD-16) | One deploy and one API client for both. Live updates over SSE. |
+| Customer channel | WhatsApp-style web chat in the same React frontend as the console (SD-16) | Decided by the project owner: WhatsApp is overkill for the hackathon. No external service, credentials, templates or costs. |
 | Realtime | Server-Sent Events | Updates only flow from server to browser. Desk messages go up as normal POSTs. Simpler than WebSockets. |
-| LLM | A small, low-cost hosted model with structured (tool/JSON) output and good Hindi and Tamil, e.g. Claude Haiku 5.5. Final choice to come from G1 eval results. | Keeps cost per rescue within target. Structured output fits the "LLM interprets, code decides" approach. The provider's data-retention terms need legal sign-off (Q2). |
+| LLM | DeepSeek `deepseek-flash` (default) or Gemini Flash (`gemini-3.8-flash`), chosen by the project owner, behind one provider port ([`docs/lld/06-understanding-llm.md`](docs/lld/06-understanding-llm.md) §3.6). G1 can still compare them. | Low cost per call keeps cost per rescue within target. DeepSeek's JSON mode doesn't enforce a schema, so our own validation decides what is accepted. Only placeholders reach the provider (SD-05). The provider's data-retention terms and data location need legal sign-off for production (Q2). |
 | Testing | pytest with a fake TMS that injects 500s, 429s and lost responses | TMS integration is scored "under failures". |
 | Hosting | A container platform with always-on processes and managed PostgreSQL (e.g. Render, Railway, Fly.io). Exact host TBD. | Needs a public URL and long-running processes (§10). |
 
@@ -374,7 +373,8 @@ flowchart LR
 | Deployment shape | Modular monolith plus PostgreSQL | Microservices; serverless; Redis/Celery | Small team, pilot scale, one rate-limit domain, long-running timers. Trade-off: scaling out later needs a shared limiter and locks. |
 | Rate limiting | Window counter per own TMS key in PostgreSQL, with priority classes and a shared `Retry-After` block. In-memory bucket only for grader keys | In-process token bucket for every key; Redis limiter | Web and worker are separate processes sharing one key, and a restart or overlapping deploy would reset an in-memory count and cause 429s. At 30 requests a minute one small database write per request costs nothing, and no new service is needed. Trade-off: the TMS client depends on the database. The window is assumed to be a fixed clock-minute window, as seen in the sandbox, so caps keep a margin below 30. |
 | Realtime updates | SSE | WebSockets; client polling | Server-to-browser push is all we need. Simpler. |
-| Customer channel | WhatsApp Cloud API behind a channel adapter (SD-16, changed from a Telegram bot) | Telegram bot; web chat; a WhatsApp business solution provider | Decided by the client. It is the channel the brief describes and reaches customers without a start link. Cloud API avoids a provider in between. Trade-off: approved templates and customer opt-in become prerequisites (SD-27, SD-29), the 24-hour window limits free text, and the demo can message only allow-listed numbers (SD-28). The adapter keeps voice open for later. |
+| Customer channel | WhatsApp-style web chat behind a channel adapter (SD-16, changed twice: Telegram bot, then WhatsApp Cloud API, then web chat) | Telegram bot; WhatsApp Cloud API | Decided by the project owner for the hackathon. Nothing to onboard, no templates, opt-in or 24-hour window, and no cost per message. Trade-off: nothing brings a customer to the chat, so time to first contact depends on the customer opening it, and sign-in by phone number alone is not secure (accepted for the demo only). |
+| Channel abstraction | Provider-neutral port: each provider declares its capabilities (can it start a conversation, session window, templates), and the gate applies rules from them (LLD 09, requested by the project owner) | Gate calls the chat code directly | WhatsApp, Telegram or another provider can be added later without touching the conversation engine, composer or gate. Trade-off: one more layer of indirection. A provider that can't start a conversation still needs a link-issuing step and a new first-contact definition (SD-23). |
 | Serialising a conversation | Lease row with a fencing token, short transactions (HLD T2) | Session advisory lock; row lock in a long transaction; in-process mutex | An advisory lock or a long transaction holds a pooled connection for a whole turn (up to 35 s in eval), and parallel grader turns would use up the pool. A mutex doesn't work across processes. Trade-off: a crashed turn blocks its conversation for up to 60 s. |
 | When a write runs | Inline in the turn first, the outbox as the durable record, the worker retries live writes (HLD T5) | Always through the worker | Graders check TMS state right after the turn returns, and a live customer hears "booked" straight away. |
 | Write statuses | Adds *rejected* for a definite 409 or 422. The ledger counts only active or successful writes (HLD T6) | Treat a 4xx as failed | After a 422 the customer must be able to give a corrected value, which is a new payload and a new key. |
@@ -392,7 +392,7 @@ flowchart LR
 - A3. The NDR event contains everything needed for first contact (name, phone, address, reason, language), so no extra TMS read is needed.
 - A4. The TMS honours an `Idempotency-Key` for long enough to cover our retry window. The exact retention window is unknown.
 - A5. Ops console users are internal Dellivery staff who may see unmasked customer data. The masking rule applies to LLM prompts and logs, not to the console.
-- A6. The pilot uses the WhatsApp Cloud API (SD-16). Pilot NDR customers are treated as opted in at checkout by their brand (SD-27). Outside production only allow-listed demo numbers are messaged; the numbers live in `.env`, never in the repo (SD-28).
+- A6. The pilot customer channel is a web chat in our own frontend, and customers sign in with their phone number only (SD-16). Nothing is sent to any phone number.
 - A7. Once a write for an action succeeds, it is final within that conversation. Any later change goes to a human (SD-13). The one planned exception is STOP after a booking, an address update or a prepaid switch, which adds an RTO write (SD-08, SD-21). Desk users can't change a booking either (SD-24). After an RTO nothing more is written (SD-19), except the opt-out (SD-20).
 - A8. A new failure on a shipment arrives as a new NDR, handled as a fresh case (SD-07).
 - A9. After a prepaid switch or an address update the TMS handles the shipment's status and the next attempt; we write nothing more (SD-10, SD-11).
@@ -405,7 +405,7 @@ flowchart LR
 |---|---|---|
 | Q1 | Unit prices for LLM tokens, messages and voice minutes (requirements §2.1). *"Rescued" itself is answered by SD-01.* | Cost meter, metrics, model choice |
 | Q2 | *Answered by SD-05:* placeholders may go to a third-party LLM, real values may not. Still open: is a zero-data-retention agreement with the LLM provider needed for production? | LLM provider |
-| Q3 | *Answered by the change to SD-16:* WhatsApp messages the customer's phone directly with a template, so there is no start link. Opt-in: the brands collect it at checkout (SD-27). | Channel adapters, time to first contact |
+| Q3 | *Answered by SD-16:* the customer channel is a web chat in our own frontend, so there is no start link to issue and no opt-in to collect. | Channel adapters, time to first contact |
 | Q4 | *Answered:* the feed has no time filter or sort. In the sandbox `ndr_id` was ascending, so we poll by last `ndr_id` as a cheap first step, backed by checks (§6, Q15). | Ingestion |
 | Q5 | *Answered by SD-12:* reminder 12 hours after the opening message, handover to ops 12 hours after the reminder. Configurable; 5 minutes each in the eval setup. | Scheduler |
 | Q6 | *Answered by SD-13:* no slot change after a booking. | Write-back rules |
@@ -418,4 +418,4 @@ flowchart LR
 | Q13 | *Partly answered by SD-12:* the eval setup shortens both waits to 5 minutes. Still open: the hooks only return messages in reply to a request, so how does a grader see a reminder the agent sends on its own? | Scheduler, eval hooks |
 | Q14 | *Answered by SD-09:* STOP before anything is written writes the opt-out only. | STOP flow |
 | Q15 | Does production guarantee that new NDRs get a higher `ndr_id` than every existing one, across all brands and for late or back-filled events? Ask TMS Engineering. The design does not depend on the answer, but it sets how often the background sweep must run. | Ingestion, sweep interval |
-| Q16 | What are WhatsApp's current limits for our number: the daily cap on customers we can start conversations with (and how it rises), throughput, template review time, and per-message prices (Q1)? Check during onboarding. | Channel adapter, 10x path, cost meter |
+| Q16 | *No longer applies:* WhatsApp was dropped (SD-16). | — |

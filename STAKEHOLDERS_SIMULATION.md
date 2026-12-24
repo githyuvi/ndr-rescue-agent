@@ -34,9 +34,11 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-24 | What desk users may do from the console | Ops Head | Decided |
 | SD-25 | Brand language list vs the customer's language | Ops Head | Decided |
 | SD-26 | How long raw customer data is kept | Client (legal rule) | Decided |
-| SD-27 | WhatsApp opt-in | Client | Decided |
-| SD-28 | Which phone numbers the pilot and demo may message | Client (legal rule) | Decided |
-| SD-29 | WhatsApp template wording and undeliverable openers | Client | Proposed |
+| SD-27 | WhatsApp opt-in | Client | Decided (no longer applies) |
+| SD-28 | Which phone numbers the pilot and demo may message | Client (legal rule) | Decided (no longer applies) |
+| SD-29 | WhatsApp template wording and undeliverable openers | Client | Decided (not needed) |
+| SD-30 | Script for each language | NDR Desk Lead | Decided |
+| SD-31 | Eval (grader) conversations in the console metrics | Ops Head | Decided |
 
 ---
 
@@ -162,12 +164,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `ARCHITECTURE.md` §4.1, §12.
 
 ### SD-16: Customer channel
-- **Date:** 2026-12-24 (changed the same day). **Stakeholder:** Client. **Status:** Decided.
+- **Date:** 2026-12-24 (changed twice the same day). **Stakeholder:** Client. **Status:** Decided.
 - **Question asked:** Do we onboard real WhatsApp, and what channel does the pilot use?
-- **Decision (stakeholder reply, current):** The pilot channel is **WhatsApp, through the WhatsApp Cloud API**, set up by following the WhatsApp Cloud API onboarding guide (Meta app, business portfolio, phone number, system-user token, webhook). This replaces the Telegram bot.
-- **Earlier decision (superseded on 2026-12-24):** Real WhatsApp onboarding was future scope, and so were WhatsApp/SMS consent and template rules; a Telegram bot was to be the pilot channel.
-- **Consequences:** WhatsApp only lets a business start a conversation with a Meta-approved template, and only with a customer who has opted in. Outside the 24-hour window after the customer's last message, only templates can be sent. So the opener and the reminder are templates, and template and opt-in rules are no longer out of scope. Who holds the opt-in is SD-27, which numbers may be messaged is SD-28, and who writes and approves the templates is SD-29 (proposed). The Telegram start link is gone, which answers `ARCHITECTURE.md` Q3.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §4.1, §4.4, §5.1, §5.3, §6, §7, §8, §9, §10, §11, §12, §13, §14; `docs/discovery.md` §4; `docs/hld/HLD.md`.
+- **Decision (stakeholder reply, current):** **No WhatsApp**: it is overkill for this hackathon. The customer channel is a **WhatsApp-style web chat**, served by the same frontend as the ops console. A customer signs in by entering their phone number only: no password and no verification. The project owner accepted that this is not secure (anyone who types a number sees that customer's conversations), for hackathon purposes only.
+- **Earlier decisions (superseded on 2026-12-24):** (1) Real WhatsApp onboarding was future scope, and a Telegram bot was the pilot channel. (2) The pilot channel was WhatsApp through the WhatsApp Cloud API.
+- **Consequences:** No message reaches a customer's phone. The agent posts into the customer's chat inbox, and the customer sees it on signing in. There are no Meta templates, no 24-hour window and no per-message charges. SD-27, SD-28 and SD-29 no longer apply. "First contact" is still "the opener is delivered" (SD-23). On the web chat, that is when the customer's chat screen receives it, so time to first contact now includes the time until the customer opens the chat. The channel stays behind a provider-neutral interface, so WhatsApp or another provider could be added later (`docs/lld/09-customer-channels.md` §3.6).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §4, §5, §6, §7, §8, §10, §11, §12, §13, §14; `docs/discovery.md` §4; `docs/hld/HLD.md` (status note); `docs/lld/09-customer-channels.md`, `docs/lld/10-http-api.md`.
 
 ### SD-17: Optional enhancements in scope
 - **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
@@ -222,7 +224,8 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) start link issued (Telegram only); opener delivered; or both. (b) resolved = any final outcome, or final outcomes other than hand-over to ops; start = failed attempt, or first contact.
 - **Recommendation:** (a) headline metric = opener delivered, because that is when the customer is actually reached (on Telegram, also report link issued). (b) resolved = rescued, RTO, opted out, abuse-closed or closed in the TMS, with hand-overs reported separately as "escalated" so they can't make the number look better; clock from first contact, with "from failed attempt" reported alongside.
 - **Decision (stakeholder reply):** Recommendation accepted, without the Telegram part (the channel is now WhatsApp, SD-16). (a) First contact = the opener is delivered: WhatsApp reports it `delivered`, or the eval hook returns it. There is no "link issued" metric. (b) As recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1, §5.2; `docs/hld/HLD.md` §3.1, §4.4 (Metrics), §5.1.
+- **Note (2026-12-24, after SD-16 moved to a web chat):** the definition is unchanged. On the web chat, "delivered" means the customer's chat screen has received the opener. The eval hooks still count the opener as delivered when they return it.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1, §5.2; `docs/hld/HLD.md` §3.1, §4.4 (Metrics), §5.1; `docs/lld/09-customer-channels.md` §3.5.
 
 ### SD-24: What desk users may do from the console
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -252,6 +255,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §4; `ARCHITECTURE.md` §5.3, §7; `docs/hld/HLD.md` §3.9, §5.1.
 
 ### SD-27: WhatsApp opt-in
+- **No longer applies (2026-12-24):** SD-16 replaced WhatsApp with a web chat, so no message is sent to any phone number. Kept for the record.
 - **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
 - **Question asked:** WhatsApp lets a business start a conversation only with customers who have opted in to its messages. Who holds that opt-in for NDR customers?
 - **Context and evidence:** The NDR feed has no opt-in field. Collecting opt-in ourselves would need another channel first (SMS), which is out of scope.
@@ -262,6 +266,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Note:** this entry first also asked about template wording and undeliverable openers. Those parts were not answered and moved to SD-29.
 
 ### SD-28: Which phone numbers the pilot and demo may message
+- **No longer applies (2026-12-24):** SD-16 replaced WhatsApp with a web chat, so no message is sent to any phone number. Kept for the record.
 - **Date:** 2026-12-24. **Stakeholder:** Client (legal rule). **Status:** Decided.
 - **Question asked:** The sandbox NDR events carry made-up 10-digit phone numbers, but a random Indian mobile number can belong to a real person. Which numbers may our WhatsApp number message during the pilot and the demo?
 - **Context and evidence:** Meta's test phone number can only send to a few recipient numbers added in the dashboard. A registered business number has no such limit, so the protection would disappear when we move off the test number.
@@ -271,10 +276,28 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §7; `ARCHITECTURE.md` §3 (Outbound gate), §5.1, §6, §7, §13 A6; `docs/hld/HLD.md` §2.2 (I9), §3.1, §4.2, §4.4, §4.13.
 
 ### SD-29: WhatsApp template wording and undeliverable openers
-- **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
 - **Question asked:** (a) Business-started messages (the opener and the reminder) must use templates that Meta approves in advance. Who writes and approves the wording in English, Hinglish, Hindi and Tamil, and in which template category? (b) What happens when the opener can't be delivered (the number is not on WhatsApp, or the send fails)?
 - **Context and evidence:** Split out of SD-27, whose opt-in part is decided. Templates take time for Meta to review, so they are on the critical path for a live demo. The no-discount rule applies to template wording too. Today the desk phones customers it can't reach.
 - **Options:** (a) we draft and the NDR Desk Lead reviews, in the utility category; or the client writes them. (b) hand over to ops at once so the desk can call; or retry later.
 - **Recommendation:** (a) we draft one opener per reason code plus one reminder and one desk follow-up, in all four languages, in the utility category, reviewed by the NDR Desk Lead; (b) hand over to ops at once, with reason `undeliverable`.
-- **Decision (stakeholder reply):** Not yet decided. Until it is, the design follows the recommendation.
-- **Applied in:** proposed in `ARCHITECTURE.md` §3 (Reply composer, Channel adapters), §4.1, §8; `docs/hld/HLD.md` §2.4, §3.1, §4.2.
+- **Decision (stakeholder reply):** Not needed. The project owner dropped WhatsApp (SD-16, 2026-12-24), so there are no Meta templates to approve, and an opener posted to the web chat inbox can't be undeliverable. The wording of the agent's reply templates is still written during the build and must not promise refunds or discounts [Req].
+- **Applied in:** `ARCHITECTURE.md` §3 (Reply composer); `docs/lld/09-customer-channels.md` §1.3.
+
+### SD-30: Opener script when the preferred language is Hindi
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** When an NDR has `preferred_language = hi`, should the opener be in Hindi in Devanagari script or in Hinglish in Roman script?
+- **Context and evidence:** 675 of the 2,000 NDR events have `preferred_language = hi` [Derived]. The field does not say which script. The kick-off call says North India writes Hinglish in Roman script, and older customers in UP and Bihar read Hindi in Devanagari. The pincode must not be used to guess (SD-14). The opener is a Meta-approved template, so its language is fixed before the customer replies. After the first reply, the agent switches to the customer's own language and script (SD-25).
+- **Options:** (a) Hindi in Devanagari: the literal meaning of the code, and readable by the older customers who need it most; (b) Hinglish in Roman script: likely the larger group, but harder for customers who don't read Roman script; (c) a bilingual opener in both scripts.
+- **Recommendation:** (a). A wrong guess costs one message, because the agent follows the customer's reply. A customer who can't read the opener at all may not reply, and Devanagari is the safer choice for that group.
+- **Decision (stakeholder reply):** Each language uses its own script. Tamil (`ta`): Tamil language, Tamil script. English (`en`): English, Latin script. Hindi (`hi`): Hindi, Devanagari script. The one exception is Hinglish: Hindi and English mixed, in Latin script. So `preferred_language = hi` opens in Hindi in Devanagari. Hinglish isn't a `preferred_language` value in the NDR data; it is used when the customer writes in it.
+- **Applied in:** `docs/lld/05-conversation-engine.md` §3.2 (`opener_language`); `docs/lld/06-understanding-llm.md` §3.2; `docs/lld/README.md` §10.
+
+### SD-31: Eval (grader) conversations in the console metrics
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** The public instance serves pilot customers on WhatsApp and graders through the eval hooks at the same time (SD-12). Should the console's rescue and cost metrics include the eval conversations?
+- **Context and evidence:** Grader conversations are test traffic, with scripted customers and their own TMS tenants. Mixed into pilot figures, they would change the rescued rate and cost per rescue the Ops Head reports. In the demo, though, the Ops Head wants to "open a screen, see how many were rescued", and during grading most conversations are eval ones.
+- **Options:** (a) show all channels by default, with a channel filter and a per-channel breakdown always visible; (b) exclude eval conversations by default, with a filter to show them; (c) never count them.
+- **Recommendation:** (a). The demo works without extra clicks, and the per-channel breakdown stops test traffic from being silently counted as pilot results.
+- **Decision (stakeholder reply):** Recommendation accepted: (a). All channels by default, with a channel filter and a per-channel breakdown always shown.
+- **Applied in:** `docs/lld/10-http-api.md` §3.6; `docs/lld/README.md` §10.
