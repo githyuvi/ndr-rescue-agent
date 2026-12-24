@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["development", "production"] = "development"
+    web_host: str = "127.0.0.1"
+    web_port: Annotated[int, Field(ge=1, le=65535)] = 8000
     database_url: SecretStr | None = None
     pii_encryption_key: SecretStr | None = None
 

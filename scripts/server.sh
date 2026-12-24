@@ -5,8 +5,8 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-RUN_DIR="$ROOT/local/run"
-LOG_DIR="$ROOT/local/logs"
+RUN_DIR="${NDR_RUN_DIR:-$ROOT/local/run}"
+LOG_DIR="${NDR_LOG_DIR:-$ROOT/local/logs}"
 PYTHON="$ROOT/.venv/bin/python"
 
 usage() { die "usage: server.sh start|stop|restart|status [web|worker] | stop --db"; }
