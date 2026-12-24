@@ -107,3 +107,9 @@ class JobRepo:
             "AND finished_at > now() - make_interval(hours => $1)",
             hours,
         )
+
+    async def count_dead(self, tx: Tx, dedupe_key: str) -> int:
+        """Dead jobs are kept, so this counts every round that gave up."""
+        return await tx.fetchval(
+            "SELECT count(*) FROM job WHERE dedupe_key = $1 AND status = 'dead'", dedupe_key
+        )

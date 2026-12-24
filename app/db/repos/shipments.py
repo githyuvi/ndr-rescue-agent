@@ -108,6 +108,15 @@ class NdrRepo:
         )
         return {r["ndr_id"] for r in records}
 
+    async def touch_open(self, tx: Tx, tenant_ref: str, ndr_ids: Sequence[str]) -> None:
+        """The feed or a lookup showed these as open just now."""
+        await tx.execute(
+            "UPDATE ndr_event SET last_seen_open_at = now() "
+            "WHERE tenant_ref = $1 AND ndr_id = ANY($2::text[])",
+            tenant_ref,
+            list(ndr_ids),
+        )
+
     async def count_open(self, tx: Tx, tenant_ref: str) -> int:
         return await tx.fetchval(
             "SELECT count(*) FROM ndr_event WHERE tenant_ref = $1 AND tms_status = 'open'", tenant_ref
