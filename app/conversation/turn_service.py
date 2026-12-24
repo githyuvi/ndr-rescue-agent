@@ -46,6 +46,7 @@ from app.core.enums import (
     Source,
     State,
     TimelineType,
+    WriteStatus,
 )
 from app.core.errors import AppError
 from app.core.ids import new_ulid
@@ -417,7 +418,7 @@ class TurnService:
         *,
         source: Literal["agent", "human"] = "agent",
     ) -> None:
-        """Opt-out, after any RTO still in flight (SD-20). Does nothing unless STOPPING."""
+        """Opt-out, after any write still in flight (SD-20, SD-46). Does nothing unless STOPPING."""
         ctx = await self._load(lease.conversation_id)
         conv = ctx.conv
         if conv.state is not State.STOPPING:
@@ -431,9 +432,12 @@ class TurnService:
                 )
                 await self._apply(lease, ctx, stuck, done=done)
 
-        rto = ctx.writes.by_action.get(Action.RTO)
-        if rto is not None and ctx.writes.active(Action.RTO):
-            handle = WriteHandle(rto.id, rto.action, rto.idempotency_key, rto.status, True)
+        # The TMS refuses every write once the shipment is opted out. Action order puts RTO last.
+        for action in Action:
+            if action is Action.OPT_OUT or not ctx.writes.active(action):
+                continue
+            write = ctx.writes.by_action[action]
+            handle = WriteHandle(write.id, action, write.idempotency_key, write.status, True)
             if isinstance(await self._execute(handle, deadline, done), Pending):
                 await wait_for_it()
                 return
@@ -450,13 +454,17 @@ class TurnService:
                     await wait_for_it()
                     return
                 failed = isinstance(result, (Rejected, Failed))
+        async with self._db.tx() as tx:
+            earlier = [await reads.get_write(tx, write_id) for write_id in plan.awaiting]
+        lost = any(w.status in (WriteStatus.REJECTED, WriteStatus.FAILED) for w in earlier)
+        reason = "stop_opt_out_failed" if failed else "stop_write_failed" if lost else None
         changes: dict[str, Any] = {
             "state": State.CLOSED,
             "outcome": Outcome.OPTED_OUT,
             "resolved_at": ctx.now,
             "stop_plan": plan.model_copy(update={"steps_done": ["opt_out"]}),
-            "needs_ops": failed,
-            "needs_ops_reason": "stop_opt_out_failed" if failed else None,
+            "needs_ops": reason is not None,
+            "needs_ops_reason": reason,
         }
         closed = Decision(
             changes=ConversationChanges(**changes),

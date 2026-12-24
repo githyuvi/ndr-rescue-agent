@@ -73,6 +73,7 @@ class StopPlan(BaseModel):
 
     created_at: datetime
     steps_done: list[Literal["opt_out"]] = []  # STOP never writes an RTO (SD-41)
+    awaiting: list[str] = []  # writes still being made at STOP: they go first (SD-46)
 
 
 class ContactRow(_Row):

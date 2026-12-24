@@ -388,6 +388,9 @@ flowchart LR
 | Live updates | SSE fed by PostgreSQL `LISTEN`/`NOTIFY`; only the Recorder notifies, ids and no PII in events | Client polling; a message broker | No new component, and the worker's changes reach browsers connected to the web process. A missed stretch is answered with `resync`. |
 | Ops sign-in | Server-side sessions (only a token hash stored), argon2 passwords, `Origin` check on writes | Signed tokens held by the browser | A session can be ended at once, and the database holds nothing that can be replayed. |
 | Worker health | Both processes write a heartbeat; the web process raises and clears `worker_stale` | An external monitor | A stopped worker is visible on the console without extra infrastructure. |
+| Serving the web pages | The web process serves the built files when no route matched | A catch-all route; a separate web server | A catch-all would turn some 404s into 405s. |
+| Raw PII purge | A command, dry run by default, masking in place | Delete rows; a scheduled job | It cannot be undone and the pilot end date is unknown. |
+| Accuracy measurement | Replay gold samples through the eval API with a fake TMS | Score the model's labels alone | It measures what the customer and the TMS see. |
 
 ---
 

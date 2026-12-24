@@ -107,12 +107,11 @@ STOP_PHRASES = [
 
 
 @pytest.mark.parametrize("text", STOP_PHRASES)
-def test_stop_phrases_apply_only_in_the_address_flow(rules, text):
-    # DEV-005: elsewhere the LLM reads them.
-    assert check(rules, text, Flow.ADDRESS) == Stop()
+def test_stop_phrases_opt_out_in_every_flow(rules, text):
+    # In code, so that an opt-out does not depend on the model answering (gold CONV242).
     assert not rules.is_exact_stop(text)
-    for flow in (Flow.RESCHEDULE, Flow.PREPAID, Flow.REFUSAL, Flow.CANCEL):
-        assert check(rules, text, flow) == NeedsLLM()
+    for flow in Flow:
+        assert check(rules, text, flow) == Stop()
 
 
 # A false STOP opts a customer out for good, so these matter most.

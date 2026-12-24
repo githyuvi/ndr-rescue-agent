@@ -366,7 +366,9 @@ def stop_decision(ctx: TurnContext) -> Decision:
     if conv.state is State.STOPPING or stopped:
         return Decision()
     t = _Turn(ctx)
-    t.set(state=State.STOPPING, stop_plan=StopPlan(created_at=ctx.now))
+    pending = [a for a in Action if a is not Action.OPT_OUT and ctx.writes.active(a)]
+    awaiting = [ctx.writes.by_action[a].id for a in pending]
+    t.set(state=State.STOPPING, stop_plan=StopPlan(created_at=ctx.now, awaiting=awaiting))
     t.update(proposal=None)
     t.suppress = True
     t.kind = "stop_confirm"
@@ -414,7 +416,7 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
                 t.say("decline_discount")
                 _FLOWS[t.flow](t, Schedule(day, slot), obs)
             else:
-                t.ask_again("decline_discount")
+                _decline_discount(t)
         case OffTopic():
             t.ask_again("steer_back")
         case NonText():
@@ -430,6 +432,20 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
         case _:
             _FLOWS[t.flow](t, sig, obs)
     return t.done()
+
+
+def _decline_discount(t: _Turn) -> None:
+    """Refuse, and offer a re-attempt or a return (requirements §3). A day question already offers the
+    re-attempt; where the question was about payment or the reason, the options replace it."""
+    question = t.current_question()
+    if question not in (Question.ACCEPTANCE, Question.REASON, Question.OPTIONS):
+        t.ask_again("decline_discount")
+        return
+    t.say("decline_discount")
+    if not t.count_try(question):
+        fixes = (("reattempt", t.allowed("reattempt")), ("prepaid", _can_prepay(t)))
+        options = (*(name for name, open_ in fixes if open_), "cancel")
+        t.ask(Question.OPTIONS, "refusal_options", options=options)
 
 
 def _ask_current(t: _Turn, prefix: str) -> None:

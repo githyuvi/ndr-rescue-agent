@@ -1,16 +1,21 @@
-"""Command line tasks: ``python -m app.cli migrate``, ``seed-brands`` or ``seed-demo-users``."""
+"""Command line tasks: ``python -m app.cli migrate``, ``seed-brands``, ``seed-demo-users`` or
+``purge-raw-pii --before YYYY-MM-DD [--apply]``."""
 
 import argparse
 import asyncio
 import sys
+from datetime import date, datetime, time
 
 from app.api.auth import hash_password
 from app.config import load_settings
+from app.core.clock import IST, SystemClock, today_ist
+from app.core.crypto import Crypto
 from app.core.errors import AppError, ConfigError
 from app.db.migrate import migrate
 from app.db.pool import Database, connect_dedicated
 from app.db.repos.access import UserRepo
 from app.domain.brands import seed_brands
+from app.jobs.purge import Purger
 
 
 async def _migrate() -> None:
@@ -52,6 +57,25 @@ async def _seed_demo_users() -> None:
     print(f"demo users: {', '.join(u[0] for u in DEMO_USERS)} (demo only)")
 
 
+async def _purge_raw_pii(before: date, apply: bool) -> None:
+    """SD-26. The date is the pilot end plus 30 days (open item R-01), so there is no default."""
+    if before > today_ist(SystemClock()):
+        raise ConfigError("--before must not be in the future")
+    settings = load_settings()
+    crypto = Crypto(settings.require("pii_encryption_key"))
+    db = await Database.connect(settings.require("database_url"))
+    try:
+        report = await Purger(db, crypto).run(datetime.combine(before, time(), IST), apply=apply)
+    finally:
+        await db.close()
+    changed = "purged" if apply else "would purge (dry run, nothing was changed; add --apply)"
+    print(
+        f"{changed}: messages {report.messages}, drafts {report.drafts}, write payloads {report.writes}, "
+        f"NDR addresses {report.ndrs}, contacts {report.contacts}; "
+        f"stale conversations {report.conversations}, skipped as still in use {report.skipped_busy}"
+    )
+
+
 COMMANDS = {
     "migrate": _migrate,
     "seed-brands": _seed_brands,
@@ -61,10 +85,18 @@ COMMANDS = {
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
-    parser.add_argument("command", choices=sorted(COMMANDS))
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in sorted(COMMANDS):
+        commands.add_parser(name)
+    purge = commands.add_parser("purge-raw-pii", help="mask or delete old raw customer data (SD-26)")
+    purge.add_argument("--before", type=date.fromisoformat, required=True, help="YYYY-MM-DD, IST")
+    purge.add_argument("--apply", action="store_true", help="change the data; without it only count")
     args = parser.parse_args(argv)
     try:
-        asyncio.run(COMMANDS[args.command]())
+        if args.command == "purge-raw-pii":
+            asyncio.run(_purge_raw_pii(args.before, args.apply))
+        else:
+            asyncio.run(COMMANDS[args.command]())
     except AppError as exc:
         sys.exit(f"error: {exc.message}")
 

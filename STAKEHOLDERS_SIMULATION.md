@@ -51,6 +51,11 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-41 | STOP only opts the customer out | Ops Head | Decided |
 | SD-42 | An insult after a booking, or while one is being made | NDR Desk Lead | Proposed |
 | SD-43 | STOP on a second shipment of a customer who has already opted out | Ops Head | Proposed |
+| SD-44 | What "contacted within 30 minutes" is measured against | NDR Desk Lead | Proposed |
+| SD-45 | Guessing of chat sign-in by phone number | Ops Head | Proposed |
+| SD-46 | STOP while a confirmed booking is still being made | Ops Head | Decided |
+| SD-47 | Discount ask while an address is being collected | Ops Head | Proposed |
+| SD-48 | Scope and date of the raw PII purge | Ops Head | Proposed |
 
 ---
 
@@ -438,3 +443,30 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (b) before any public deployment; (a) is acceptable for a local demo.
 - **Decision (stakeholder reply):** Pending.
 - **Applied in:** no limit is built (`app/api/chat.py`).
+
+### SD-46: STOP while a confirmed booking is still being made
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** A customer confirms a re-attempt, the write is still pending, then they send STOP. What happens to the booking?
+- **Context and evidence:** As first built, the opt-out is sent first, the TMS refuses the re-attempt with `409 OPTED_OUT`, and the conversation closes as `opted_out` without `needs_ops`. The fault soak hit this 32 times. SD-41 covers a booking already made, not one being made.
+- **Options:** (a) send the pending booking or fix first, then the opt-out; no extra customer message; (b) keep the order and flag the desk; (c) keep as built.
+- **Recommendation:** (a). The customer confirmed the booking before opting out, and STOP still ends all messages.
+- **Decision (stakeholder reply):** Accepted (a): send the pending booking first (2026-12-24).
+- **Applied in:** `_advance_stop` in `app/conversation/turn_service.py`, LLD 05 §3.6. If the pending write fails anyway, the desk is flagged (`stop_write_failed`).
+
+### SD-47: Discount ask while an address is being collected
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** Should the refusal of a discount in the address flow also offer a return?
+- **Context and evidence:** The other flows now list the allowed fixes (DEV-030); the address flow declines and asks for the address again. No gold case covers it.
+- **Options:** (a) keep as is; (b) offer a return as well.
+- **Recommendation:** (a). Asking for the address is already the fix for that shipment.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** built as (a).
+
+### SD-48: Scope and date of the raw PII purge
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** When is the purge run, and should free text be deleted instead of masked?
+- **Context and evidence:** SD-26 ties it to the pilot end plus 30 days, and the end date is not known. Masking misses names such as a neighbour's.
+- **Options:** (a) mask, delete address chats (as built); (b) delete all customer and desk free text.
+- **Recommendation:** (b), run by hand on the date once the pilot end is fixed.
+- **Decision (stakeholder reply):** Pending.
+- **Applied in:** built as (a); DEV-029.
