@@ -38,6 +38,16 @@ class Tenant:
             self.add(f"FAKE{i:06d}", attempted_at)
         self.replays: dict[str, tuple[int, dict]] = {}
 
+    def insert(self, awb: str, attempted_at: str, position: int) -> None:
+        """A new NDR in the middle of the feed, which is in the order of ``ndrs``."""
+        self.add(awb, attempted_at)
+        self.move(awb, position)
+
+    def move(self, awb: str, position: int) -> None:
+        order = [a for a in self.ndrs if a != awb]
+        order.insert(position, awb)
+        self.ndrs = {a: self.ndrs[a] for a in order}
+
     def add(self, awb: str, attempted_at: str, reason: str = "CUSTOMER_NOT_REACHABLE", **customer) -> dict:
         address = {"line1": "1, Test Lane", "city": "Pune", "pincode": "411021"}
         ndr = {

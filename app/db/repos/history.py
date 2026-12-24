@@ -25,6 +25,10 @@ class TimelineRow(BaseModel):
 
 
 class TimelineRepo:
+    async def knows_awb(self, tx: Tx, awb: str) -> bool:
+        """Whether any tenant has this shipment (console timeline 404)."""
+        return await tx.fetchval("SELECT EXISTS (SELECT 1 FROM shipment WHERE awb = $1)", awb)
+
     async def list_for_awb(
         self, tx: Tx, tenant_ref: str | None, awb: str, *, after_id: int = 0, limit: int = 100
     ) -> list[TimelineRow]:
