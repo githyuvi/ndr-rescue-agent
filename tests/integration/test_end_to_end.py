@@ -25,7 +25,7 @@ from app.tms.client import make_http_client
 
 from .fake_tms import FakeTms
 from .test_chat_api import Reader, open_stream, serving
-from .test_conversation import KEY, OWN, ScriptedProvider
+from .test_conversation import KEY, OWN, ScriptedProvider, bookable_day
 
 PHONE, NAME, LINE1 = "9123456780", "Canary Person", "77 Canary Lane"
 PASSWORD = "demo-only-test-password"
@@ -125,7 +125,7 @@ async def test_from_opener_to_booking_with_live_updates_and_every_endpoint(stack
                     assert detail["first_contact_at"] is not None  # fetching it was first contact
 
                     url = f"/api/chat/threads/{thread}/messages"
-                    say = {"client_message_id": str(uuid4()), "text": "day after tomorrow morning"}
+                    say = {"client_message_id": str(uuid4()), "text": f"{bookable_day(2)} morning"}
                     ok(await chat.post(url, json=say), 202)
                     confirm_back = await next_message(live, events, chat, thread)
                     assert not confirm_back["mine"]
@@ -156,7 +156,7 @@ async def test_from_opener_to_booking_with_live_updates_and_every_endpoint(stack
                     assert events[-1]["event"] == "resync"
             for event in events:
                 seen_types.add(event.get("event", "message"))
-                for canary in (PHONE, NAME, LINE1, "day after tomorrow", confirm_back["text"]):
+                for canary in (PHONE, NAME, LINE1, f"{bookable_day(2)} morning", confirm_back["text"]):
                     assert canary not in str(event)
             assert seen_types == {"message", "resync"}
 
