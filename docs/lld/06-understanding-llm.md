@@ -57,7 +57,7 @@ class UnderstandInput(BaseModel, frozen=True):
 
 class Understanding(BaseModel, frozen=True):
     language: Language
-    intent: Intent           # the 14 values of HLD §4.8
+    intent: Intent           # the 14 values of HLD §4.8, plus callback_request (SD-34)
     schedule: Schedule | None        # {day: DayExpr | None, slot: Slot | None, clock_time: "HH:MM" | None}
     refusal_reason: RefusalReason | None
     confidence: float        # 0..1
@@ -79,7 +79,7 @@ The nested `schedule.day` union is sent flattened, because a flat schema is easi
     "language":   {"enum": ["en","hinglish","hi","ta"]},
     "intent":     {"enum": ["schedule","confirm_yes","confirm_no","accept_prepaid","decline_prepaid",
                             "give_reason","cancel_order","not_ordered","discount_or_refund",
-                            "change_booking","off_topic","abuse","stop","unclear"]},
+                            "change_booking","callback_request","off_topic","abuse","stop","unclear"]},
     "day_kind":   {"enum": ["relative","weekday","calendar","none"]},
     "offset_days":{"type": ["integer","null"]},
     "weekday":    {"enum": ["mon","tue","wed","thu","fri","sat","sun", null]},
@@ -202,7 +202,7 @@ Lexicons live in `app/understanding/lexicons/<name>.<lang>.txt`, one phrase per 
 
 `CallbackRequest` (SD-34): the whole message is an opt-out phrase plus a "call me" phrase (`callback.*`, `callback_filler.*`), checked in every flow after `abuse`. It hands the conversation to the desk and does not opt the customer out.
 
-The LLM intents `stop` and `abuse` are a backup for anything these rules miss (Arch §3).
+The LLM intents `stop`, `abuse` and `callback_request` are a backup for anything these rules miss (Arch §3). `callback_request` catches freely phrased "call me instead" messages, which also go to the desk and are not an opt-out (SD-34).
 
 ### 3.4 PII masking
 
