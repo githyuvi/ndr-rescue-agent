@@ -685,6 +685,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - Rewrote Setup as seven numbered steps, checked against `.env.example` and the scripts
 - Moved the test commands and other notes into new "Tests" and "More details" sections
+- Artifacts: PR #14
 
 ### AI Decisions / Recommendations
 
@@ -715,6 +716,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Added migration `0003_eval_key.sql`, `EvalKeyRepo`, load and save in the eval API, expiry sweep, tests and docs (DEV-032)
 - Integration tests: 139 passed, 2 failed (`test_end_to_end`, `test_pii_canary`); both also fail on the untouched commit
 - Unit and frontend tests passed
+- Artifacts: PR #14
 
 ### AI Decisions / Recommendations
 
