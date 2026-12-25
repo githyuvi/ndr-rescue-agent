@@ -53,7 +53,7 @@ from app.core.enums import (
 )
 from app.core.records import ConversationChanges, StopPlan, TimelineSpec
 from app.core.replies import ReplyKind, ReplySpec, TemplateRef
-from app.core.writes import Confirmed, Failed, Pending, Reconciled, RefusalReason, Rejected
+from app.core.writes import Confirmed, Failed, Pending, Reconciled, RefusalReason, Rejected, WriteResult
 from app.domain.address import AddressProposal
 from app.domain.dates import (
     RTO_REASON,
@@ -182,7 +182,7 @@ class _Turn:
         self.timeline.append(TimelineSpec(type, details or None))
 
     def say(self, key: str, **values: Any) -> None:
-        if key in ("abuse_close", "handover_notice", "booking_stands"):
+        if key in ("abuse_close", "handover_notice", "booking_stands", "rto_override"):
             values.setdefault("ops_contact", self.ctx.brand.ops_contact)
         self.parts.append(TemplateRef(key, values))
 
@@ -508,6 +508,8 @@ def _closed(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
     """D11: after a rescue, a change request is told the booking stands. Otherwise silence."""
     if ctx.conv.outcome not in RESCUED:
         return Decision()
+    if ctx.conv.outcome is Outcome.RESCUED_REATTEMPT:
+        return _after_booking(ctx, sig)
     new_address = (
         isinstance(sig, AddressGiven)
         and ctx.conv.outcome is Outcome.RESCUED_ADDRESS
@@ -520,6 +522,36 @@ def _closed(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
     t.say("booking_stands")
     t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
     return t.done()
+
+
+# After a booked re-attempt, anything the customer asks for is a request for ops.
+_REQUESTS = (ChangeBooking, Cancel, Schedule, AddressGiven, Reason, PrepaidAccept)
+
+
+def _after_booking(ctx: TurnContext, sig: Sig) -> Decision:
+    """SD-54: once a re-attempt is booked, the agent still makes a prepaid switch, confirmed first. Every
+    other request goes to ops. The conversation stays CLOSED with ``rescued_reattempt`` throughout."""
+    t = _Turn(ctx)
+    offered = isinstance(t.draft.proposal, PrepaidProposal)
+    if offered:
+        t.update(proposal=None, question=None)
+    match sig:
+        case Yes() if offered:
+            t.write(Action.PAYMENT_MODE, {"mode": "prepaid"})
+        case PrepaidAccept() if _can_prepay(t) and not _prepaid_done(ctx):
+            t.update(proposal=PrepaidProposal(), question=Question.CONFIRM)
+            t.say("confirm_prepaid")
+            t.event(TimelineType.CONFIRM_REQUESTED, kind="prepaid")
+        case No() | PrepaidDecline() if offered:
+            pass  # the booking stands; nothing to say
+        case _ if isinstance(sig, _REQUESTS):
+            t.say("booking_stands")
+            t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
+    return t.done()
+
+
+def _prepaid_done(ctx: TurnContext) -> bool:
+    return ctx.writes.applied(Action.PAYMENT_MODE) or ctx.writes.active(Action.PAYMENT_MODE)
 
 
 # --------------------------------------------------------------------------------------------- flows
@@ -769,7 +801,7 @@ _FLOWS = {
 # --------------------------------------------------------------------------------------- the ledger
 
 
-def decide_refused(ctx: TurnContext, reason: RefusalReason) -> Decision:
+def decide_refused(ctx: TurnContext, reason: RefusalReason, action: Action | None = None) -> Decision:
     """The ledger would not take the write (LLD 05 §4)."""
     t = _Turn(ctx)
     t.update(proposal=None)
@@ -779,6 +811,8 @@ def decide_refused(ctx: TurnContext, reason: RefusalReason) -> Decision:
             t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
             t.close(Outcome.RESCUED_REATTEMPT)
         case "AFTER_RTO":
+            if action is Action.REATTEMPT:  # SD-53: the customer asked for a delivery
+                t.say("rto_override")
             t.close(Outcome.RTO)
         case _:
             t.handover(HandoverReason.WRITE_UNRESOLVED)
@@ -812,6 +846,9 @@ def _after(t: _Turn, settled: SettledWrite, live: bool) -> None:
     action, result = settled.action, settled.result
     waiting = t.state is State.WRITING
     human = settled.source == "human"
+    if action is Action.PAYMENT_MODE and t.ctx.conv.outcome is Outcome.RESCUED_REATTEMPT:
+        _prepaid_after_booking(t, result, human, live)
+        return
     match result:
         case Confirmed() | Reconciled():
             if action is Action.OPT_OUT:
@@ -854,10 +891,35 @@ def _after(t: _Turn, settled: SettledWrite, live: bool) -> None:
             t.update(address=address, proposal=None)
             if not t.count_try(Question.PINCODE):
                 t.ask(Question.PINCODE, "pincode_not_serviceable")
+        case Rejected(code="AFTER_RTO") if action is Action.REATTEMPT and not human:
+            t.say("rto_override")  # SD-53: an RTO from the TMS side overrode the booking
+            t.update(proposal=None)
+            t.close(Outcome.RTO)
         case Rejected() | Failed():
             t.handover(HandoverReason.WRITE_UNRESOLVED)
         case _:
             raise NoTransition(f"no rule for a write result of {action}")
+
+
+def _prepaid_after_booking(t: _Turn, result: WriteResult, human: bool, live: bool) -> None:
+    """SD-54: the outcome stays ``rescued_reattempt``; a switch that does not go through goes to ops."""
+    match result:
+        case Confirmed() | Reconciled():
+            t.say("prepaid_switched")
+            t.set(state=State.CLOSED)
+        case Pending() if live:
+            t.set(state=State.WRITING)
+            t.say("write_pending_notice")
+        case Rejected(code="OPTED_OUT"):
+            t.suppress = True
+            t.needs_ops("tms_opted_out")
+            t.set(state=State.CLOSED)
+        case _ if human and t.state is not State.WRITING:
+            return
+        case _:
+            t.needs_ops(HandoverReason.WRITE_UNRESOLVED.value)
+            t.set(state=State.CLOSED)
+            t.say("handover_notice")
 
 
 __all__ = [

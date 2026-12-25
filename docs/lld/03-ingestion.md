@@ -211,7 +211,7 @@ confirm closures:
 
 While the cursor is not trusted, the cursor tick still runs: it costs little and still finds NDRs at the end of the feed.
 
-The closure check leaves out NDRs whose conversation is `CLOSED`. Such an NDR therefore keeps `tms_status = 'open'` in `ndr_event` (unless our own `reattempt` or `rto` write closed it) and is counted in `known_open` (README §10, ingestion-2).
+The closure check leaves out NDRs whose conversation is `CLOSED`. Such an NDR therefore keeps `tms_status = 'open'` in `ndr_event` (unless our own `reattempt` or `rto` write closed it) and is counted in `known_open`, which must match the TMS feed's total. `tms_status` stays a mirror of the TMS; closing the conversation sets `handled_by_us = true` instead, and an open-NDR count for people is `tms_status = 'open' AND NOT handled_by_us` (SD-55).
 
 ### 3.6 Store a page (one transaction)
 
@@ -248,7 +248,7 @@ If the worker restarts in the middle, the baseline runs again from page 1. That 
 
 `NdrUpserter.mark_closed` sets `tms_status = 'closed'` and `closed_seen_at` (`NdrRepo.mark_closed`, only if it was open). If the NDR has an active conversation, it enqueues `ndr_closed` (priority 3, due now, `dedupe_key = ndr_closed:<conversation_id>`). The handler calls `TurnService.on_ndr_closed` (05 §3.10), which decides between closing with `closed_in_tms` and reconciling an in-flight write.
 
-Write-back also closes the NDR when it settles an applied `reattempt` or `rto` (08 §3.3), because those leave the open feed [Obs]. It calls `NdrRepo.mark_closed` directly, with no `ndr_closed` job: write-back has already told the conversation. An applied `reattempt`, `address` or `payment_mode` write sets `handled_by_us = true`. Address and prepaid writes leave the NDR open (SD-10, SD-11).
+Write-back also closes the NDR when it settles an applied `reattempt` or `rto` (08 §3.3), because those leave the open feed [Obs]. It calls `NdrRepo.mark_closed` directly, with no `ndr_closed` job: write-back has already told the conversation. An applied `reattempt`, `address` or `payment_mode` write sets `handled_by_us = true`, and so does every close of the conversation but `closed_in_tms` (SD-55). Address and prepaid writes leave the NDR open (SD-10, SD-11).
 
 ### 3.9 TMS webhook receiver
 

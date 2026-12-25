@@ -191,7 +191,7 @@ Demo-only accounts with fake credentials.
 | Requirements doc (`PROJECT_REQUIREMENTS.md`) | ✅ | Drafted; needs checking against the original brief |
 | M1 Discovery note (`docs/discovery.md`) | ✅ | Cut to the five required sections after first draft ran past 2 pages; remaining open items listed in its §6 |
 | Architecture (`ARCHITECTURE.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25 (code is the source of truth): web chat channel behind a provider-neutral interface (SD-16), Python + FastAPI, PostgreSQL 18, DeepSeek `deepseek-flash` with USD costs (SD-49); open questions in §14 |
-| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-52 all decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
+| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-56 all decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
 | High-level design (`docs/hld/HLD.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25: process placement, state machines, data flows, API contracts (web chat, console, eval hooks), NFR budgets, 10x analysis; open questions in §7 |
 | Low-level design (`docs/lld/`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25. Index plus 10 module files: schema and purge, TMS client and limiter, ingestion, jobs, conversation engine, understanding and LLM gateway, domain rules, write-back, customer channels, HTTP API, frontend routes and eval harness; open questions in the index §10 |
 | WhatsApp Cloud API onboarding | ⬜ | Dropped by the project owner (2026-12-24): the customer channel is a web chat (SD-16) |
@@ -203,10 +203,10 @@ Demo-only accounts with fake credentials.
 | Phase 04: LLM gateway | ✅ | DeepSeek checked with synthetic messages; accuracy on hard messages unmeasured |
 | Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
 | Phase 06: channels and outbound | ✅ | Web chat and eval providers, templates in 4 languages, send gate; wording awaits native-speaker review ([list](docs/wording-review.md)) |
-| Phase 07: conversation engine | ✅ | All five reason flows, STOP, reminder and handover, desk actions; tested with a fake TMS and a scripted model |
+| Phase 07: conversation engine | ✅ | All five reason flows, STOP, reminder and handover, desk actions; after a booked re-attempt only a prepaid switch stays with the agent (SD-54); the customer is told when a TMS-side RTO overrides a re-attempt (SD-53); tested with a fake TMS and a scripted model |
 | Phase 08: web process and eval hooks | ✅ | `/api/eval/*`, health; checked with `curl` against a fake TMS |
 | Phase 09: ingestion and worker | ✅ | Polling, baseline, sweep, closure, webhook, worker; live baseline of 2000 sandbox NDRs with no 429 |
-| Phase 10: console and chat API | ✅ | Ops login, conversations, takeover, desk actions, chat, live updates, metrics, brands |
+| Phase 10: console and chat API | ✅ | Ops login (no lockout, SD-56), conversations, takeover, desk actions (no desk RTO while a re-attempt is pending, SD-53), chat, live updates, metrics with the open-NDR count (SD-55), brands |
 | Phase 11: frontend | ✅ | Customer chat and ops console; walked through in Chrome with [screenshots](docs/development/screenshots/); Safari not checked |
 | Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | Phase 13: per-model LLM modules, USD costs | ✅ | Each model has its own completion, usage, errors, retry, prompt, limits and pricing modules; costs are USD ranges; target $0.111 per rescue |
@@ -249,4 +249,5 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; human reviewed and approved |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; human reviewed and approved |
 | 2026-12-25 | Claude Code / Opus 4.8 | Stress-test skill: black-box API attack team (ACT-030) | Human specified the design and decided SD-51/52; AI built; human reviewed and approved |
-| 2026-12-25 | Claude Code / Opus 5.5 | Reconcile ARCHITECTURE, HLD, LLD and deviations with the code (ACT-031) | Human set code as the source of truth, chose how to treat deviations, SDs and the log; AI reconciled; review TBD |
+| 2026-12-25 | Claude Code / Opus 5.5 | Reconcile ARCHITECTURE, HLD, LLD and deviations with the code (ACT-031) | Human set code as the source of truth, chose how to treat deviations, SDs and the log; AI reconciled; human reviewed |
+| 2026-12-26 | Claude Code / Opus 5.5 | Post-booking rules, desk RTO block, open-NDR count, pincode cache per tenant, no login lockout (ACT-032) | Human decided SD-53 to SD-56, the cache key and the open-NDR count; AI explained, researched PII tools, built and tested; human reviewed |

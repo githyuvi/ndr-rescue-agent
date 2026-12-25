@@ -62,6 +62,7 @@ TEMPLATE_PARAMS: dict[str, tuple[str, ...]] = {
     "abuse_close": ("ops_contact",),
     "handover_notice": ("ops_contact",),
     "booking_stands": ("ops_contact",),
+    "rto_override": ("ops_contact",),
     FALLBACK: (),
 }
 

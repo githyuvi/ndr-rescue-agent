@@ -220,7 +220,9 @@ async def test_pincode_check_uses_the_real_cache(factory, fake, clock, db):
     tms, cache = factory.own(), PincodeCacheRepo()
 
     async def check(pin):
-        return await check_pincode(pin, tms=tms, cache=cache, db=db, deadline=soon(clock))
+        return await check_pincode(
+            pin, tenant_ref="t-own", tms=tms, cache=cache, db=db, deadline=soon(clock)
+        )
 
     assert await check("41102") == BadFormat("too_short")
     assert fake.requests == []
