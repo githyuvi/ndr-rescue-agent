@@ -1,67 +1,100 @@
 # LLD 04: Jobs, timers, heartbeat and maintenance
 
-Implements HLD §3.5 (F5 timers), §2.3 (job runner placement, heartbeat) and T4 (guard on fire, no cancellation). The queue lives in PostgreSQL (`job`, 01 §1.6) [Arch].
+Implements HLD §3.5 (F5 timers), §2.3 (job runner placement, heartbeat) and T4 (guard on fire, no cancellation). The queue lives in PostgreSQL (`job`, 01 §1.6) [Arch]. Code: `app/jobs/` (`queue.py`, `runner.py`, `handlers.py`, `maintenance.py`, `heartbeat.py`, `monitor.py`) and `app/db/repos/jobs.py`.
 
 ## 1. Data structures
 
 ### 1.1 Job kinds
 
-| Kind | Created by | Priority | Due | Handler calls | Guard on fire | Max attempts |
-|---|---|---|---|---|---|---|
-| `process_inbound` | Inbound router, for a web chat message (09 §3.5) | 0 | now | `TurnService.handle_inbound` | Message not processed yet | 8 |
-| `send_message` | Gate, after a retryable send error (09 §3.3) | 0 | backoff | `OutboundGate.send(message_id)` | Message still `queued` | 6 |
-| `write_settled` | Write-back, when a background retry settles (08 §3.4) | 1 | now | `TurnService.on_write_settled` | Conversation still `WRITING` or `STOPPING` | 8 |
-| `stop_plan` | STOP turn (05 §3.6) | 1 | now, then +30 s while waiting | `TurnService.advance_stop_plan` | `state = STOPPING` | 30 |
-| `write_retry` | Write-back (08 §3.3) | 1 | first attempt + 1, 5, 15, 60 min | `WriteBack.resume(write_id)` | Write still `pending` and `next_retry_at` not null | 2 per round |
-| `first_contact` | Ingestion (03 §3.6) | 2 new, 4 backlog | now, `sort_at` = deadline | `TurnService.start` | `state = NEW`, agent mode | 6 |
-| `ndr_closed` | Ingestion (03 §3.8) | 3 | now | `TurnService.on_ndr_closed` | Conversation not `CLOSED` | 8 |
-| `reminder` | `TurnService.start` (D2) | 3 | opener send + `NO_REPLY_REMINDER_DELAY` (12 h), or `EVAL_NO_REPLY_DELAY` (5 m) for eval [SD-12, T17] | `TurnService.on_timer(REMINDER)` | §3.3 | 6 |
-| `handover` | Reminder sent | 3 | reminder + `NO_REPLY_HANDOVER_DELAY`, or the eval delay | `TurnService.on_timer(HANDOVER)` | §3.3 | 6 |
+| Kind | Created by | Priority | Due | Handler calls | Guard on fire | Max attempts | Dedupe key |
+|---|---|---|---|---|---|---|---|
+| `process_inbound` | Inbound router, for a web chat message (09 §3.5) | 0 | now | `TurnService.handle_inbound` | Message not processed yet (05 §3.3) | 8 | `inbound:<message_id>` |
+| `send_message` | Gate, after a retryable send error (09 §3.3); the stale-message sweep (§3.5) | 0 | now + 2 s; now for the sweep | `OutboundGate.send(message_id)` | Message still `queued` (the gate returns at once otherwise) | 6 | `send:<message_id>` |
+| `write_settled` | Write-back, in the transaction that settles a write on our own key (08 §3.3) | 1 | now for a background write; now + 90 s for an inline one | `TurnService.on_write_settled` | Conversation still `WRITING` or `STOPPING` | 8 | `write_settled:<write_id>` |
+| `stop_plan` | STOP turn (05 §3.6), not for eval conversations | 1 | now; again 30 s later while the plan is in flight | `TurnService.advance_stop_plan` | `state = STOPPING` (05 §3.6) | 30 | `stop_plan:<conversation_id>` |
+| `write_retry` | Write-back (08 §3.2), and write recovery (§3.5) | 1 | first attempt + 1, 5, 15, 60 min | `WriteBack.resume(write_id)` | Write still unsettled (08 §3.4) | 2 per round | `write_retry:<write_id>:<round>` |
+| `first_contact` | Ingestion (03 §3.6) | 2 new, 4 backlog | now, `sort_at` = first-contact deadline | `TurnService.start` | `state = NEW` and agent mode (05 §3.2) | 6 | `first_contact:<conversation_id>` |
+| `ndr_closed` | Ingestion (03 §3.8) | 3 | now | `TurnService.on_ndr_closed` | Conversation not `CLOSED` or `STOPPING` | 8 | `ndr_closed:<conversation_id>` |
+| `reminder` | `TurnService.start`, with the opener (D2) | 3 | opener commit + `NO_REPLY_REMINDER_DELAY` (12 h), or `EVAL_NO_REPLY_DELAY` (5 min) for eval [SD-12, T17] | `TurnService.on_timer("reminder")` | §3.3 | 6 | `reminder:<conversation_id>` |
+| `handover` | The reminder turn | 3 | reminder + `NO_REPLY_HANDOVER_DELAY` (12 h), or the eval delay | `TurnService.on_timer("handover")` | §3.3 | 6 | `handover:<conversation_id>` |
 
-Lower numbers run first. Inside one priority, jobs run in `sort_at` order. For `first_contact` that is "new NDRs first, then by deadline" [Arch §4.1].
+Lower numbers run first. Inside one priority, jobs run in `sort_at` order, then by id. `sort_at` is `due_at` unless the creator sets it. For `first_contact` that is "new NDRs first, then by deadline" [Arch §4.1].
 
 ### 1.2 Python types
 
 ```python
 class JobKind(StrEnum): PROCESS_INBOUND; SEND_MESSAGE; WRITE_SETTLED; STOP_PLAN; WRITE_RETRY
-                        FIRST_CONTACT; NDR_CLOSED; REMINDER; HANDOVER
+                        FIRST_CONTACT; NDR_CLOSED; REMINDER; HANDOVER      # app/core/enums.py
 
-@dataclass(frozen=True)
+@dataclass(frozen=True)          # app/core/records.py
 class NewJob:
     kind: JobKind; priority: int; due_at: datetime; sort_at: datetime | None = None
     conversation_id: str | None = None; write_id: str | None = None; message_id: str | None = None
     dedupe_key: str | None = None; max_attempts: int = 8
 
-class Requeue(Exception):
+class Requeue(Exception):        # app/jobs/queue.py
     """Raised by a handler to run again later without counting an attempt (for example, lease busy)."""
     def __init__(self, delay_s: float) -> None: ...
 
-class Handler(Protocol):
+class Handler(Protocol):         # app/jobs/runner.py
     async def __call__(self, job: JobRow) -> None: ...   # returns normally = done
+
+class NoHandler(Exception): ...  # a kind nobody registered: retried, then dead with an alert
 ```
 
 ## 2. Method signatures
 
 ```python
-class JobQueue:
-    async def enqueue(self, tx: Tx, job: NewJob) -> int | None: ...
-        """INSERT … ON CONFLICT (dedupe_key) WHERE active DO NOTHING; then pg_notify('job_ready', kind).
-        Returns None when an active job with the same dedupe_key exists."""
-    async def claim(self, worker_id: str, lock_s: int = 90) -> JobRow | None: ...
-    async def complete(self, job_id: int) -> None: ...
-    async def fail(self, job_id: int, error: BaseException) -> None: ...   # retry with backoff or mark dead
-    async def requeue(self, job_id: int, delay_s: float) -> None: ...      # attempts unchanged
+class JobRepo:                   # app/db/repos/jobs.py
+    async def insert(self, tx, job: NewJob) -> int | None: ...   # None: an active job has the dedupe_key
+    async def claim(self, tx, worker_id: str, lock_s: float = 90) -> JobRow | None: ...   # adds the attempt
+    async def kill_exhausted(self, tx) -> list[JobRow]: ...      # lost their worker with no attempt left
+    async def complete(self, tx, job_id: int, worker_id: str) -> bool: ...
+    async def fail(self, tx, job_id: int, worker_id: str, *, delay_s: float, last_error: str) -> JobRow | None: ...
+    async def requeue(self, tx, job_id: int, worker_id: str, delay_s: float) -> bool: ...   # takes the attempt back
+    async def delete_done(self, tx, older_than_days: int = 7) -> int: ...
+    async def died_since(self, tx, hours: int = 24) -> int: ...
+    async def count_dead(self, tx, dedupe_key: str) -> int: ...
 
-class JobRunner:
+class JobQueue:                  # app/jobs/queue.py
+    def __init__(self, db: Database, recorder: Recorder, *, rng: random.Random | None = None) -> None: ...
+    async def enqueue(self, tx: Tx, job: NewJob) -> int | None: ...
+        """JobRepo.insert, then NOTIFY job_ready with the kind (heard after the commit)."""
+    async def claim(self, worker_id: str, lock_s: float = 90) -> JobRow | None: ...
+        """In one transaction: kill exhausted jobs (alerting each), then claim."""
+    async def complete(self, job: JobRow) -> None: ...
+    async def fail(self, job: JobRow, error: BaseException) -> None: ...   # backoff, or dead + jobs_dead
+    async def requeue(self, job: JobRow, delay_s: float) -> None: ...
+
+def job_backoff(attempts: int, rng: random.Random) -> float: ...   # §3.2
+def error_label(error: BaseException) -> str: ...                  # "ClassName:CODE" or "ClassName"
+
+class JobRunner:                 # app/jobs/runner.py
     def __init__(self, queue: JobQueue, handlers: Mapping[JobKind, Handler], *, concurrency: int = 8,
-                 clock: Clock) -> None: ...
+                 timeout_s: float = 75, poll_s: float = 1) -> None: ...   # timeout_s must be below the lock
+    async def run(self, stop: asyncio.Event) -> None: ...   # returns once stop is set and handlers finished
+    async def run_one(self) -> bool: ...                    # claim and run one due job; False if none
+
+# app/jobs/handlers.py: the worker builds one dict[JobKind, Handler]
+def register_write_handlers(handlers, *, db, writeback, listener) -> None: ...   # write_retry, write_settled
+def register_send_handler(handlers, *, gate) -> None: ...                         # send_message
+def register_conversation_handlers(handlers, *, turns, clock) -> None: ...        # the six turn kinds
+def stale_send_sweep(db, queue, clock, *, recorder=None) -> Sweep: ...            # §3.5
+
+class Heartbeat:                 # app/jobs/heartbeat.py
+    def __init__(self, db: Database, clock: Clock, *, interval_s: float = 15) -> None: ...
+    async def run(self, role: Literal["web", "worker"], stop: asyncio.Event) -> None: ...
+
+class WorkerMonitor:             # app/jobs/monitor.py, in the web process
+    def __init__(self, db, recorder, clock, *, interval_s: float = 30, stale_after_s: float = 60) -> None: ...
     async def run(self, stop: asyncio.Event) -> None: ...
 
-class Heartbeat:
-    async def run(self, role: Literal["web", "worker"], stop: asyncio.Event) -> None: ...   # every 15 s
-
-class Maintenance:
-    async def run(self, stop: asyncio.Event) -> None: ...     # worker, every 10 min
+class Maintenance:               # app/jobs/maintenance.py, in the worker
+    def __init__(self, db, recorder, writeback: WriteBack, *, extra: Sequence[Sweep] = (),
+                 interval_s: float = 600) -> None: ...
+    async def run_once(self) -> None: ...
+    async def run(self, stop: asyncio.Event) -> None: ...   # once at start-up, then every 10 min
+def housekeeping_sweep(db, clock) -> Sweep: ...              # §3.7
 ```
 
 ## 3. Algorithms
@@ -69,120 +102,156 @@ class Maintenance:
 ### 3.1 Claim
 
 ```sql
-UPDATE job SET status = 'running', locked_by = $1, locked_until = now() + make_interval(secs => $2)
+-- kill_exhausted, in the same transaction first:
+UPDATE job SET status = 'dead', finished_at = now(), locked_by = NULL, locked_until = NULL
+ WHERE status = 'running' AND locked_until < now() AND attempts >= max_attempts RETURNING *;
+
+-- claim:
+UPDATE job SET status = 'running', locked_by = $1, attempts = attempts + 1,
+               locked_until = now() + make_interval(secs => $2)
  WHERE id = (
    SELECT id FROM job
     WHERE (status = 'queued' AND due_at <= now())
-       OR (status = 'running' AND locked_until < now())     -- a worker died mid-job
-    ORDER BY priority, sort_at
+       OR (status = 'running' AND locked_until < now() AND attempts < max_attempts)   -- a worker died mid-job
+    ORDER BY priority, sort_at, id
     FOR UPDATE SKIP LOCKED
     LIMIT 1)
 RETURNING *;
 ```
 
-A job taken back from a dead worker keeps its `attempts`. The runner adds 1 when the new run starts, so a job that crashes the process every time still reaches `max_attempts` and stops.
+`claim` adds the attempt, so the count survives a crash: a job that crashes the process every time still reaches `max_attempts`, and `kill_exhausted` then marks it `dead` and raises `jobs_dead` for it. `requeue` takes the attempt back. `complete`, `fail` and `requeue` only act while the job is still `running` and locked by this worker.
 
 ### 3.2 Runner loop
 
 ```text
 run(stop):
-  listen on 'job_ready' with a dedicated connection
-  start `concurrency` slot tasks:
+  LISTEN job_ready on a dedicated connection (wakes the slots)
+  start `concurrency` (8) slot tasks:
     loop until stop:
-      job = queue.claim(worker_id)
-      if job is None: wait for a NOTIFY or 1 s, whichever comes first   # fallback poll [Prop]
-      else:
-        attempts += 1
-        try: await asyncio.wait_for(handler(job), timeout=75)          # below the 90 s lock
-             queue.complete(job.id)
-        except Requeue as r: queue.requeue(job.id, r.delay_s)
-        except Exception as e:
-             queue.fail(job.id, e)       # due_at = now + min(300, 2^attempts) s with jitter;
-                                         # dead at max_attempts, then alert jobs_dead with {kind, job_id}
+      clear the wake flag                           # before the claim, so a NOTIFY during it is not lost
+      try: ran = run_one(); pause = 1 s
+      except (the database is away): log job.runner_error; wait pause; pause = min(2 × pause, 30 s)
+      if not ran: wait for a NOTIFY or 1 s, whichever comes first     # fallback poll
+
+run_one():
+  job = queue.claim(worker_id)                      # worker_id = "<pid>-<random hex>"
+  if job is None: return False
+  try:   await asyncio.wait_for(handlers[job.kind](job), timeout=75 s)  # below the 90 s lock; NoHandler if missing
+  except Requeue as r: queue.requeue(job, r.delay_s)
+  except Exception as e: queue.fail(job, e)
+  else:  queue.complete(job)
+  return True
+
+queue.fail(job, e):
+  log job.failed {job_id, kind, attempt, code = error_label(e)}
+  due_at = now + job_backoff(attempts); last_error = error_label(e)
+  status = dead if attempts >= max_attempts else queued; if dead: alert jobs_dead {kind, job_id}
+
+job_backoff(attempts) = uniform(c/2, c), c = min(300 s, 2^min(attempts, 16) s)
 ```
 
 Each handler is idempotent and checks its guard first. A job that runs twice (after a crash, or after a lock expires while the handler is still running) therefore does no harm. Writes are covered by idempotency keys and the ledger. Messages are at least once (T19).
 
+The handlers (`app/jobs/handlers.py`):
+
+| Kind | Handler |
+|---|---|
+| `write_retry` | `writeback.resume(job.write_id)` |
+| `write_settled` | Reads the conversation; calls `turns.on_write_settled` only if it is `WRITING` or `STOPPING` |
+| `send_message` | `gate.send(job.message_id)`; a `Deferred` result raises `SendDeferred`, so the job backs off and tries again |
+| `process_inbound`, `first_contact`, `stop_plan` | The matching `TurnService` call with a 60 s deadline |
+| `ndr_closed`, `reminder`, `handover` | `turns.on_ndr_closed`, `turns.on_timer("reminder")`, `turns.on_timer("handover")` |
+
+For every turn kind, `ConversationBusy` becomes `Requeue(1 s)`. `stop_plan` raises `Requeue(30 s)` while the conversation is still `STOPPING` after the call, because the opt-out is still in flight.
+
 ### 3.3 Reminder and handover guards (HLD §3.5)
 
+Read fresh under the conversation lease, in `TurnService.on_timer`:
+
 ```text
-reminder guard (all must hold, read fresh under the lease):
-  state in (OPENED,) and mode = agent
-  opener message delivery in (sent, delivered, read)          # D2: armed at send
-  no inbound message since the opener
+silent = conversation.last_inbound_at is null and mode = agent       # the customer has never written
+
+reminder guard (all must hold):
+  silent
+  state = OPENED
   reminder_sent_at is null
   contact not opted out
-→ action: post the reminder to the chat (09), state REMINDED,
+  an opener message has delivery sent, delivered or read              # D2: armed at commit
+→ action: post the `reminder` template to the chat (09), state REMINDED,
           set reminder_sent_at, enqueue handover
 
 handover guard:
-  state = REMINDED and mode = agent
-  no inbound message since the reminder
-→ action: HANDED_OVER(no_reply), needs_ops, no TMS write [Req], no customer message (D3)
+  silent and state = REMINDED
+→ action: HANDED_OVER, outcome handed_over (no_reply), needs_ops (no_reply), timeline HANDED_OVER,
+          no TMS write [Req], no customer message (D3)
 ```
 
 When the customer replies, nothing is cancelled. The guards simply fail when the jobs fire (T4).
 
 ### 3.4 Delay chosen per conversation (T17)
 
-```python
-def no_reply_delays(conv: ConversationRow, s: Settings) -> tuple[timedelta, timedelta]:
-    if conv.channel == "eval":
-        return s.eval_no_reply_delay, s.eval_no_reply_delay        # 5 min each [SD-12]
-    return s.no_reply_reminder_delay, s.no_reply_handover_delay      # 12 h each [SD-12]
-```
+`TurnService._timer_job` picks the delay:
 
-### 3.5 Recovery on start-up
+| Conversation | Reminder | Handover |
+|---|---|---|
+| `channel = eval` | `EVAL_NO_REPLY_DELAY` (5 min) | `EVAL_NO_REPLY_DELAY` (5 min) |
+| any other | `NO_REPLY_REMINDER_DELAY` (12 h) | `NO_REPLY_HANDOVER_DELAY` (12 h) |
 
-When the worker starts:
-1. Jobs left `running` by a dead process are picked up by the claim query once their lock expires.
-2. Outbound messages stuck in `queued` for more than 60 s with no active `send_message` job get one (dedupe key `send:<message_id>`). This covers a crash between a commit and a send (D1).
-3. `pending` writes with `next_retry_at` set and no active `write_retry` job get one.
+### 3.5 Recovery
 
-Steps 2 and 3 also run every 10 minutes from `Maintenance`, so nothing depends on a restart to recover.
+`Maintenance.run` runs every sweep once at worker start-up and then every 10 minutes, so nothing depends on a restart to recover:
+1. Jobs left `running` by a dead process are picked up by the claim query once their lock expires (§3.1).
+2. **Unsent messages** (`stale_send_sweep`): outbound messages still `queued` after 60 s get a `send_message` job (dedupe `send:<message_id>`). This covers a crash between a commit and a send (D1). After 3 dead `send_message` rounds for one message, the message is marked `failed` with `retries_exhausted` instead, logged as `job.send_given_up`, and the console is notified with `message.created`.
+3. **Writes** (`WriteBack.recover`, 08 §3.4): every unsettled write on our own key (`pending` or `sent`) idle for 90 s with no active `write_retry` job gets one, due at its `next_retry_at` or now.
 
 ### 3.6 Heartbeat and the stale-worker alert
 
-- Each process upserts `process_heartbeat` every 15 s.
-- The web process checks every 30 s. If the newest worker heartbeat is older than 60 s, it raises `worker_stale`. It clears the alert when a fresh heartbeat appears. That keeps the alert within the 2-minute target (HLD §5.1).
+- Each process upserts `process_heartbeat` (`'<role>:<host>:<pid>'`) every 15 s. A failed beat is logged and the loop goes on.
+- The web process (`WorkerMonitor`) checks every 30 s. If the newest worker heartbeat is older than 60 s, it raises `worker_stale` with `{age_s}`. If no worker has ever beaten, it waits 60 s from its own start before raising. It clears the alert when a fresh heartbeat appears. That keeps the alert within the 2-minute target (HLD §5.1).
 - `/readyz` reports `worker_heartbeat_age_s` (10 §3.8).
 
 ### 3.7 Maintenance (worker, every 10 min)
 
-- Delete `done` jobs finished more than 7 days ago, and `rate_window` rows older than 1 day (HLD §5.3).
-- Delete `ops_session` rows past `expires_at`, and `pincode_cache` rows older than 24 h.
-- Run the recovery steps from §3.5.
-- Clear the `jobs_dead` alert when no job has died in the last 24 h.
+Sweeps run in this order; one that fails is logged as `maintenance.failed` and does not stop the others:
+1. Write recovery (§3.5 step 3).
+2. Jobs: delete `done` jobs finished more than 7 days ago; clear the `jobs_dead` alert when no job has died in the last 24 h.
+3. Unsent messages (§3.5 step 2).
+4. Housekeeping: delete `ops_session` and `customer_session` rows past `expires_at`, `rate_window` rows older than 1 day (HLD §5.3), and `pincode_cache` rows older than 24 h.
 
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
 |---|---|---|---|
 | Handler raises | Exception | Retry with exponential backoff up to `max_attempts`, then `dead` and alert `jobs_dead`. `last_error` holds the class name and code only. | Ops sees the alert. The conversation shows up through `needs_ops` where the handler set it. |
-| Lease busy | Handler raises `Requeue(1)` | Re-queued 1 s later, not counted as an attempt | A reply up to a second later |
+| No handler for a kind | `NoHandler` | As a handler error: retried, then `dead` with the alert | Ops sees the alert |
+| Lease busy | `ConversationBusy`, turned into `Requeue(1)` | Re-queued 1 s later, not counted as an attempt | A reply up to a second later |
 | Handler hangs | `wait_for` 75 s | Treated as an exception. The job's lock (90 s) outlives the timeout, so no second worker starts it while the first still runs. | — |
-| Worker crashes mid-job | Lock expires | Claimed again (§3.1). Handlers are idempotent. | Possibly a repeated message (T19) |
-| Duplicate enqueue | `dedupe_key` conflict | Ignored | — |
-| Database down | Claim fails | Slot tasks back off from 1 s to 30 s | Delays everything until it is back |
+| Worker crashes mid-job | Lock expires | Claimed again (§3.1) if attempts are left, otherwise `dead` with the alert. Handlers are idempotent. | Possibly a repeated message (T19) |
+| A message that never sends | 3 dead `send_message` rounds | Marked `failed` (`retries_exhausted`) | The desk sees the failed message |
+| Duplicate enqueue | `dedupe_key` conflict on an active job | Ignored (`enqueue` returns None) | — |
+| Database down | Claim fails | Slot tasks back off from 1 s, doubling, up to 30 s | Delays everything until it is back |
 | A `NOTIFY` is missed | — | 1 s fallback poll | At most 1 s later |
 
 ## 5. Dependencies
 
-- Internal: `app.db` (`JobRepo`), `app.conversation.TurnService`, `app.writeback.WriteBack`, `app.outbound.gate`, `app.recorder`.
+- Internal: `app.db` (`JobRepo`, `MessageRepo`, `ConversationRepo`, `SessionRepo`, `RateRepo`, `PincodeCacheRepo`, `HeartbeatRepo`), `app.conversation.TurnService`, `app.writeback.WriteBack`, `app.outbound.gate`, `app.recorder`.
 - Configuration: `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY`, `EVAL_NO_REPLY_DELAY` (HLD §4.13).
 
 ## 6. Test plan
 
-**Unit**
-- `no_reply_delays` for an eval and a web chat conversation.
-- Backoff of `fail()`: grows, has jitter, caps at 300 s; marks `dead` at `max_attempts`.
+**Unit** (`tests/unit/test_writeback.py`)
+- `job_backoff` grows, has jitter and caps at 300 s; `error_label` holds no message.
 
-**Integration** (PostgreSQL, frozen clock)
-- Ordering: with jobs at priority 2 (deadlines in 10 min and 5 min) and priority 4 (deadline passed), the claim order is 5 min, 10 min, then the backlog job.
+**Integration** (`tests/integration/test_jobs.py`, PostgreSQL, a test clock)
+- Ordering: priority first, then deadline (`sort_at`), then the backlog job.
 - `SKIP LOCKED`: 8 concurrent claimers on 100 jobs; each job runs exactly once.
-- Crash: claim a job, never complete it; after the lock expires another worker runs it; after `max_attempts` crashes it is `dead`.
-- Dedupe: enqueueing `first_contact:<id>` twice creates one job; after it is `done`, a new one can be enqueued.
-- Reminder guard: opener sent, no reply, 12 h pass, so one reminder goes out and a handover job exists. A reply at 11 h means the reminder job does nothing. Two reminder jobs (forced) give one reminder (the gate also checks, 09 §3.3).
-- Eval conversation: the reminder fires after 5 minutes and the handover 5 minutes later, with no message sent at the handover.
-- Recovery: a `queued` outbound message older than 60 s with no job gets a `send_message` job after a restart.
-- Heartbeat: stop the worker; within 90 s `GET /api/alerts` lists `worker_stale`.
+- A NOTIFY wakes the runner.
+- Crash: a dead worker's job runs again, and after `max_attempts` crashes it is `dead`.
+- Dedupe: while a job is active only; after it is `done`, a new one can be enqueued.
+- Failures back off, and a requeue counts no attempt.
+- A hung handler and a missing one are failures.
+
+**Integration elsewhere**
+- Silence gets one reminder, then the desk (`test_conversation.py`, eval delays).
+- A message that never sends is given up; `worker_stale` is raised and cleared (`test_ingestion.py`).
+- Write recovery (`test_writeback.py`).

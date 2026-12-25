@@ -189,14 +189,14 @@ Demo-only accounts with fake credentials.
 | Feature | Status | Notes |
 |---------|--------|-------|
 | Requirements doc (`PROJECT_REQUIREMENTS.md`) | ✅ | Drafted; needs checking against the original brief |
-| M1 Discovery note (`docs/discovery.md`) | ✅ | Cut to the five required sections after first draft ran past 2 pages; open items marked TBD |
-| Architecture (`ARCHITECTURE.md`) | ✅ | Approved by the project owner (2026-12-24). Polling and rate-limiter design revised after two review concerns and the revision approved (2026-12-24); HLD refinements R1–R8 accepted and applied (2026-12-24); customer channel moved from Telegram to WhatsApp Cloud API (SD-16), WhatsApp design not yet reviewed; tech stack (Python + FastAPI, DeepSeek or Gemini) chosen by the project owner (2026-12-24); WhatsApp dropped for a web chat in the same frontend as the console (SD-16), behind a provider-neutral channel interface; open questions listed in §14 |
-| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | 🚧 | SD-01 to SD-26 decided (SD-16 changed to a web chat); SD-27 (opt-in assumed at checkout) and SD-28 (demo allow-list) decided; SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16); SD-30 (script per language) and SD-31 (eval traffic in metrics) decided; how graders see a reminder (Q13) kept open |
-| High-level design (`docs/hld/HLD.md`) | ✅ | Accepted by the project owner (2026-12-24): process placement, state machines, data flows, API contracts, NFR budgets, 10x analysis. Revised for WhatsApp Cloud API (webhook, send contract, templates, 24-hour window, demo allow-list); the WhatsApp parts are not yet reviewed |
-| Low-level design (`docs/lld/`) | 🚧 | Drafted (2026-12-24), revised the same day for the project owner's decisions (web chat instead of WhatsApp, script per language, metrics by channel, DeepSeek or Gemini, plain message text); not yet reviewed. Index plus 10 module files: schema, TMS client and limiter, ingestion, jobs, conversation engine, understanding and LLM gateway, domain rules, write-back, customer channels, HTTP API and frontend routes |
+| M1 Discovery note (`docs/discovery.md`) | ✅ | Cut to the five required sections after first draft ran past 2 pages; remaining open items listed in its §6 |
+| Architecture (`ARCHITECTURE.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25 (code is the source of truth): web chat channel behind a provider-neutral interface (SD-16), Python + FastAPI, PostgreSQL 18, DeepSeek `deepseek-flash` with USD costs (SD-49); open questions in §14 |
+| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-52 all decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
+| High-level design (`docs/hld/HLD.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25: process placement, state machines, data flows, API contracts (web chat, console, eval hooks), NFR budgets, 10x analysis; open questions in §7 |
+| Low-level design (`docs/lld/`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25. Index plus 10 module files: schema and purge, TMS client and limiter, ingestion, jobs, conversation engine, understanding and LLM gateway, domain rules, write-back, customer channels, HTTP API, frontend routes and eval harness; open questions in the index §10 |
 | WhatsApp Cloud API onboarding | ⬜ | Dropped by the project owner (2026-12-24): the customer channel is a web chat (SD-16) |
-| Development plan (`docs/development/MASTER_PLAN.md`) | 🚧 | 13 phases with tests and acceptance criteria, plus `docs/deviations.md`; phases 00–03 approved and built |
-| Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts; Docker files unverified |
+| Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, all built; `docs/deviations.md` lists 32 deviations, all approved and folded into the HLD and LLD (DEV-010 and DEV-012 superseded by later code) |
+| Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts, Docker files |
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
 | Phase 03: TMS client | ✅ | Tested against a fake TMS; the live sandbox was read in phase 09, writes to it are untested |
@@ -222,30 +222,31 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-22 | Claude Code / Sonnet 5.5 | Repo rules and doc skeletons (ACT-001) | AI scaffolded; owner reviewed |
 | 2026-12-23 | Claude / TBD for the draft; Sonnet 5.5 for the revision | Project requirements (ACT-002) | AI drafted and revised from human-supplied content and review points |
 | 2026-12-23 | Claude Code / Sonnet 5.5 | M1 discovery note (ACT-003) | AI wrote; human set mitigations and reviewed |
-| 2026-12-23 | Claude Code / Sonnet 5.5 | pr-create skill (backfilled from git) (ACT-004) | AI co-authored; human direction and review unknown |
+| 2026-12-23 | Claude Code / Sonnet 5.5 | pr-create skill (backfilled from git) (ACT-004) | AI co-authored; human direction unknown; human reviewed and approved |
 | 2026-12-23 | Claude Code / Opus 5.5 | Architecture draft (ACT-005) | AI wrote from human brief; human approved the document |
 | 2026-12-23 | Claude Code / Opus 5.5 | Council review and sandbox experiments (ACT-006) | AI reviewed and experimented; human read every point before deciding |
 | 2026-12-24 | Claude Code / Opus 5.5 | Stakeholder decisions log and doc updates (ACT-007) | Human made every decision; AI recorded and applied them |
 | 2026-12-24 | Claude Code / Sonnet 5.5 | Polling and rate-limiter design fixes (ACT-008) | Human raised concerns; AI revised; human approved |
 | 2026-12-24 | Claude Code / Opus 5.5 | High-level design (ACT-009) | AI wrote; human accepted it |
-| 2026-12-24 | Claude Code / Opus 5.5 | HLD refinements and WhatsApp redesign (ACT-010) | Human changed the channel; AI rewrote; WhatsApp design unreviewed |
+| 2026-12-24 | Claude Code / Opus 5.5 | HLD refinements and WhatsApp redesign (ACT-010) | Human changed the channel; AI rewrote; human reviewed and approved (WhatsApp later dropped) |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | WhatsApp Cloud API onboarding (later dropped) (ACT-011) | AI guided and added config; human role TBD |
-| 2026-12-24 | Claude Code / Opus 5.5 | Low-level design and web chat revision (ACT-012) | Human set stack, channel and scripts; AI designed; review pending |
-| 2026-12-24 | Claude Code / Opus 5.6 | Development plan and deviation log (ACT-013) | Human chose DB; AI checked LLD and planned; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 00–03 built (ACT-014) | Human directed; AI built and tested; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Abuse and callback rules (ACT-015) | Human decided SD-33/34; AI implemented; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 04–06 built (ACT-016) | Human decided SD-32 and approved deviations; AI built; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | STOP opts out only (SD-41) (ACT-017) | Human overrode STOP handling; AI applied it; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 07–08 built (ACT-018) | Human directed; AI built and tested; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 09–10 built (ACT-019) | Human directed; AI built and tested; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 11–12 built (SD-46) (ACT-020) | Human decided SD-46; AI built and tested; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Per-model LLM modules, USD costs (phase 13) (ACT-021) | Human set design rules and approved plan; AI built; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Rename `g1/` to `eval_harness/` (ACT-022) | Human asked and chose the name; AI renamed; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | AI usage log restructure (ACT-023) | Human specified the format; AI migrated; review pending |
-| 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; review pending |
-| 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |
+| 2026-12-24 | Claude Code / Opus 5.5 | Low-level design and web chat revision (ACT-012) | Human set stack, channel and scripts; AI designed; human reviewed and approved |
+| 2026-12-24 | Claude Code / Opus 5.6 | Development plan and deviation log (ACT-013) | Human chose DB; AI checked LLD and planned; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 00–03 built (ACT-014) | Human directed; AI built and tested; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Abuse and callback rules (ACT-015) | Human decided SD-33/34; AI implemented; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 04–06 built (ACT-016) | Human decided SD-32 and approved deviations; AI built; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | STOP opts out only (SD-41) (ACT-017) | Human overrode STOP handling; AI applied it; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 07–08 built (ACT-018) | Human directed; AI built and tested; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 09–10 built (ACT-019) | Human directed; AI built and tested; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Phases 11–12 built (SD-46) (ACT-020) | Human decided SD-46; AI built and tested; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Per-model LLM modules, USD costs (phase 13) (ACT-021) | Human set design rules and approved plan; AI built; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Rename `g1/` to `eval_harness/` (ACT-022) | Human asked and chose the name; AI renamed; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | AI usage log restructure (ACT-023) | Human specified the format; AI migrated; human reviewed and approved |
+| 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; human reviewed and approved |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; human reviewed and approved |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
-| 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; review pending |
-| 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; review pending |
-| 2026-12-25 | Claude Code / Opus 4.8 | Stress-test skill: black-box API attack team (ACT-030) | Human specified the design and decided SD-51/52; AI built; review pending |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; human reviewed and approved |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; human reviewed and approved |
+| 2026-12-25 | Claude Code / Opus 4.8 | Stress-test skill: black-box API attack team (ACT-030) | Human specified the design and decided SD-51/52; AI built; human reviewed and approved |
+| 2026-12-25 | Claude Code / Opus 5.5 | Reconcile ARCHITECTURE, HLD, LLD and deviations with the code (ACT-031) | Human set code as the source of truth, chose how to treat deviations, SDs and the log; AI reconciled; review TBD |
