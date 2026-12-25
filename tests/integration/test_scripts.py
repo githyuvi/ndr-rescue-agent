@@ -37,6 +37,8 @@ def sandbox():
         NDR_PGDATA=str(base / "pgdata"),
         NDR_PGPORT=str(free_port()),
         NDR_SKIP_SYNC="1",
+        NDR_RUN_DIR=str(base / "run"),  # never the developer's own pid files
+        NDR_LOG_DIR=str(base / "logs"),
     )
     yield base, env
     subprocess.run([PG_BIN / "pg_ctl", "-D", base / "pgdata", "-m", "immediate", "stop"], capture_output=True)
@@ -44,7 +46,9 @@ def sandbox():
 
 
 def run(env: dict, *command: str) -> str:
-    result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=90)
+    result = subprocess.run(
+        command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90
+    )
     assert result.returncode == 0, result.stdout + result.stderr
     return result.stdout
 
@@ -83,13 +87,43 @@ def test_setup_twice_changes_nothing_the_second_time(sandbox):
     assert asyncio.run(check_database(url, "select to_regclass('keep_me')::text")) == "keep_me"
 
 
+def test_fresh_flags_delete_only_after_a_yes(sandbox):
+    base, env = sandbox
+    env_file = base / ".env"
+    run(env, "scripts/setup.sh")
+    values = env_values(env_file)
+    url = values["DATABASE_URL"]
+    asyncio.run(check_database(url, "create table keep_me (x int)"))
+    env_file.write_text(env_file.read_text() + "TMS_API_KEY=fake-demo-key\n")
+
+    refused = subprocess.run(
+        ["scripts/setup.sh", "--fresh-db"], cwd=ROOT, env=env, input="n\n", capture_output=True, text=True
+    )
+    assert refused.returncode != 0 and "nothing deleted" in refused.stderr
+
+    def setup(*flags: str) -> None:
+        result = subprocess.run(
+            ["scripts/setup.sh", *flags], cwd=ROOT, env=env, input="y\n", capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    setup("--fresh-env")  # the database stays, so its key stays
+    renewed = env_values(env_file)
+    assert renewed["PII_ENCRYPTION_KEY"] == values["PII_ENCRYPTION_KEY"]
+    assert renewed["TMS_API_KEY"] == "your-tms-api-key-here"
+    assert not Path(f"{env_file}.old").exists()
+    assert asyncio.run(check_database(url, "select to_regclass('keep_me')::text")) == "keep_me"
+
+    setup("--fresh-db", "--fresh-env")
+    assert env_values(env_file)["PII_ENCRYPTION_KEY"] != values["PII_ENCRYPTION_KEY"]
+    assert asyncio.run(check_database(url, "select to_regclass('keep_me')::text")) is None
+
+
 def test_server_script_starts_the_web_process_and_skips_what_is_not_built(sandbox):
     base, env = sandbox
     run(env, "scripts/setup.sh")
     port = free_port()
     env |= {
-        "NDR_RUN_DIR": str(base / "run"),  # never the developer's own pid files
-        "NDR_LOG_DIR": str(base / "logs"),
         "WEB_PORT": str(port),
         "TMS_BASE_URL": "http://127.0.0.1:9",  # nothing is called at start-up
         "LLM_API_KEY": "fake-llm-key-for-tests",
