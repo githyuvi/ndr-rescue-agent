@@ -159,7 +159,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002", "0003"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003", "0004"]]
         assert await migrate(first) == []
         assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -189,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002, 0003"
+    assert run() == "migrations: applied 0001, 0002, 0003, 0004"
     assert run() == "migrations: up to date"
 
 
@@ -672,11 +672,15 @@ async def test_access_cache_and_heartbeat_repositories(db):
         assert await sessions.delete_expired(tx, now() + timedelta(hours=2)) == 1
         await sessions.delete_ops(tx, b"t1")
 
-        assert await pins.get(tx, "411021") is None
-        await pins.put(tx, "411021", True, False)
-        await pins.put(tx, "411021", True, True)
-        assert (await pins.get(tx, "411021")).serviceable
-        assert await pins.get(tx, "411021", max_age=timedelta(0)) is None
+        assert await pins.get(tx, "t-a", "411021") is None
+        await pins.put(tx, "t-a", "411021", True, False)
+        await pins.put(tx, "t-a", "411021", True, True)
+        assert (await pins.get(tx, "t-a", "411021")).serviceable
+        assert await pins.get(tx, "t-b", "411021") is None  # per tenant
+        await pins.put(tx, "t-b", "411021", True, False)
+        assert not (await pins.get(tx, "t-b", "411021")).serviceable
+        assert (await pins.get(tx, "t-a", "411021")).serviceable
+        assert await pins.get(tx, "t-a", "411021", max_age=timedelta(0)) is None
         assert await pins.prune(tx, older_than_hours=1) == 0
 
         assert await beats.age_s(tx, "worker") is None

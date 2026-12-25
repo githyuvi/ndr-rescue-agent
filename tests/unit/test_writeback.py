@@ -109,8 +109,17 @@ def row(action: Action, status: WriteStatus, digest: str = "aaaa", ndr_id: str =
     )
 
 
-def verdict(rows, action: Action, digest: str = "aaaa", status: str | None = "NDR", ndr_id: str = "NDR1"):
-    return ledger.evaluate(rows, ndr_id=ndr_id, action=action, payload_hash=digest, shipment_status=status)
+def verdict(
+    rows,
+    action: Action,
+    digest: str = "aaaa",
+    status: str | None = "NDR",
+    ndr_id: str = "NDR1",
+    source: str = "agent",
+):
+    return ledger.evaluate(
+        rows, ndr_id=ndr_id, action=action, payload_hash=digest, shipment_status=status, source=source
+    )
 
 
 UNSETTLED = [WriteStatus.PENDING, WriteStatus.SENT]
@@ -153,6 +162,18 @@ def test_l3_after_rto_only_opt_out(status):
     assert verdict(rows, Action.REATTEMPT, ndr_id="NDR2") == Refused("AFTER_RTO")  # the whole shipment
     assert verdict([], Action.REATTEMPT, status="RTO_CONFIRMED") == Refused("AFTER_RTO")
     assert verdict([], Action.OPT_OUT, status="RTO_CONFIRMED") is None  # SD-20
+
+
+@pytest.mark.parametrize("status", UNSETTLED)
+def test_l6_no_desk_rto_while_a_reattempt_is_pending(status):  # SD-53
+    rows = [row(Action.REATTEMPT, status, ndr_id="NDR2")]  # any NDR of the shipment
+    assert verdict(rows, Action.RTO, source="human") == Refused("REATTEMPT_PENDING")
+    assert verdict(rows, Action.RTO, source="agent") is None
+
+
+@pytest.mark.parametrize("status", APPLIED + DEAD)
+def test_l6_desk_rto_is_allowed_once_the_reattempt_is_settled(status):  # SD-53: booked, then RTO is allowed
+    assert verdict([row(Action.REATTEMPT, status)], Action.RTO, source="human") is None
 
 
 @pytest.mark.parametrize("status", DEAD)

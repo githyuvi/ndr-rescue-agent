@@ -251,6 +251,6 @@ Only these remain open. Each is a question for a stakeholder or about an externa
 | H4+ | Are today's slot cut-offs (morning before 12:00 IST, afternoon before 16:00, evening all day) what the TMS enforces? | TMS Engineering | Enforced in code; a `BAD_SLOT` raises `tms_validation_mismatch` | 07 §3.1 |
 | R-01 | When does the pilot end? `purge-raw-pii --before` needs that date plus 30 days (SD-26). | Project owner | The purge is run by hand with an explicit date | 01 §3.6 |
 | ingestion-1 | If the TMS changes its NDR id prefix, how are ids stored under the old prefix ordered against the new ones? | TMS Engineering | The prefix is relearned on sweep page 1 and the cursor restarts at 0; old ids keep their old numbers | 03 §3.2 |
-| ingestion-2 | Should an NDR whose conversation is closed by us be marked closed in `ndr_event`? | TMS Engineering | It stays `open` until the closure check sees it; closed conversations are not checked, so open-NDR counts include them | 03 §3.5 |
-| domain-1 | Is pincode serviceability the same for every TMS tenant? | TMS Engineering | One cache shared by every key | 07 §3.3 |
-| api-1 | Behind a proxy, should the login limit trust a forwarded client address? | Project owner | No proxy header is trusted: the limit is per username and peer IP | 10 §3.1 |
+| ingestion-2 | *Answered by SD-55:* `tms_status` stays a mirror of the TMS; closing a conversation sets `handled_by_us`. | Ops Head | — | 03 §3.5 |
+| domain-1 | *Answered:* the pincode cache is keyed by tenant and pincode (migration 0004). | Project owner | — | 07 §3.3 |
+| api-1 | *No longer applies:* there is no login lockout (SD-56). | Project owner | — | 10 §3.1 |

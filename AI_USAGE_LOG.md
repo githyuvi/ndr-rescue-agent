@@ -937,5 +937,59 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
+- **Reviewed:** Yes, by the project owner (stated 2026-12-26)
+- **Approval:** TBD
+
+## ACT-032: Open questions from ACT-031 decided and built (SD-53 to SD-56, pincode cache per tenant)
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Generation | Documentation | Research
+
+### Human Direction
+
+- Asked for plain explanations, with examples, of the notes raised in ACT-031 (`NDR_INGESTED` without brand, the 5+ digit masking rule, the unreadable draft, the after-RTO re-check, ingestion-1, ingestion-2, domain-1, api-1, HK-04)
+- Asked to look online for open-source tools that detect PII in free text; masking is to be discussed again
+- Polling (ingestion-1) is to be discussed later; nothing changed there
+
+### AI Execution
+
+- Explained each point from the code, with worked examples; traced the full masking path from the inbound message to the LLM's structured answer
+- Searched the web for open-source PII detectors (Presidio, GLiNER-based models, Indian-language models and libraries) and summarised them for the masking discussion; no code changed for masking
+- Ledger rule L6: a desk RTO is refused with `REATTEMPT_PENDING` while a re-attempt of the shipment is pending or sent (`app/writeback/ledger.py`, `app/core/writes.py`, `app/writeback/executor.py`)
+- New template `rto_override` in 4 languages; sent when a re-attempt is rejected or refused with `AFTER_RTO` (`app/conversation/decide.py`, `app/outbound/`, `docs/wording-review.md`)
+- After a booked re-attempt, the agent still makes a confirmed prepaid switch and keeps `rescued_reattempt`; every other request gets `booking_stands` and goes to ops (`_after_booking`, `_prepaid_after_booking`; rules read the confirm answer as `CONFIRMING`)
+- Every conversation close except `closed_in_tms` sets `ndr_event.handled_by_us`; `tms_status` is untouched
+- Migration `0004_pincode_cache_tenant.sql`: the pincode cache is keyed by tenant and pincode; `check_pincode` takes `tenant_ref`
+- Removed the ops login failure counter and `TOO_MANY_ATTEMPTS`
+- Metrics: `open_ndrs` in `GET /api/metrics` and a row "Open NDRs now, not handled by us" on the console metrics page (`app/db/repos/metrics.py`, `app/api/metrics.py`, `frontend/src/console/MetricsPage.tsx`, `frontend/src/shared/types.ts`), with an integration test
+- Tests: unit tests for L6, the after-booking rules, `rto_override` and the per-tenant cache; integration tests for a desk RTO waiting on a pending re-attempt and for booking then prepaid then a change request; updated the lockout, migration-number and cache tests. `scripts/test-unit.sh` and `scripts/test-integration.sh` pass
+- Recorded SD-53 to SD-56; updated ARCHITECTURE.md (§3, §4.4, §5.1, §7, §12, A7), HLD (interrupt 6, login, desk actions), LLD 01, 03, 05, 07, 08, 09, 10 and the LLD index open questions (ingestion-2, domain-1 and api-1 closed)
+- Artifacts: the files above, `STAKEHOLDERS_SIMULATION.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Recommended blocking desk RTO while a re-attempt is pending or booked, and a message when a TMS-side RTO overrides a booking; the owner narrowed the block to pending only
+- Recommended `handled_by_us` over setting `tms_status = closed`, because the count check compares our open count with the TMS feed
+- Also sent `rto_override` when a re-attempt is refused with `AFTER_RTO` at request time, not only when a queued one is rejected, because the customer had just confirmed a delivery in both cases
+- A prepaid switch after a booking keeps the outcome `rescued_reattempt`, and one that does not go through goes to ops without changing the outcome
+- Limit recorded in SD-53: shipment status is read only when we write, so an RTO from the TMS side after a booking was confirmed is not seen
+- Found that the dashboard had no open-NDR count; the owner then asked for one
+- Counted open NDRs now rather than over the date window, because "open" is a present state; the brand and channel filters still apply
+
+### Human Decisions
+
+- SD-53: block a desk RTO while a re-attempt write is pending; allow it once booked; tell the customer when an RTO from the TMS side overrides a booking, with the wording given
+- SD-54: after a re-attempt only the prepaid switch stays with the agent; address changes and everything else go to ops
+- SD-55: keep `tms_status` as a mirror of the TMS, set `handled_by_us` on every close, count open NDRs as open and not handled by us
+- SD-56: no login lockout and no other login security
+- domain-1: add `tenant_ref` to the pincode cache with a migration
+- `NDR_INGESTED` does not need the brand: it is one join away
+- Add the open-NDR count (open and not handled by us) to the dashboard
+- Asked for a commit and a PR
+
+### Human Review
+
+- **Reviewed:** Yes, by the project owner (stated 2026-12-26)
 - **Approval:** TBD

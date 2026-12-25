@@ -95,7 +95,7 @@ CREATE TABLE ndr_event (
   first_contact_deadline  timestamptz NOT NULL,     -- attempted_at + 30 min
   is_new                  boolean NOT NULL,         -- first seen after the baseline sweep (T14, SD-06)
   tms_status              text NOT NULL CHECK (tms_status IN ('open','closed')),
-  handled_by_us           boolean NOT NULL DEFAULT false,   -- SD-10
+  handled_by_us           boolean NOT NULL DEFAULT false,   -- SD-10; also set when we close its conversation (SD-55)
   first_seen_at           timestamptz NOT NULL DEFAULT now(),
   last_seen_open_at       timestamptz,              -- set whenever a feed page shows it open
   closed_seen_at          timestamptz,
@@ -306,11 +306,13 @@ CREATE TABLE rate_window (
   PRIMARY KEY (key_label, window_start)
 );
 
-CREATE TABLE pincode_cache (
-  pincode      text PRIMARY KEY,                    -- not linked to a person
+CREATE TABLE pincode_cache (                       -- keyed per tenant since 0004 (domain-1)
+  pincode      text NOT NULL,                       -- not linked to a person
   valid        boolean NOT NULL,
   serviceable  boolean NOT NULL,
-  checked_at   timestamptz NOT NULL
+  checked_at   timestamptz NOT NULL,
+  tenant_ref   text NOT NULL,                       -- serviceability may differ between TMS keys
+  PRIMARY KEY (tenant_ref, pincode)
 );
 
 CREATE TABLE process_heartbeat (

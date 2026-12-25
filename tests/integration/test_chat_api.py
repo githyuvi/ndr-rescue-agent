@@ -510,6 +510,19 @@ async def test_every_figure_equals_the_hand_computed_value(world) -> None:
     assert m["by_channel"]["eval"]["rescued"] == 1
 
 
+async def test_open_ndrs_are_counted_now_and_leave_out_the_handled(world) -> None:  # SD-55
+    await seed_set(world)  # eight NDRs, all open, one of them eval and brand Other
+    async with world.db.tx() as tx:
+        ids = [r["ndr_id"] for r in await tx.fetch("SELECT ndr_id FROM ndr_event ORDER BY ndr_id")]
+        await tx.execute("UPDATE ndr_event SET handled_by_us = true WHERE ndr_id = $1", ids[0])
+        await tx.execute("UPDATE ndr_event SET tms_status = 'closed' WHERE ndr_id = $1", ids[1])
+    m = await fetch(world.app)
+    assert m["open_ndrs"] == 6  # the window does not matter: outside and never-started ones count
+    assert m["by_channel"]["eval"]["open_ndrs"] == 1
+    assert m["by_channel"]["webchat"]["open_ndrs"] == 5
+    assert (await fetch(world.app, brand="Other", to="2026-12-23"))["open_ndrs"] == 1
+
+
 async def test_filters_and_unpriced_calls(world) -> None:
     await seed_set(world)
     app = world.app

@@ -347,6 +347,32 @@ async def test_an_expired_stored_key_ends_the_session_until_it_is_started_again(
     assert await world.say(cid, "tomorrow evening")
 
 
+async def test_after_a_booking_only_a_prepaid_switch_is_the_agents(world) -> None:  # SD-54, SD-55
+    world.ndr("AWB1")
+    cid, _ = await world.start("AWB1")
+    await world.say(cid, "day after tomorrow morning")
+    await world.say(cid, "yes")
+    conv = await world.conversation(cid)
+    async with world.db.tx() as tx:
+        ndr = await NdrRepo().get(tx, conv.tenant_ref, conv.ndr_id)
+    assert ndr.handled_by_us  # closed by us, whatever the TMS feed still says
+
+    [confirm] = await world.say(cid, "ok switch me to online")
+    assert "online payment" in confirm and not world.fake.applied["AWB1", "payment-mode"]
+    [done] = await world.say(cid, "yes")
+    assert "switched to online payment" in done
+    assert world.shipment("AWB1")["payment_mode"] == "PREPAID_PENDING"
+    assert world.shipment("AWB1")["next_attempt"] == {"date": "2026-12-26", "slot": "morning"}
+    conv = await world.conversation(cid)
+    assert (conv.state, conv.outcome) == (State.CLOSED, Outcome.RESCUED_REATTEMPT)
+
+    [stands] = await world.say(cid, "tomorrow evening")  # any other request goes to ops
+    assert "can't be changed in this chat" in stands
+    conv = await world.conversation(cid)
+    assert (conv.needs_ops, conv.needs_ops_reason) == (True, "change_request")
+    assert world.fake.applied["AWB1", "reattempt"] == 1
+
+
 # -------------------------------------------------------------------------------------------------- STOP
 
 

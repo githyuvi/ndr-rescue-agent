@@ -157,6 +157,7 @@ class MetricsService:
                 "from_failed_attempt_p50": s["from_attempt_p50"],
             },
             "cost": _cost(await self._repo.costs(tx, *where), attempted, rescued),
+            "open_ndrs": await self._repo.open_ndrs(tx, brand, channel),  # now, not the window (SD-55)
         }
 
 

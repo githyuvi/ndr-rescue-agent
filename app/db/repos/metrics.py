@@ -1,6 +1,7 @@
 """The metric queries (LLD 10 section 3.6). All figures come from our own tables.
 
-The window is ``conversation.opened_at`` in ``[start, end)``. Times are in seconds.
+The window is ``conversation.opened_at`` in ``[start, end)``. Times are in seconds. ``open_ndrs`` is the
+one figure that ignores the window: it counts what is open now.
 """
 
 from datetime import datetime
@@ -73,6 +74,18 @@ class MetricsRepo:
             list(RESCUED),
         )
         return dict(record)
+
+    async def open_ndrs(self, tx: Tx, brand: str | None, channel: str | None) -> int:
+        """NDRs open in the TMS that we have not handled yet, now (SD-55). ``channel`` is that of any of
+        the NDR's conversations."""
+        return await tx.fetchval(
+            "SELECT count(*) FROM ndr_event n WHERE n.tms_status = 'open' AND NOT n.handled_by_us "
+            "AND ($1::text IS NULL OR n.brand = $1) AND ($2::text IS NULL OR EXISTS (SELECT 1 "
+            "FROM conversation c WHERE c.tenant_ref = n.tenant_ref AND c.ndr_id = n.ndr_id "
+            "AND c.channel = $2))",
+            brand,
+            channel,
+        )
 
     async def outcomes(
         self, tx: Tx, start: datetime, end: datetime, brand: str | None, channel: str | None

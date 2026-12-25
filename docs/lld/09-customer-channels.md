@@ -113,7 +113,7 @@ The STOP confirmation is a `system` message, so that the gate also lets it throu
 | Confirm-backs | `confirm_reattempt`, `confirm_address`, `confirm_prepaid`, `confirm_cancel` | `date`, `slot`; `address` |
 | Results | `booking_confirmed`, `address_updated`, `prepaid_switched`, `rto_confirmed`, `write_pending_notice` | `date`, `slot` |
 | Interrupt prefixes | `decline_discount`, `steer_back`, `clarify`, `ask_text_only` | — |
-| Closings | `stop_confirm`, `abuse_close`, `handover_notice`, `booking_stands` | `ops_contact` (not `stop_confirm`) |
+| Closings | `stop_confirm`, `abuse_close`, `handover_notice`, `booking_stands`, `rto_override` (SD-53) | `ops_contact` (not `stop_confirm`) |
 | System | `fallback_safe` | — |
 
 `opener.reschedule` is used when the brand does not allow the reason's own fix (05 §3.1). Tone changes only the greeting (`Hello!`, `Hi there!`, `Dear customer,` in English): one wording per template to review. No template may promise a refund, discount, free delivery or waiver [Req], or a time for a call. Tests enforce this (§6). No outside approval is needed, because there are no Meta templates (SD-29).

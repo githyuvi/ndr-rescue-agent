@@ -15,6 +15,7 @@ function rows(figures: Figures[]): [string, (f: Figures) => string | number][] {
   const outcomes = [...new Set(figures.flatMap((f) => Object.keys(f.by_outcome)))].filter((o) => o !== "handed_over");
   const reasons = [...new Set(figures.flatMap((f) => Object.keys(handedOver(f))))];
   return [
+    ["Open NDRs now, not handled by us", (f) => f.open_ndrs],
     ["Attempted", (f) => f.attempted],
     ["Contacted", (f) => f.contacted],
     ["Replied", (f) => f.replied],
@@ -80,7 +81,7 @@ export default function MetricsPage() {
       {m && (
         <div className="card wide">
           <p className="muted">
-            Conversations opened in this window (India time).
+            Conversations opened in this window (India time). Open NDRs are counted now, whatever the window.
             {` Costs are in USD, off-peak to peak. Target: at most $${m.cost.target_per_rescue} per rescue.`}
           </p>
           <table className="figures">

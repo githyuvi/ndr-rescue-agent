@@ -159,6 +159,7 @@ class WriteBack:
                 action=action,
                 payload_hash=digest,
                 shipment_status=shipment_status,
+                source=source,
             )
             if isinstance(verdict, Refused):
                 return await self._refuse(tx, write, verdict)

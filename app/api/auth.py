@@ -1,13 +1,13 @@
 """Ops login, sessions, roles and the origin check (LLD 10 §3.1, §3.3).
 
-The cookie holds 32 random bytes; the database holds only their sha256. Failed logins are counted
-in process memory, which is enough with one web process (T18).
+The cookie holds 32 random bytes; the database holds only their sha256. Failed logins are not
+limited: no lockout for the hackathon (SD-56).
 """
 
 import asyncio
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Annotated, ClassVar, Literal
 from urllib.parse import urlsplit
 
@@ -23,8 +23,6 @@ from app.db.repos.access import SessionRepo, UserRepo
 
 OPS_COOKIE = "ndr_session"
 SESSION_TTL = timedelta(hours=12)
-MAX_FAILURES = 5
-FAILURE_WINDOW = timedelta(minutes=15)
 
 _hasher = PasswordHasher()  # argon2id
 # verified for unknown users, so that they cost as much time as known ones
@@ -39,11 +37,6 @@ class BadCredentials(AppError):
 class Unauthenticated(AppError):
     code: ClassVar[str] = "UNAUTHENTICATED"
     http_status: ClassVar[int] = 401
-
-
-class TooManyAttempts(AppError):
-    code: ClassVar[str] = "TOO_MANY_ATTEMPTS"
-    http_status: ClassVar[int] = 429
 
 
 class BadOrigin(AppError):
@@ -100,25 +93,16 @@ class OpsAuth:
         self._clock = clock
         self._users = UserRepo()
         self._sessions = SessionRepo()
-        self._failures: dict[tuple[str, str], list[datetime]] = {}
 
-    async def login(self, username: str, password: str, client: str) -> str:
-        """The new session token. The attempt is counted before the slow check, so that parallel
-        guesses cannot all slip under the limit."""
+    async def login(self, username: str, password: str) -> str:
+        """The new session token. Failed attempts are not counted (SD-56)."""
         now = self._clock.now()
-        key = (username.lower(), client)
-        self._prune(now)
-        attempts = self._failures.setdefault(key, [])
-        if len(attempts) >= MAX_FAILURES:
-            raise TooManyAttempts("too many failed logins, try again later")
-        attempts.append(now)
         async with self._db.tx() as tx:
             user = await self._users.by_username(tx, username)
         stored = user.password_hash if user else _DUMMY_HASH
         ok = await asyncio.to_thread(password_matches, stored, password)
         if not ok or user is None or user.disabled:
             raise BadCredentials("wrong username or password")
-        self._failures.pop(key, None)
         token = secrets.token_urlsafe(32)
         async with self._db.tx() as tx:
             await self._sessions.create_ops(tx, _token_hash(token), user.id, now + SESSION_TTL)
@@ -138,23 +122,14 @@ class OpsAuth:
                 return OpsUser(id=user.id, username=user.username, role=user.role)
         raise Unauthenticated("sign in first")
 
-    def _prune(self, now: datetime) -> None:
-        for key, times in list(self._failures.items()):
-            recent = [t for t in times if now - t < FAILURE_WINDOW]
-            if recent:
-                self._failures[key] = recent
-            else:
-                del self._failures[key]
-
 
 def auth_router(auth: OpsAuth) -> APIRouter:
     router = APIRouter(prefix="/api/auth", tags=["Ops auth"], dependencies=[Depends(check_origin)])
     signed_in = Annotated[OpsUser, Depends(auth.require_ops)]
 
     @router.post("/login", status_code=204)
-    async def login(body: LoginRequest, request: Request) -> Response:
-        client = request.client.host if request.client else "?"
-        token = await auth.login(body.username, body.password.get_secret_value(), client)
+    async def login(body: LoginRequest) -> Response:
+        token = await auth.login(body.username, body.password.get_secret_value())
         response = Response(status_code=204)
         response.set_cookie(
             OPS_COOKIE,
