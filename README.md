@@ -4,21 +4,36 @@ An agent which solves the RTO (return-to-origin) problem for Dellivery by rescui
 
 ## Setup
 
-Run all commands from the repository root.
+Local development on macOS. Run all commands from the repository root. Set up one of two ways, then [start the app](#start-the-app). Both do the same steps.
 
-### Step 1: Install the prerequisites
-
-- [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12)
-- PostgreSQL 18 (expected in `/opt/homebrew/opt/postgresql@18/bin`; set `PG_BIN` if yours is elsewhere)
-- Node.js 22.12 or later with npm (only for the web pages)
-
-### Step 2: Create your `.env` file
+### Option A: `setup.sh`
 
 ```bash
-cp .env.example .env
+scripts/setup.sh
 ```
 
-### Step 3: Add your keys to `.env`
+It runs steps 1 to 7 of the manual setup: it installs only what is missing and asks for your keys in the terminal (keys are not shown as you type; press Enter to skip one). It is safe to run again: what is already there is kept (see [Running setup again](#running-setup-again)).
+
+### Option B: manual setup
+
+#### Step 1: Install the prerequisites
+
+Run each check. Install only if the check fails or shows an older version.
+
+| Prerequisite | Check | Install |
+|--------------|-------|---------|
+| [Homebrew](https://brew.sh) (only to install the others) | `brew --version` | `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"` |
+| [`uv`](https://docs.astral.sh/uv/) (it installs Python 3.12) | `uv --version` | `brew install uv` |
+| PostgreSQL 18 | `"$(brew --prefix postgresql@18)/bin/postgres" --version` | `brew install postgresql@18` |
+| Node.js 22.12 or later with npm | `node --version && npm --version` | `brew install node` |
+
+#### Step 2: Create your `.env` file
+
+```bash
+[ -f .env ] || (umask 077 && cp .env.example .env)
+```
+
+#### Step 3: Add your keys to `.env`
 
 | Variable | What to put |
 |----------|-------------|
@@ -26,23 +41,68 @@ cp .env.example .env
 | `TMS_API_KEY` | Your TMS tenant key |
 | `LLM_API_KEY` | Your DeepSeek API key |
 
-Leave the database URL and encryption key as they are: the next step fills them in. Never commit `.env`.
+Leave the database URL and encryption key as they are: step 6 fills them in. Never commit `.env`.
 
-### Step 4: Run the setup script
+#### Step 4: Install the Python dependencies
 
 ```bash
-scripts/setup.sh
+uv sync
 ```
 
-It installs dependencies, creates the database (port 5433), adds brand settings and demo logins, and builds the web pages. It is safe to run again.
+#### Step 5: Create the database
 
-### Step 5: Start the app
+A PostgreSQL cluster for this project only, in `local/pgdata` on port 5433. Run this once:
+
+```bash
+export LC_ALL=en_US.UTF-8
+PG_BIN="$(brew --prefix postgresql@18)/bin"
+mkdir -p local/pgdata
+"$PG_BIN/initdb" -D local/pgdata -U ndr --auth=trust --encoding=UTF8
+printf "\nport = 5433\nlisten_addresses = 'localhost'\nunix_socket_directories = ''\n" >> local/pgdata/postgresql.conf
+"$PG_BIN/pg_ctl" -D local/pgdata -l local/postgres.log -w start
+"$PG_BIN/createdb" -h localhost -p 5433 -U ndr ndr_rescue
+```
+
+#### Step 6: Add the database settings, tables and demo data
+
+```bash
+uv run python scripts/env_setup.py .env postgresql://ndr@localhost:5433/ndr_rescue
+uv run python -m app.cli migrate
+uv run python -m app.cli seed-brands
+uv run python -m app.cli seed-demo-users
+```
+
+#### Step 7: Build the web pages
+
+```bash
+(cd frontend && npm ci && npm run build)
+```
+
+### Running setup again
+
+By default nothing is replaced: values in `.env`, the database and its data are kept, and only missing packages and new database migrations are added. The two demo logins are reset to the passwords below.
+
+To delete something and create it again, add a flag (they can be combined):
+
+| Flag | Deletes and creates again | Manual equivalent of the delete |
+|------|---------------------------|---------------------------------|
+| `--fresh-db` | The project database, **with all its data** | `scripts/server.sh stop --db && rm -rf local/pgdata` |
+| `--fresh-packages` | `.venv`, `frontend/node_modules`, `frontend/dist` (not `uv`, PostgreSQL or Node.js) | `scripts/server.sh stop && rm -rf .venv frontend/node_modules frontend/dist` |
+| `--fresh-env` | `.env`, so your keys are asked for again | `scripts/server.sh stop && rm .env` |
+
+```bash
+scripts/setup.sh --fresh-db
+```
+
+The script stops the app and asks you to confirm before deleting. With `--fresh-env` alone, `PII_ENCRYPTION_KEY` is kept, because the database cannot be read without it; if you do this manually, copy that line into the new `.env`. After deleting by hand, do steps 2 to 7 again.
+
+### Start the app
 
 ```bash
 scripts/server.sh start
 ```
 
-### Step 6: Open it in your browser
+### Open it in your browser
 
 | Page | Address | Sign in with |
 |------|---------|--------------|
@@ -51,7 +111,7 @@ scripts/server.sh start
 
 On the first start, loading the open NDRs takes about 3 minutes for 2000.
 
-### Step 7: Stop the app
+### Stop the app
 
 ```bash
 scripts/server.sh stop --db
@@ -62,7 +122,7 @@ scripts/server.sh stop --db
 | Command | What it does |
 |---------|--------------|
 | `scripts/test-unit.sh` | Unit and frontend tests, lint and import rules |
-| `scripts/test-integration.sh` | Integration tests; needs the database from Step 4 |
+| `scripts/test-integration.sh` | Integration tests; needs the database from [Setup](#setup) |
 | `scripts/eval-harness.sh` | Accuracy on the 300 gold samples (needs `local/`); add `--live --sample 50` to use DeepSeek (billed) |
 | `scripts/smoke-llm.sh` | Optional: a few real DeepSeek calls with synthetic messages (billed) |
 
@@ -74,7 +134,6 @@ scripts/server.sh stop --db
 - **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
 - **Health checks:** `/healthz` and `/readyz`.
 - **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
-- **Docker:** `Dockerfile` and `docker-compose.yml` are written but **not verified**, because Docker is not installed on the build machine.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
 
 ### Trying the eval hooks
@@ -181,3 +240,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-24 | Claude Code / Sonnet 5.6 | AI usage log restructure (ACT-023) | Human specified the format; AI migrated; review pending |
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
