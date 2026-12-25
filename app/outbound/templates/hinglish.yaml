@@ -60,4 +60,5 @@ templates:
   abuse_close: "Main yeh chat band kar raha hoon. Delivery mein madad chahiye to {ops_contact} par contact kijiye."
   handover_notice: "Maine yeh hamari team ko de diya hai. Team ka koi member aapse contact karega. Aap {ops_contact} par bhi baat kar sakte hain."
   booking_stands: "Pehle jo confirm hua tha, wahi rahega. Is chat mein use badla nahi ja sakta. Madad ke liye {ops_contact} par contact kijiye."
+  rto_override: "Aapka order seller ko wapas bheja ja raha hai; madad ke liye {ops_contact} par contact kijiye."
   fallback_safe: "Maaf kijiye, hamari taraf se kuch gadbad hui. Apna reply dobara bhejiye."

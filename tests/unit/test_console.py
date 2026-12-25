@@ -103,15 +103,10 @@ async def test_wrong_unknown_and_disabled_all_look_the_same(http, username) -> N
     assert (response.status_code, code(response)) == (401, "BAD_CREDENTIALS")
 
 
-async def test_the_sixth_failure_locks_out_for_15_minutes(http, clock) -> None:
-    for _ in range(5):
+async def test_failed_logins_never_lock_out(http) -> None:  # SD-56
+    for _ in range(10):
         bad = await http.post("/api/auth/login", json={"username": "DESK1", "password": "wrong"})
         assert bad.status_code == 401
-    locked = await http.post("/api/auth/login", json=LOGIN)  # even the right password
-    assert (locked.status_code, code(locked)) == (429, "TOO_MANY_ATTEMPTS")
-    other = await http.post("/api/auth/login", json={"username": "lead", "password": PASSWORD})
-    assert other.status_code == 204
-    clock.advance(15 * 60)
     assert (await http.post("/api/auth/login", json=LOGIN)).status_code == 204
 
 

@@ -277,8 +277,9 @@ observe(ctx, msg, deadline):
 ### 3.5 Commit, then send (D1)
 
 `_apply(decision)`, one transaction:
-1. For each requested write: `writeback.request(tx, conv, action, payload, source='agent')` (08 §2). If the ledger **refuses** it, the decision is replaced by `decide_refused(ctx, reason)` (§4) in the same transaction, so the `WRITE_REFUSED` timeline entry is kept.
+1. For each requested write: `writeback.request(tx, conv, action, payload, source='agent')` (08 §2). If the ledger **refuses** it, the decision is replaced by `decide_refused(ctx, reason, action)` (§4) in the same transaction, so the `WRITE_REFUSED` timeline entry is kept.
 2. The fenced commit of the changes (01 §3.1), with the sealed draft if it changed, the detected language if none was set, and `last_message_at` when a reply is queued.
+   When the state becomes `CLOSED` with any outcome but `closed_in_tms`, the NDR gets `handled_by_us = true` (SD-55).
 3. `suppress_contact`: `contacts.set_opted_out`.
 4. One `message` row per `ReplySpec`, composed now with `delivery = queued` (09 §3.1). A guardrail block is recorded (09 §3.2).
 5. Timeline events, then jobs. When the state becomes `STOPPING` on a non-eval conversation, a `stop_plan` job is added (04 §1.1).
@@ -356,6 +357,8 @@ ask_again(prefix…): q = current question (CONFIRM while confirming a proposal)
 **Callback request** (SD-34, never an opt-out): in `STOPPING` nothing; in `CLOSED` after a rescue only `needs_ops(callback_request)`; in `WRITING` `needs_ops(callback_request)` with `write_pending_notice`; in `HANDED_OVER` `needs_ops(callback_request)` with `handover_notice`; in any other state `handover(callback_request)`.
 
 **Closed** (D11): only after a `rescued_*` outcome, and only for `ChangeBooking`, `Cancel`, `Schedule`, or (after `rescued_address`) an address message that adds a field: reply `booking_stands(ops_contact)` and set `needs_ops(change_request)`. The outcome stays as it is (SD-13). In every other case: no reply, no change. The message is stored and shown in the console.
+
+**After a booked re-attempt** (SD-54, `_after_booking`): the conversation stays `CLOSED` with `rescued_reattempt` throughout. `PrepaidAccept`, when the order is COD, the brand allows prepaid and no payment-mode write is active or applied: the draft gets a `PrepaidProposal`, reply `confirm_prepaid`, timeline `CONFIRM_REQUESTED`. While that proposal is in the draft the rules read the message as in `CONFIRMING`. `Yes` then writes `payment_mode` (state `WRITING`); `No` or `PrepaidDecline` drops the proposal with no reply. Any other request (`ChangeBooking`, `Cancel`, `Schedule`, `AddressGiven`, `Reason`, a `PrepaidAccept` that cannot be done): `booking_stands(ops_contact)` and `needs_ops(change_request)`. Anything else: no reply; an offered proposal is dropped.
 
 **Resume** (SD-22c): every `tries` counter is reset, the outcome and `needs_ops` are cleared, the state becomes `CONFIRMING` if the draft has a proposal, otherwise `COLLECTING`, and `CONVERSATION_RESUMED` is recorded.
 
@@ -484,7 +487,9 @@ Applied for each settled write in turn:
 | `Pending` | Stay `WRITING`, reply `write_pending_notice` ("we're confirming your booking"). The `write_retry` job settles it, then `on_write_settled` runs this table again. | `handover(write_unresolved)` with only the `write_pending_notice` reply. No background retry [Arch §4.5]. |
 | `Rejected(BAD_DATE \| BAD_SLOT)` | Switch to RESCHEDULE, alert `tms_validation_mismatch` (our code had accepted the date), `tries[day] + 1`, `ask_day_invalid(day_reason = 'tms', dates = valid_dates(now))` | Same |
 | `Rejected(BAD_PINCODE \| NOT_SERVICEABLE)` | Pincode dropped from the draft, proposal cleared, `tries[pincode] + 1`, `pincode_not_serviceable` | Same |
+| `Rejected(AFTER_RTO)` of a `reattempt` | An RTO from the TMS side overrode the booking: `rto_override(ops_contact)`, proposal cleared, `CLOSED` with `rto` (SD-53) | Same |
 | Any other `Rejected`, or `Failed` | `handover(write_unresolved)` | Same |
+| A `payment_mode` write after a booked re-attempt (SD-54) | Applied: `prepaid_switched`, back to `CLOSED`, outcome stays `rescued_reattempt`. Pending on a live channel: `WRITING` and `write_pending_notice`. Anything else: `needs_ops(write_unresolved)`, back to `CLOSED`, `handover_notice` (`OPTED_OUT` as above, but the outcome stays) | Same |
 
 **Desk writes** (`source = human`) use the same table with two differences: no agent reply is queued, and a desk write that is rejected (other than `OPTED_OUT`) or fails changes nothing unless the conversation was `WRITING` (the desk already sees the failure). A pending desk write on an eval conversation sets `needs_ops(write_unresolved)` instead of handing over.
 
@@ -518,7 +523,7 @@ Before the turn, `EvalService` loads the grader's key (memory, else the sealed `
 | Fencing lost | `FencingLost` on commit | The transaction rolls back, including outbox rows. `LeaseManager.hold` raises alert `lease_lost` and re-raises as `ConversationBusy`: the worker job retries and decides afresh; eval and desk get 409 `CONVERSATION_BUSY`. | One delayed turn. No double effect: write keys are derived from the payload. |
 | Turn crashes after the commit, before the TMS call | Lease expires (60 s) | Outbox rows exist. `write_settled` (due 90 s after an inline write) and write recovery (04 §3.5) finish it, or the next turn sees `WRITING` and replies `write_pending_notice`. | Possibly a delayed confirmation |
 | LLM invalid or timed out twice | `gateway_failed` | `Unclear`: `clarify` plus the current question, counted as a try [Arch §8]. Never a write on unvalidated data. | One clarifying question |
-| Ledger refuses a write | `Refused(reason)` in §3.5 step 1 | `decide_refused`, in the same transaction: `ALREADY_BOOKED` → `booking_stands`, `needs_ops(change_request)`, `CLOSED` with `rescued_reattempt`; `AFTER_RTO` → `CLOSED` with `rto`, no reply; `DUPLICATE` → handover(`write_unresolved`) | Customer told the booking stands, or handed to ops |
+| Ledger refuses a write | `Refused(reason)` in §3.5 step 1 | `decide_refused`, in the same transaction: `ALREADY_BOOKED` → `booking_stands`, `needs_ops(change_request)`, `CLOSED` with `rescued_reattempt`; `AFTER_RTO` → `CLOSED` with `rto`, with `rto_override(ops_contact)` when the refused write is a `reattempt` (SD-53), otherwise no reply; `DUPLICATE` → handover(`write_unresolved`) | Customer told the booking stands, or handed to ops |
 | Pincode check unavailable | `CheckUnavailable` | `pincode_check_retry`, not counted as a try | Customer resends the pincode |
 | A late "yes" for a date that has passed | `validate_concrete` fails | Ask for a new day | One more question |
 | Draft can't be decrypted | `CryptoError` or invalid JSON | Start from a fresh draft. Log `turn.draft_unreadable` and raise alert `draft_unreadable`. | Customer asked again |
@@ -537,6 +542,8 @@ Internal: `app.understanding` (rules, masker, gateway, script), `app.domain` (da
 - SD-22: three unclear replies → `tries_exhausted`; declined prepaid → re-attempt offered; everything declined → cancel last → `no_allowed_action`; a late reply after a handover resumes.
 - SD-04: "refused at door" + `changed_mind` → options with cancel last; RTO only after an explicit yes.
 - D11: a change request after `rescued_reattempt` → `booking_stands`, outcome unchanged.
+- SD-54: after `rescued_reattempt`, a prepaid switch is confirmed then written with the outcome kept; any other request → `booking_stands` and ops; a failed switch → ops.
+- SD-53: a re-attempt rejected or refused with `AFTER_RTO` → `rto_override` and outcome `rto`.
 - Window edge: a "yes" at 00:05 IST to a proposal for yesterday evening → asks for a new day.
 - STOP: opt-out only after every kind of write, and with a write in flight it waits for it (SD-41, SD-46). Abuse and callback in every state (SD-33, SD-34, SD-42).
 

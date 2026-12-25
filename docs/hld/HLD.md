@@ -184,7 +184,7 @@ stateDiagram-v2
 | 3 | **Callback request** ("don't message me, call me") | Code: a message made only of opt-out and "call me" phrases. The LLM is the backup. | Handover to the desk with reason `callback_request`. Never an opt-out (SD-34). |
 | 4 | **Cancel or "not ordered"** | LLM intent, or the address-flow lexicon | Confirm the cancellation, then write RTO [SD-04]. |
 | 5 | **Discount or refund ask** | LLM intent, or the address-flow lexicon | Decline. Offer a re-attempt or a return. No promise. |
-| 6 | **Change after booking** | LLM intent, in a closed state after a rescue | The booking stands. `needs_ops(change_request)` [SD-13]. |
+| 6 | **Change after booking** | LLM intent, in a closed state after a rescue | The booking stands. `needs_ops(change_request)` [SD-13]. After a booked re-attempt, a prepaid switch is still made by the agent, confirmed first; the outcome stays `rescued_reattempt` [SD-54]. |
 | 7 | **Off-topic** | LLM intent | Steer back to the delivery, then ask the current question again. |
 | 8 | **NDR closed in the TMS** | Ingestion or the sweep | Outcome `closed_in_tms`. No write [Arch §4.4]. |
 
@@ -450,7 +450,7 @@ A session covers our own TMS tenant only. A thread that is not the customer's is
 
 | Method and path | Purpose | Request | Response and errors |
 |---|---|---|---|
-| `POST /api/auth/login` | Log in | `{username, password}` | 204 and a session cookie (`HttpOnly; Secure; SameSite=Strict`, 12 h). 401 `BAD_CREDENTIALS`. 429 `TOO_MANY_ATTEMPTS` after 5 failures in 15 min. |
+| `POST /api/auth/login` | Log in | `{username, password}` | 204 and a session cookie (`HttpOnly; Secure; SameSite=Strict`, 12 h). 401 `BAD_CREDENTIALS`. No lockout (SD-56). |
 | `POST /api/auth/logout` | Log out | — | 204 |
 | `GET /api/auth/me` | Current user | — | `{id, username, role: "desk" \| "ops_lead"}` |
 | `GET /api/conversations` | Live list | Filters `state, outcome, reason_code, brand, language, mode, needs_ops, is_new, assigned_to, channel, q` (exact AWB or NDR id), plus `cursor, limit` | `{items: [ConversationSummary], next_cursor}` |
@@ -459,7 +459,7 @@ A session covers our own TMS tenant only. A thread that is not the customer's is
 | `POST /api/conversations/{id}/takeover` | Take over | `If-Match: <version>` | 200 `{mode, assigned_to, version}`. 409 `TAKEN_BY_OTHER` or `VERSION_CONFLICT`. 428 `IF_MATCH_REQUIRED`. |
 | `POST /api/conversations/{id}/handback` | Hand back to the agent | — | 200. 403 `NOT_ASSIGNED` if not assigned to you (an ops lead can force it, SD-24). |
 | `POST /api/conversations/{id}/messages` | Desk reply | `{text}` | 201 `Message`. 403 `NOT_ASSIGNED`. 409 `OPTED_OUT`, `MESSAGE_BLOCKED`. 422 `GUARDRAIL_BLOCKED` with the term (SD-24). |
-| `POST /api/conversations/{id}/actions` | Desk write | `{action: "reattempt" \| "address" \| "prepaid" \| "rto" \| "opt_out", payload}` | 202 `{write_id, status}`. 403 `NOT_ASSIGNED`. 422 `VALIDATION_FAILED`. 409 `LEDGER_REFUSED` (reason `ALREADY_BOOKED`, `AFTER_RTO` or `DUPLICATE`), `CONVERSATION_BUSY`. |
+| `POST /api/conversations/{id}/actions` | Desk write | `{action: "reattempt" \| "address" \| "prepaid" \| "rto" \| "opt_out", payload}` | 202 `{write_id, status}`. 403 `NOT_ASSIGNED`. 422 `VALIDATION_FAILED`. 409 `LEDGER_REFUSED` (reason `ALREADY_BOOKED`, `AFTER_RTO`, `DUPLICATE`, or `REATTEMPT_PENDING` for an RTO while a re-attempt is pending, SD-53), `CONVERSATION_BUSY`. |
 | `POST /api/conversations/{id}/ops-resolved` | Clear an ops-queue item | `{note}` | 200 |
 | `GET /api/metrics` | Metrics | `from, to` (required), `brand`, `channel` | `Metrics`. 400 `BAD_RANGE`. |
 | `GET /api/alerts` | Health alerts | — | `[{kind, since, detail}]` |
@@ -512,6 +512,7 @@ Metrics {
           total, rescued_cost, non_rescued_cost,
           avg_cost_per_attempt, effective_cost_per_rescue,
           target_per_rescue: 0.111, target_met },
+  open_ndrs,                 // open in the TMS and not handled by us, now, not the window [SD-55]
   by_channel: { webchat: {…same figures…}, eval: {…} }   // always present (SD-31)
 }
 ```

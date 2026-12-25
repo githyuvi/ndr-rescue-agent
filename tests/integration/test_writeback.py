@@ -442,6 +442,16 @@ async def test_booked_then_another_slot_is_refused_and_recorded(world):
     assert (await world.events(conv))[-1] == "WRITE_REFUSED"
 
 
+async def test_a_desk_rto_waits_for_a_pending_reattempt(world):  # SD-53
+    conv = await world.conversation()
+    booking = await world.request(conv)  # requested, not yet sent
+    rto = {"reason": RTO_REASON["customer_cancel"]}
+    assert await world.request(conv, Action.RTO, rto, source="human") == Refused("REATTEMPT_PENDING")
+    assert (await world.events(conv))[-1] == "WRITE_REFUSED"
+    await world.execute(booking)  # booked: the desk may now send the parcel back
+    assert not isinstance(await world.request(conv, Action.RTO, rto, source="human"), Refused)
+
+
 async def test_nothing_but_opt_out_after_rto_even_for_a_pending_write(world):
     conv = await world.conversation()
     booking = await world.request(conv)  # never sent, then an RTO goes through first

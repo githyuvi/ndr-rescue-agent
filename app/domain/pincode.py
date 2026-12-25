@@ -81,12 +81,13 @@ def _result(pincode: str, valid: bool, serviceable: bool) -> PincodeResult:
 async def check_pincode(
     raw: str,
     *,
+    tenant_ref: str,
     tms: "TmsClient",
     cache: "PincodeCacheRepo",
     db: "Database",
     deadline: "Deadline",
 ) -> PincodeResult:
-    """A badly formed pincode is never sent to the TMS. Answers are cached for 24 h.
+    """A badly formed pincode is never sent to the TMS. Answers are cached for 24 h per tenant.
 
     TmsAuthError and TmsClientError are not caught: they are our fault, not the customer's.
     """
@@ -94,7 +95,7 @@ async def check_pincode(
     if reason != "ok":
         return BadFormat(reason)
     async with db.tx() as tx:  # closed before the TMS call
-        hit = await cache.get(tx, pincode)
+        hit = await cache.get(tx, tenant_ref, pincode)
     if hit is not None:
         return _result(pincode, hit.valid, hit.serviceable)
     try:
@@ -104,5 +105,5 @@ async def check_pincode(
     except (TmsUnavailable, TmsDeadline, TmsRateLimited, TmsProtocolError):
         return CheckUnavailable()
     async with db.tx() as tx:
-        await cache.put(tx, pincode, info.valid, info.serviceable)
+        await cache.put(tx, tenant_ref, pincode, info.valid, info.serviceable)
     return _result(pincode, info.valid, info.serviceable)

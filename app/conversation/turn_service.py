@@ -479,7 +479,10 @@ class TurnService:
         text = message.text or ""
         if not text.strip():
             return Observation(now=ctx.now, language=conv.language or Language.EN, non_text=True)
-        rule = self._rules.check(text, state=conv.state, flow=conv.flow, language=conv.language)
+        # SD-54: a prepaid switch offered after a booking is confirmed while the conversation stays closed
+        offered = conv.state is State.CLOSED and ctx.draft.proposal is not None
+        rule_state = State.CONFIRMING if offered else conv.state
+        rule = self._rules.check(text, state=rule_state, flow=conv.flow, language=conv.language)
         understanding: Understanding | None = None
         failed = False
         address = None
@@ -553,7 +556,9 @@ class TurnService:
 
     async def _check_pincode(self, conv: ConversationRow, pincode: str, deadline: Deadline):
         tms = self._tms.for_eval(conv.id) if conv.channel == "eval" else self._tms.own()
-        return await check_pincode(pincode, tms=tms, cache=self._pincodes, db=self._db, deadline=deadline)
+        return await check_pincode(
+            pincode, tenant_ref=conv.tenant_ref, tms=tms, cache=self._pincodes, db=self._db, deadline=deadline
+        )
 
     # ----------------------------------------------------------------------------- commit, then send
 
@@ -578,7 +583,7 @@ class TurnService:
                     tx, conv, write.action, dict(write.payload), source="agent"
                 )
                 if isinstance(handle, Refused):
-                    decision = decide_refused(ctx, handle.reason)
+                    decision = decide_refused(ctx, handle.reason, write.action)
                     break
                 handles.append(handle)
             changes = {name: getattr(decision.changes, name) for name in decision.changes.model_fields_set}
@@ -590,6 +595,9 @@ class TurnService:
                 changes["last_message_at"] = ctx.now
             if changes:
                 await self._conversations.commit_fenced(tx, conv.id, lease, ConversationChanges(**changes))
+            if changes.get("state") is State.CLOSED and changes.get("outcome") is not Outcome.CLOSED_IN_TMS:
+                # SD-55: we are done with this NDR; tms_status still mirrors the TMS
+                await self._ndrs.set_handled_by_us(tx, conv.tenant_ref, conv.ndr_id)
             if decision.suppress_contact:
                 await self._contacts.set_opted_out(tx, ctx.contact.id)
             reply_language = changes.get("language") or conv.language or Language.EN

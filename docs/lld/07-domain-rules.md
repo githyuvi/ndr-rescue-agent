@@ -99,7 +99,7 @@ def format_address(p: AddressProposal, language: Language) -> str: ...
 # app/domain/pincode.py
 def normalise_digits(text: str) -> str: ...        # Devanagari ०-९ and Tamil ௦-௯ to ASCII, one for one
 def pincode_format(raw: str) -> tuple[str | None, Literal["ok","too_short","too_long","leading_zero","not_digits"]]: ...
-async def check_pincode(raw: str, *, tms: TmsClient, cache: PincodeCacheRepo, db: Database,
+async def check_pincode(raw: str, *, tenant_ref: str, tms: TmsClient, cache: PincodeCacheRepo, db: Database,
                         deadline: Deadline) -> PincodeResult: ...
 
 # app/domain/brands.py
@@ -220,7 +220,7 @@ check_pincode(raw, tms, cache, deadline):
   return BadFormat("unknown") if not info.valid else Serviceable(pin) if info.serviceable else NotServiceable(pin)
 ```
 
-The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). The cache is shared by every key, because serviceability is a property of the pincode, not of the tenant (README §10, domain-1).
+The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). The cache is keyed by tenant and pincode: serviceability may differ between TMS keys, and eval conversations use graders' own keys (README §10, domain-1).
 
 ### 3.4 Brand config
 

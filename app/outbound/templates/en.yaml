@@ -60,4 +60,5 @@ templates:
   abuse_close: "I am ending this chat. If you need help with your delivery, contact {ops_contact}."
   handover_notice: "I have passed this to our team. A team member will contact you. You can also reach us at {ops_contact}."
   booking_stands: "What was confirmed earlier stays as it is. It can't be changed in this chat. For help, contact {ops_contact}."
+  rto_override: "Your order is being returned to the seller; for help contact {ops_contact}."
   fallback_safe: "Sorry, something went wrong on our side. Please send your reply again."

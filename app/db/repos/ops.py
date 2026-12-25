@@ -90,19 +90,26 @@ class PincodeHit:
 
 
 class PincodeCacheRepo:
-    async def get(self, tx: Tx, pincode: str, max_age: timedelta = timedelta(hours=24)) -> PincodeHit | None:
+    """Keyed by TMS tenant and pincode: one tenant's answer is never used for another."""
+
+    async def get(
+        self, tx: Tx, tenant_ref: str, pincode: str, max_age: timedelta = timedelta(hours=24)
+    ) -> PincodeHit | None:
         record = await tx.fetchrow(
             "SELECT pincode, valid, serviceable FROM pincode_cache "
-            "WHERE pincode = $1 AND checked_at > now() - $2::interval",
+            "WHERE tenant_ref = $1 AND pincode = $2 AND checked_at > now() - $3::interval",
+            tenant_ref,
             pincode,
             max_age,
         )
         return None if record is None else PincodeHit(**dict(record))
 
-    async def put(self, tx: Tx, pincode: str, valid: bool, serviceable: bool) -> None:
+    async def put(self, tx: Tx, tenant_ref: str, pincode: str, valid: bool, serviceable: bool) -> None:
         await tx.execute(
-            "INSERT INTO pincode_cache (pincode, valid, serviceable, checked_at) VALUES ($1,$2,$3, now()) "
-            "ON CONFLICT (pincode) DO UPDATE SET valid = $2, serviceable = $3, checked_at = now()",
+            "INSERT INTO pincode_cache (tenant_ref, pincode, valid, serviceable, checked_at) "
+            "VALUES ($1,$2,$3,$4, now()) ON CONFLICT (tenant_ref, pincode) "
+            "DO UPDATE SET valid = $3, serviceable = $4, checked_at = now()",
+            tenant_ref,
             pincode,
             valid,
             serviceable,

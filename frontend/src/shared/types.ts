@@ -73,6 +73,7 @@ export interface Figures {
     non_rescued_cost: UsdRange | null; avg_cost_per_attempt: UsdRange | null;
     effective_cost_per_rescue: UsdRange | null; target_per_rescue: number; target_met: boolean | null;
   };
+  open_ndrs: number; // open in the TMS and not handled by us, now: not limited to the window (SD-55)
 }
 
 export interface Metrics extends Figures {

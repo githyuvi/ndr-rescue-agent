@@ -490,6 +490,73 @@ def test_a_change_request_after_a_booking_leaves_it_standing() -> None:
     assert not decide(ctx, llm(Intent.UNCLEAR)).replies
 
 
+# SD-54: after a booked re-attempt only a prepaid switch is still the agent's; everything else is ops'.
+
+
+def booked(**kwargs) -> TurnContext:
+    return context(state=State.CLOSED, outcome=Outcome.RESCUED_REATTEMPT, **kwargs)
+
+
+OFFERED = Draft(question=Question.CONFIRM, proposal=PrepaidProposal())
+
+
+def test_prepaid_after_a_booking_is_confirmed_first() -> None:
+    decision = decide(booked(), llm(Intent.ACCEPT_PREPAID))
+    assert keys(decision) == ["confirm_prepaid"] and not decision.writes
+    assert isinstance(decision.draft.proposal, PrepaidProposal)
+    assert changed(decision, "state") is None and changed(decision, "outcome") is None
+
+
+def test_yes_to_prepaid_after_a_booking_writes_it() -> None:
+    decision = decide(booked(draft=OFFERED), ruled(rules.Yes()))
+    assert [w.action for w in decision.writes] == [Action.PAYMENT_MODE]
+    assert changed(decision, "state") is State.WRITING and changed(decision, "outcome") is None
+    assert decision.draft.proposal is None
+
+
+def test_no_to_prepaid_after_a_booking_leaves_the_booking_alone() -> None:
+    decision = decide(booked(draft=OFFERED), ruled(rules.No()))
+    assert not decision.replies and not decision.writes and decision.draft.proposal is None
+
+
+@pytest.mark.parametrize(
+    "obs",
+    [
+        ruled(rules.Cancel()),
+        ruled(rules.AddressText()),
+        llm(Intent.CHANGE_BOOKING),
+        llm(Intent.GIVE_REASON, reason=RefusalReason.ADDRESS_WRONG),
+    ],
+)
+def test_any_other_request_after_a_booking_goes_to_ops(obs) -> None:
+    decision = decide(booked(), obs)
+    assert keys(decision) == ["booking_stands"] and not decision.writes
+    assert changed(decision, "needs_ops_reason") == "change_request"
+    assert changed(decision, "outcome") is None
+
+
+@pytest.mark.parametrize("ctx", [booked(payment_mode="PREPAID"), booked(allowed=("reattempt",))])
+def test_prepaid_that_cannot_be_done_after_a_booking_goes_to_ops(ctx) -> None:
+    assert keys(decide(ctx, llm(Intent.ACCEPT_PREPAID))) == ["booking_stands"]
+
+
+@pytest.mark.parametrize("result", [Confirmed(), Reconciled()])
+def test_a_prepaid_switch_after_a_booking_keeps_the_reattempt_outcome(result) -> None:
+    ctx = writing(outcome=Outcome.RESCUED_REATTEMPT)
+    decision = decide_after_write(ctx, [settled(result, Action.PAYMENT_MODE)], live=True)
+    assert keys(decision) == ["prepaid_switched"]
+    assert changed(decision, "state") is State.CLOSED and changed(decision, "outcome") is None
+
+
+@pytest.mark.parametrize("result", [Rejected("UNKNOWN"), Failed(), Pending(None)])
+def test_a_prepaid_switch_after_a_booking_that_fails_goes_to_ops(result) -> None:
+    ctx = writing(outcome=Outcome.RESCUED_REATTEMPT)
+    decision = decide_after_write(ctx, [settled(result, Action.PAYMENT_MODE)], live=False)
+    assert keys(decision) == ["handover_notice"]
+    assert changed(decision, "state") is State.CLOSED and changed(decision, "outcome") is None
+    assert changed(decision, "needs_ops_reason") == "write_unresolved"
+
+
 def test_a_late_reply_after_a_handover_resumes() -> None:
     ctx = context(
         state=State.HANDED_OVER,
@@ -567,6 +634,15 @@ def test_a_pending_write_waits_when_live_and_hands_over_in_eval() -> None:
     evaluation = decide_after_write(writing(), [settled(Pending(None))], live=False)
     assert keys(evaluation) == ["write_pending_notice"]
     assert changed(evaluation, "outcome_reason") == "write_unresolved"
+
+
+def test_an_rto_from_the_tms_that_overrides_a_reattempt_is_told() -> None:  # SD-53
+    decision = decide_after_write(writing(), [settled(Rejected("AFTER_RTO"))], live=True)
+    assert keys(decision) == ["rto_override"]
+    assert decision.replies[0].parts[0].values["ops_contact"] == "+91-00000-00000 (demo)"
+    assert changed(decision, "outcome") is Outcome.RTO and changed(decision, "state") is State.CLOSED
+    refused = decide_refused(confirming(Flow.RESCHEDULE), "AFTER_RTO", Action.REATTEMPT)
+    assert keys(refused) == ["rto_override"] and changed(refused, "outcome") is Outcome.RTO
 
 
 @pytest.mark.parametrize(
