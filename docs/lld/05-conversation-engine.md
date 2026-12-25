@@ -1,13 +1,13 @@
 # LLD 05: Conversation engine (`TurnService`)
 
-Implements HLD §2.4 (state machine and interrupts), §2.5 (flow table), §3.2–§3.3 (F2 and F3 turns), §3.6 (STOP), invariant I4 (only `TurnService` changes a conversation, under its lease) and T1–T4. Decisions come from SD-04, SD-08 to SD-13, SD-15, SD-19 to SD-22, SD-25 and SD-30.
+Implements HLD §2.4 (state machine and interrupts), §2.5 (flow table), §3.2–§3.3 (F2 and F3 turns), §3.6 (STOP), invariant I4 (only `TurnService` changes a conversation, under its lease) and T1–T4. Decisions come from SD-04, SD-09 to SD-13, SD-15, SD-19, SD-20, SD-22, SD-25, SD-30, SD-32 to SD-34, SD-41 to SD-43 and SD-46. Code: `app/conversation/` (`turn_service.py`, `decide.py`, `flows.py`, `types.py`, `lease.py`).
 
 The engine has three layers:
-1. `TurnService`: the I/O shell. It takes the lease, loads the context, calls Understanding and Domain rules, commits, runs writes and hands replies to the gate.
-2. `decide()`: a **pure** function from (context, observation) to a `Decision`. It does no I/O and reads time only from the observation. Every flow, interrupt and edge case is tested against it with table-driven tests.
+1. `TurnService` (`turn_service.py`): the I/O shell. It takes the lease, loads the context, calls Understanding and Domain rules, commits, runs writes and hands replies to the gate. Lock order in every transaction: shipment (write-back), then conversation, then contact.
+2. `decide()` (`decide.py`): a **pure** function from (context, observation) to a `Decision`. It does no I/O and reads time only from the context. Every flow, interrupt and edge case is tested against it with table-driven tests.
 3. Flow tables (`flows.py`): data that `decide()` reads, such as the first question of each flow and which write and outcome it leads to.
 
-## 1. Data structures
+## 1. Data structures (`app/conversation/types.py`)
 
 ### 1.1 Context loaded for a turn
 
@@ -15,23 +15,24 @@ The engine has three layers:
 @dataclass(frozen=True)
 class TurnContext:
     conv: ConversationRow
-    ndr: NdrFacts            # reason_code, courier_remark, brand, payment_mode, city (revealed), item name, awb
-    contact: ContactFacts    # id, opted_out, preferred_language
+    ndr: NdrFacts            # tenant_ref, ndr_id, awb, brand, reason_code, courier_remark, payment_mode,
+                             # city (revealed), item (first item name, or "order")
+    contact: ContactFacts    # id, opted_out (fresh read), preferred_language
     brand: BrandConfig
-    draft: Draft             # revealed from conv.draft_enc
-    writes: WritesSummary    # per action: the active or final write, if any
-    recent: list[MaskedText] # last 4 turns, masked (06 §1.3)
-    caps: ChannelCapabilities  # 09 §1.1
-    now: datetime            # also passed in the observation; one clock read per turn
+    draft: Draft             # revealed from conv.draft_enc; a fresh Draft if unreadable (§4)
+    writes: WritesSummary    # per action: the latest write, if any
+    now: datetime            # one clock read per turn
 
 @dataclass(frozen=True)
 class WritesSummary:
     by_action: Mapping[Action, WriteRow]          # latest row per action
     def applied(self, a: Action) -> bool: ...      # confirmed or reconciled
     def active(self, a: Action) -> bool: ...       # pending or sent
+    def any_active(self) -> bool: ...
     def any_fix_applied(self) -> bool: ...         # reattempt, address or payment_mode applied
-    def any_fix_in_flight(self) -> bool: ...
 ```
+
+The recent turns for the LLM are not part of the context: `TurnService` reads and masks them only when the LLM is called (§3.4).
 
 ### 1.2 Question keys and tries
 
@@ -46,25 +47,23 @@ MAX_TRIES = 3     # SD-22
 
 ### 1.3 Draft (stored encrypted in `conversation.draft_enc`)
 
-```python
-class AddressDraft(BaseModel):
-    line1: str | None = None; landmark: str | None = None; pincode: str | None = None
-    city: str | None = None          # set only if the customer named one (T20)
-    pincode_status: Literal["unchecked","serviceable","not_serviceable"] = "unchecked"
+`AddressDraft`, `AddressProposal` (07 §1.2) and `DayExpr` (07 §1.1) live in `app.domain`, which must stay pure.
 
+```python
 class ReattemptProposal(BaseModel): kind: Literal["reattempt"]; date: date; slot: Slot
-class AddressProposal(BaseModel):   kind: Literal["address"]; line1: str; landmark: str; city: str; pincode: str
 class PrepaidProposal(BaseModel):   kind: Literal["prepaid"]
 class CancelProposal(BaseModel):    kind: Literal["cancel"]; cause: Literal["not_ordered","customer_cancel"]
 Proposal = Annotated[ReattemptProposal | AddressProposal | PrepaidProposal | CancelProposal, Field(discriminator="kind")]
 
-class Draft(BaseModel):
+class Draft(BaseModel):            # frozen, extra="forbid"
     question: Question | None = None
-    day: DayExpr | None = None; slot: Slot | None = None     # DayExpr from 06 §1.4
+    day: DayExpr | None = None; slot: Slot | None = None
     address: AddressDraft = AddressDraft()
     proposal: Proposal | None = None
     refusal_hint: Literal["not_ordered","refused_at_door"] | None = None
 ```
+
+A day is stored as the resolved calendar date (`CalendarDay`), never as the customer's words, so "tomorrow" does not move overnight.
 
 ### 1.4 Observation, signal and decision
 
@@ -73,18 +72,21 @@ class Draft(BaseModel):
 class Observation:
     now: datetime
     language: Language                 # 06 §3.2
-    rule: RuleResult                   # 06 §1.2
-    understanding: Understanding | None
-    gateway_failed: bool
-    address: AddressParse | None       # 07 §1.2, merged with the draft
-    pincode: PincodeResult | None      # 07 §1.3
-    non_text: bool
+    rule: RuleResult | None = None     # 06 §1.2; None for a message without text
+    understanding: Understanding | None = None
+    gateway_failed: bool = False
+    address: AddressParse | None = None     # 07 §1.2, merged with the draft
+    pincode: PincodeResult | None = None    # 07 §1.3
+    non_text: bool = False
 
-class Sig:   # what the customer said, after interrupt precedence
-    Stop; Abuse; Cancel(not_ordered: bool); Discount; ChangeBooking; OffTopic; NonText; Unclear
-    Yes; No; Schedule(day: DayExpr | None, slot: Slot | None); AddressGiven; AddressOk
+class Sig:   # what the customer said (§3.7.1)
+    Stop; Abuse; CallbackRequest; Cancel(not_ordered: bool); Discount; ChangeBooking; OffTopic; NonText
+    Unclear; Yes; No; Schedule(day: DayExpr | None, slot: Slot | None); AddressGiven; AddressOk
     PrepaidAccept; PrepaidDecline; Reason(reason: RefusalReason)
 
+# app/core/replies.py (in core, so decide() can build them)
+@dataclass(frozen=True)
+class TemplateRef: key: str; values: Mapping[str, Any]
 @dataclass(frozen=True)
 class ReplySpec:
     parts: tuple[TemplateRef, ...]     # joined into one message (09 §1.3)
@@ -92,105 +94,137 @@ class ReplySpec:
 
 @dataclass(frozen=True)
 class WriteRequest:
-    action: Action; payload: ReattemptBody | AddressBody | PaymentModeBody | RtoBody | OptOutBody
+    action: Action; payload: Mapping[str, Any]      # the body as a dict; write-back builds the model
 
 @dataclass(frozen=True)
 class Decision:
-    changes: ConversationChanges       # 01 §3.1; never mode or assigned_to
+    changes: ConversationChanges = ConversationChanges()   # 01 §3.1; never mode, assigned_to or the draft
+    draft: Draft | None = None         # sealed by the caller; None = unchanged
     replies: tuple[ReplySpec, ...] = ()
     writes: tuple[WriteRequest, ...] = ()
     timeline: tuple[TimelineSpec, ...] = ()
     jobs: tuple[NewJob, ...] = ()
     suppress_contact: bool = False
     alerts: tuple[AlertKind, ...] = ()
+
+@dataclass(frozen=True)
+class SettledWrite:                    # input of decide_after_write
+    action: Action; result: WriteResult; source: Literal["agent","human"] = "agent"; payload: Mapping[str, Any] = {}
 ```
+
+`decide` adds no jobs for the STOP plan and seals nothing: `TurnService` adds the `stop_plan` job (§3.5) and seals the draft, so `decide` stays free of keys and I/O.
 
 ### 1.5 Results
 
 ```python
 @dataclass(frozen=True)
 class TurnResult:
-    outbound: list[MessageRow]          # in send order; the eval hook reads their text
-    writes: list[WriteStatusView]       # {write_id, action, status, reject_code}
     state_after: State
-    outcome: Outcome | None
+    outcome: Outcome | None = None
+    outbound: tuple[MessageRow, ...] = ()     # in send order; the eval hook reads their text
+    writes: tuple[WriteStatusView, ...] = ()  # {write_id, action, status, reject_code}
 
-class StopPlan(BaseModel):
+class StopPlan(BaseModel):            # app/core/records.py, stored in conversation.stop_plan
     created_at: datetime
-    steps_done: list[Literal["opt_out"]] = []
+    steps_done: list[Literal["opt_out"]] = []     # STOP never writes an RTO (SD-41)
+    awaiting: list[str] = []                       # write ids in flight at STOP: they go first (SD-46)
 ```
 
 ## 2. Method signatures
 
 ```python
 class TurnService:
+    def __init__(self, *, db, settings, clock, crypto, recorder, queue, gate, writeback, brands,
+                 tms: TmsClientFactory, gateway: LlmGateway, rules: Rules,
+                 composer: ReplyComposer | None = None) -> None: ...
+    leases: LeaseManager
     async def start(self, conversation_id: str, *, deadline: Deadline) -> TurnResult: ...
         """First contact (F1 stage 5, or the eval start). Sends the opener."""
-    async def handle_inbound(self, conversation_id: str, message_id: str, *, deadline: Deadline) -> TurnResult: ...
-        """One customer turn (F2 in the worker, F3 inline in the web process)."""
+    async def handle_inbound(self, conversation_id: str, message_id: str, *, deadline: Deadline,
+                             wait: Deadline | None = None) -> TurnResult: ...
+        """One customer turn (F2 in the worker, F3 inline in the web process). wait: lease wait."""
     async def on_timer(self, conversation_id: str, kind: Literal["reminder","handover"]) -> TurnResult: ...
     async def on_write_settled(self, conversation_id: str, write_id: str) -> TurnResult: ...      # D5
     async def on_ndr_closed(self, conversation_id: str) -> TurnResult: ...                        # D5
     async def advance_stop_plan(self, conversation_id: str, *, deadline: Deadline) -> TurnResult: ...
-    async def desk_action(self, conversation_id: str, user: OpsUser, action: DeskAction,
-                          payload: dict, *, deadline: Deadline) -> WriteStatusView: ...           # 10 §2
-    async def ops_resolved(self, conversation_id: str, user: OpsUser, note: MaskedText) -> None: ...
+    async def desk_action(self, conversation_id: str, user: DeskUser, action: DeskAction,
+                          payload: Mapping[str, Any], *, deadline: Deadline) -> WriteStatusView: ...   # 10 §3.4
+    async def ops_resolved(self, conversation_id: str, user: DeskUser, note: MaskedText) -> None: ...
 
-def decide(ctx: TurnContext, obs: Observation) -> Decision: ...             # pure
-def decide_after_write(ctx: TurnContext, results: Sequence[WriteResult], *, live: bool) -> Decision: ...  # pure
+DeskAction = Literal["reattempt", "address", "prepaid", "rto", "opt_out"]
+
+# decide.py (pure)
+def decide(ctx: TurnContext, obs: Observation) -> Decision: ...
+def decide_after_write(ctx: TurnContext, results: Sequence[SettledWrite], *, live: bool) -> Decision: ...
+def decide_refused(ctx: TurnContext, reason: RefusalReason) -> Decision: ...
+def stop_decision(ctx: TurnContext) -> Decision: ...
+def classify(obs: Observation) -> Sig: ...
+def map_clock(clock_time: str | None) -> Slot | None: ...
+
+# flows.py (pure)
 def initial_flow(reason: ReasonCode, remark: str | None, brand: BrandConfig) -> tuple[Flow, Draft]: ...
+def opener_key(flow: Flow, reason: ReasonCode) -> str: ...
 def opener_language(preferred: str | None, brand_languages: Sequence[Language]) -> Language: ...
 
+# lease.py
 class LeaseManager:
-    async def acquire(self, conversation_id: str, owner: str, *, wait: Deadline | None) -> LeaseGrant: ...
-        """wait=None: one try, raises LeaseBusy. Otherwise polls every 200 ms until the wait deadline."""
+    def __init__(self, db: Database, recorder: Recorder, clock: Clock) -> None: ...
+    owner: str                                    # "<pid>-<random hex>"
+    async def acquire(self, conversation_id: str, *, wait: Deadline | None = None) -> LeaseGrant: ...
+        """wait None: one try. Otherwise polls every 200 ms until the wait deadline. Raises ConversationBusy."""
     async def release(self, grant: LeaseGrant) -> None: ...
+    def hold(self, conversation_id: str, *, wait: Deadline | None = None) -> AsyncContextManager[LeaseGrant]: ...
+        """Acquire, yield, always release. FencingLost inside: alert lease_lost, then ConversationBusy."""
+TTL_S = 60
 ```
 
-Errors: `LeaseBusy`, `FencingLost` (01 §4), `ConversationNotFound` (404), `ConversationBusy` (409, eval and desk), `EvalSessionExpired` (409), `NotAssigned` (403, desk).
+Errors: `ConversationBusy` (409 `CONVERSATION_BUSY`), `ConversationNotFound` (404 `CONVERSATION_NOT_FOUND`), `EvalSessionExpired` (409, 02 §2.1), `NotAssigned` (403 `NOT_ASSIGNED`), `InvalidAction` (422 `VALIDATION_FAILED`), `WriteNotAllowed` (409 `LEDGER_REFUSED`), `NoTransition` (a bug, §4). There is one lease error: a busy lease and a lost fence both become `ConversationBusy`.
+
+Turn budgets inside a turn: the LLM call at most 12 s, the pincode check at most 8 s, each write at most 20 s, all capped by the caller's deadline.
 
 ## 3. Algorithms
 
 ### 3.1 Flow table (data in `flows.py`)
 
-| Flow | First question | Opener (09 §2.1) | Write after "yes" | Outcome on success |
+| Flow | First question | Opener (09 §1.3) | Write after "yes" | Outcome on success |
 |---|---|---|---|---|
-| RESCHEDULE | DAY | `opener.<reason>` asks for a day and slot | `reattempt {date, slot, note}` | `rescued_reattempt` |
-| ADDRESS | ADDRESS | asks for house/line1, landmark and pincode | `address {line1, landmark, city, pincode}` | `rescued_address` |
-| PREPAID | ACCEPTANCE | offers to switch to online payment | `payment_mode {mode: prepaid}` | `rescued_prepaid` |
-| REFUSAL | REASON | asks why the order was refused | the chosen fix's write, or `rto` | the fix's outcome, or `rto` |
-| CANCEL | CONFIRM (cancel) | — (only reached mid-conversation) | `rto {reason}` | `rto` |
+| RESCHEDULE | DAY | `opener.<REASON>` (asks for a day and slot) | `reattempt {date, slot, note}` | `rescued_reattempt` |
+| ADDRESS | ADDRESS | `opener.ADDRESS_ISSUE` (asks for house/line1, landmark and pincode) | `address {line1, landmark, city, pincode}` | `rescued_address` |
+| PREPAID | ACCEPTANCE | `opener.COD_NOT_READY` (offers to switch to online payment) | `payment_mode {mode: prepaid}` | `rescued_prepaid` |
+| REFUSAL | REASON | `opener.CUSTOMER_REFUSED` (asks why the order was refused) | the chosen fix's write, or `rto` | the fix's outcome, or `rto` |
+| CANCEL | CONFIRM | none (only reached mid-conversation) | `rto {reason}` | `rto` |
 
 `initial_flow(reason, remark, brand)`:
 - `CUSTOMER_NOT_REACHABLE`, `FUTURE_DELIVERY_REQUESTED` → RESCHEDULE.
 - `ADDRESS_ISSUE` → ADDRESS. If the brand doesn't allow `address`, RESCHEDULE.
-- `COD_NOT_READY` → PREPAID. If the brand doesn't allow `prepaid`, RESCHEDULE with COD kept, and the reschedule opener is used [LLD].
-- `CUSTOMER_REFUSED` → REFUSAL, with `refusal_hint` from the remark: "Customer says not ordered" (130 in the data) → `not_ordered`; "Refused at door" (136) → `refused_at_door` [Derived].
-- If no allowed action fits, the conversation starts anyway, and the first decision hands over with `no_allowed_action`.
+- `COD_NOT_READY` → PREPAID. If the brand doesn't allow `prepaid`, RESCHEDULE with COD kept.
+- `CUSTOMER_REFUSED` → REFUSAL, with `refusal_hint` from the remark (case-insensitive, trimmed): "Customer says not ordered" → `not_ordered`; "Refused at door" → `refused_at_door` [Derived].
+- The draft starts with `question` = the flow's first question.
 
-RTO and opt-out can't be switched off per brand (07 §3.4).
+`opener_key(flow, reason)`: `opener.reschedule` when the reason had its own fix but the brand forced RESCHEDULE, so the opener never offers a fix the brand does not allow; otherwise `opener.<REASON>`.
+
+RTO and opt-out can't be switched off per brand (07 §3.4). When no allowed action fits, the flow handlers hand over with `no_allowed_action` (§3.8).
 
 ### 3.2 First contact (`start`)
 
 ```text
-lease = acquire(wait=None)              # first_contact job: Requeue(1) on LeaseBusy
-ctx = load
-guard: state == NEW and mode == agent, else return
-if contact.opted_out:                    # an earlier STOP on this contact; Q8 still open
-    commit: state CLOSED, outcome opted_out, outcome_reason 'suppressed_contact', no message, no TMS write
-    (opened_at stays null, so this NDR does not count as attempted)
-    return
-if not ctx.caps.can_initiate: return     # only for a future provider that needs a link (09 §3.6)
-lang = opener_language(contact.preferred_language, brand.languages)
-d = Decision(state OPENED, flow, draft.question = first question, opened_at = now, language = lang,
-             replies = [ReplySpec(parts=[opener(flow, reason)], kind='opener')],
-             jobs = [reminder at now + delay (04 §3.4), dedupe reminder:<id>],
-             timeline = [CONVERSATION_OPENED])
-commit d (§3.5); send; release
+with lease (no wait; first_contact job: ConversationBusy → Requeue(1)):
+  ctx = load
+  guard: state == NEW and mode == agent, else return
+  if contact.opted_out:                    # an earlier STOP on this contact (Q8)
+      commit: state CLOSED, outcome opted_out, outcome_reason 'suppressed_contact', resolved_at,
+              timeline CONVERSATION_CLOSED; no message, no TMS write
+      (opened_at stays null, so this NDR does not count as attempted)
+      return
+  if not gate.capabilities(channel).can_initiate: return     # a provider that needs the customer first (09 §3.6)
+  (flow, draft) = initial_flow(...); lang = opener_language(contact.preferred_language, brand.languages)
+  apply Decision(state OPENED, flow, draft, opened_at = now, language = lang,
+                 replies = [ReplySpec([opener_key(flow, reason)], kind='opener')],
+                 jobs = [reminder job (04 §3.4)], timeline = [CONVERSATION_OPENED {flow}])
 ```
 
 `opener_language` (SD-15, SD-25, SD-30):
-1. `preferred = "hi"` → `hi`: Hindi in Devanagari. `"ta"` → `ta`: Tamil in Tamil script. `"en"` → `en`: English in Latin script. Missing → `en` (SD-15). Each language uses its own script; only Hinglish (Hindi and English mixed) uses Latin script, and it is never an opener language, because the NDR data has no `hinglish` value (SD-30).
+1. `preferred = "hi"` → `hi`: Hindi in Devanagari. `"ta"` → `ta`: Tamil in Tamil script. Anything else, or missing → `en` (SD-15). Each language uses its own script; only Hinglish (Hindi and English mixed) uses Latin script, and it is never an opener language, because the NDR data has no `hinglish` value (SD-30).
 2. If that language is in the brand's list, use it. If not, use the brand's first listed language. The brand list limits the opener only (SD-25).
 
 Eval start runs the same `start` inline, on the `eval` channel. The opener is returned in the HTTP response, which counts as first contact (SD-23).
@@ -198,204 +232,239 @@ Eval start runs the same `start` inline, on the `eval` channel. The opener is re
 ### 3.3 A customer turn (`handle_inbound`)
 
 ```text
-handle_inbound(cid, mid, deadline):
-  1  lease = acquire(cid, wait = deadline - 10 s if eval else None)   # worker: LeaseBusy → Requeue(1)
-  2  ctx = load(cid); msg = message(mid)
-     if msg.processed_at is not null: release; return empty           # job ran twice
-  3  if ctx.conv.mode == HUMAN:
-        commit {mark processed}; release; return empty                 # stored and shown; no agent reply
-  4  obs = observe(ctx, msg, deadline)                                 # §3.4
-  5  d = decide(ctx, obs)
-  6  tx:  for w in d.writes: h = writeback.request(tx, ctx, w, source=agent)
-             if Refused: d = decide_refused(ctx, obs, h.reason)  and restart the tx
-          commit_fenced(d.changes); queue d.replies; mark msg processed; timeline; jobs;
-          if d.suppress_contact: contacts.set_opted_out; notify
-  7  send the queued replies of step 6 (§3.5)
-  8  if d.writes:
-        results = [writeback.execute(h, deadline = min(deadline, now + 20 s), priority = P0)]
-        d2 = decide_after_write(ctx', results, live = ctx.conv.channel != 'eval')
-        tx: commit_fenced(d2.changes); queue d2.replies; timeline; jobs
-        send the queued replies of d2
-  9  if the conversation is now STOPPING: advance_stop_plan(cid, deadline) inline (§3.6)
- 10  release lease; return TurnResult
+handle_inbound(cid, mid, deadline, wait):
+  1  with lease (wait; worker passes none, so ConversationBusy → Requeue(1)):
+  2    ctx = load(cid); msg = message(mid)
+       if msg belongs to another conversation, or msg.processed_at is set: return     # job ran twice
+  3    obs = observe(ctx, msg, deadline)                                 # §3.4
+  4    if mode == HUMAN and classify(obs) is not Stop:
+          mark msg processed; return                                    # stored and shown; no agent reply
+       # STOP is handled the same way during a takeover (SD-32)
+  5    d = decide(ctx, obs)
+  6    apply d (§3.5), marking msg processed and storing the detected language   → write handles
+  7    for each handle: result = writeback.execute(handle, deadline = min(deadline, 20 s), P0)
+       if any: d2 = decide_after_write(load(cid), results, live = channel != 'eval'); apply d2
+  8    advance the STOP plan if the conversation is now STOPPING (§3.6)
+  return TurnResult
 ```
 
-Takeover needs no lease (HLD §3.7). If a desk user takes over during steps 4–9, the gate blocks every agent reply (I3), and the fenced commit never touches `mode`.
+Takeover needs no lease (HLD §3.7). If a desk user takes over during steps 3–8, the gate blocks every agent reply (I3), and the fenced commit never touches `mode`.
 
 ### 3.4 Observe (I/O, before the pure decision)
 
 ```text
 observe(ctx, msg, deadline):
-  if msg has no text (image, audio, sticker): return Observation(non_text = True, ...)
-  text = msg.text.reveal()
-  script = detect_script(text)                                    # 06 §2
-  rule = rules.check(text, state, flow, question, language guess) # 06 §3.3
-  u = None; failed = False; addr = None; pin = None
-  if rule is NeedsLLM and llm_allowed(ctx):
-      masked, _ = masker.mask(text, known_pii(ctx))               # 06 §3.4
-      r = await gateway.understand(UnderstandInput(...), deadline = deadline.cap(12 s))
-      u, failed = (r, False) if r is Understanding else (None, True)
-  if rule is AddressText:                                        # address flow: never the LLM
-      addr = parse_address(text, ctx.draft.address)               # 07 §3.2
-      if addr.pincode_candidate and format ok: pin = await check_pincode(..., deadline = deadline.cap(8 s))
-  language = derive_language(script, u, text, ctx.conv.language)  # 06 §3.2
-  return Observation(...)
-
-llm_allowed(ctx) = flow != ADDRESS
-                   and (state != CLOSED or outcome in rescued_*)  # D11: only to spot a change request
+  if msg has no text, or only whitespace: return Observation(non_text = True, language = conv.language or en)
+  rule = rules.check(text, state, flow, conv.language)              # 06 §3.3
+  llm_allowed = flow != ADDRESS                                       # address text never reaches the LLM
+                and state not in (NEW, STOPPING)
+                and (state != CLOSED or outcome in rescued_*)         # D11: only to spot a change request
+  if rule is NeedsLLM and llm_allowed:
+      known = contact name and phone, NDR address, draft landmark and line1 (06 §3.4)
+      masked = masker.mask(text, known)
+      recent = the last 4 visible messages before this one, masked the same way
+      u = gateway.understand(UnderstandInput(masked, recent, flow, state, expecting, language_hint), ≤ 12 s)
+      a GatewayError gives gateway_failed = True
+  if rule is AddressText:
+      addr = parse_address(text, draft.address)                       # 07 §3.2
+      if addr has a well-formed pincode and mode == agent and state not in (CLOSED, STOPPING):
+          pin = check_pincode(candidate, own or eval TMS client, ≤ 8 s)    # 07 §3.3
+  language = derive_language(detect_script(text), u, text, conv.language, rules)   # 06 §3.2
 ```
+
+`UnderstandInput` (06 §1.4): `flow` is `reschedule`, `prepaid`, `refusal`, `cancel`, or `generic` for the others. `state` is the conversation state if it is one the LLM knows (`OPENED`, `REMINDED`, `COLLECTING`, `CONFIRMING`, `CLOSED`), else `COLLECTING`. `expecting` follows the current question (`CONFIRM` while there is a proposal): `DAY` → day and slot, `SLOT` → slot, `ACCEPTANCE` → acceptance, `REASON` and `OPTIONS` → reason, `CONFIRM` → yes or no.
 
 ### 3.5 Commit, then send (D1)
 
-1. In one transaction: the fenced state change, one `message` row per `ReplySpec` with `delivery = queued` (the text is composed and sealed now, 09 §2.2), the outbox rows, jobs, timeline events and the `NOTIFY`.
-2. After the commit, call `OutboundGate.send(message_id)` for each new message, in order. The gate reads opt-out and mode fresh (I3).
-3. A retryable send error enqueues `send_message` (04). A crash between steps 1 and 2 is recovered by the maintenance sweep (04 §3.5).
+`_apply(decision)`, one transaction:
+1. For each requested write: `writeback.request(tx, conv, action, payload, source='agent')` (08 §2). If the ledger **refuses** it, the decision is replaced by `decide_refused(ctx, reason)` (§4) in the same transaction, so the `WRITE_REFUSED` timeline entry is kept.
+2. The fenced commit of the changes (01 §3.1), with the sealed draft if it changed, the detected language if none was set, and `last_message_at` when a reply is queued.
+3. `suppress_contact`: `contacts.set_opted_out`.
+4. One `message` row per `ReplySpec`, composed now with `delivery = queued` (09 §3.1). A guardrail block is recorded (09 §3.2).
+5. Timeline events, then jobs. When the state becomes `STOPPING` on a non-eval conversation, a `stop_plan` job is added (04 §1.1).
+6. Alerts named by the decision, each with the conversation id.
+7. The inbound message is marked processed; `conversation.updated` is notified if anything changed.
 
-### 3.6 STOP (HLD §3.6, SD-09, SD-20, SD-41)
+After the commit, `OutboundGate.send(message_id)` runs for each new message, in order. The gate reads opt-out and mode fresh (I3). A retryable send error enqueues `send_message` (04). A crash between the commit and the send is recovered by the maintenance sweep (04 §3.5).
+
+### 3.6 STOP (HLD §3.6, SD-09, SD-20, SD-41, SD-43, SD-46)
 
 **Fast path when the message is stored (D6).** When an inbound text matches the exact STOP rule (06 §3.3), the transaction that stores it (09 §3.5) also sets `customer_contact.opted_out = true`. From that commit on, the gate blocks every message to that contact except the one STOP confirmation, including replies that were composed before the STOP arrived.
 
-**The STOP turn:**
+**The STOP turn** (`stop_decision`, also used by the desk opt-out):
 ```text
-decide, Sig.Stop:
-  if state == STOPPING or contact already opted out and a stop_confirm was sent: Decision(no change)
-  plan = StopPlan(now, awaiting = pending writes)   # opt-out only, never an RTO (SD-41, SD-46)
-  Decision(state STOPPING, stop_plan = plan, suppress_contact = True,
-           replies = [stop_confirm], jobs = [stop_plan job], timeline = [OPTED_OUT])
-
+if state == STOPPING, or (state == CLOSED and outcome == opted_out): no change
+awaiting = ids of the active writes other than opt_out          # SD-46: they go first
+Decision(state STOPPING, stop_plan = StopPlan(now, awaiting), proposal cleared, suppress_contact = True,
+         replies = [stop_confirm], timeline = [OPTED_OUT])
 ```
 
-**`advance_stop_plan` (under the lease; run inline after the STOP turn and then by the `stop_plan` job):**
+The check is on **this** conversation. A contact who is already opted out because of another shipment still gets this shipment's TMS opt-out written, and no second confirmation: the gate lets only one `stop_confirm` through per contact (09 §3.3, SD-43).
+
+**Advancing the plan** (`_advance_stop`, under the lease; inline after the STOP turn, then by the `stop_plan` job every 30 s, and from `on_write_settled`):
 ```text
-plan = conv.stop_plan
-for each write the customer confirmed earlier that is still in flight (an rto last):  # SD-20, SD-46
-    writeback.execute(it, deadline); if still pending: live → Requeue(30 s); eval → needs_ops('stop_unsettled'), stop
-if one of those writes ended rejected or failed: needs_ops('stop_write_failed') on closing
-if 'opt_out' not in steps_done:
-    execute opt_out; Pending → wait; Confirmed/Reconciled/Rejected → steps_done += 'opt_out'
-if 'opt_out' done: state CLOSED, outcome opted_out, resolved_at = now
+if state != STOPPING: return
+for each action in Action order (RTO last) with an active write, other than opt_out:   # SD-20, SD-46
+    execute it; if still Pending: wait (below); return
+if 'opt_out' not in plan.steps_done:
+    request opt_out (source agent, or human for the desk); Refused → failed
+    else execute it; Pending → wait; Rejected or Failed → failed
+lost = any write in plan.awaiting ended rejected or failed
+commit: state CLOSED, outcome opted_out, resolved_at, steps_done = [opt_out],
+        needs_ops = 'stop_opt_out_failed' if failed, else 'stop_write_failed' if lost, else cleared;
+        timeline CONVERSATION_CLOSED {outcome: opted_out}
+
+wait: live → return (the stop_plan job runs again in 30 s); eval → needs_ops('stop_unsettled'), return
 ```
 
-The customer gets exactly one message, the STOP confirmation. It goes out right after the STOP turn's commit and does not wait for the TMS (Arch §7: suppression takes effect whatever the TMS returns).
+STOP never writes an RTO (SD-41). The customer gets exactly one message, the STOP confirmation. It goes out right after the STOP turn's commit and does not wait for the TMS (Arch §7: suppression takes effect whatever the TMS returns).
 
 ### 3.7 `decide()`: interrupt precedence, then the flow
 
 ```text
 decide(ctx, obs):
-  sig = classify(ctx, obs)                        # §3.7.1
-  if sig is Stop:                return stop_decision(ctx)
-  if sig is Abuse:               return close(abuse_closed, reply abuse_close(ops_contact), abuse_flag,
-                                              needs_ops = False, timeline ABUSE_FLAGGED)       # no write
-  if state == CLOSED:            return closed_decision(ctx, sig)    # D11
-  if state == STOPPING:          return no change                     # STOP already in progress
-  if state == WRITING:           return reply write_pending_notice    # a write is in flight
-  prefix = ()
-  if state == HANDED_OVER:       ctx = resume(ctx)  # SD-22(c); takeover case never reaches here (step 3)
-  if sig is Cancel:              return cancel_confirm(ctx, sig.not_ordered)                # interrupt 3
-  if sig is Discount:            prefix = (decline_discount,)                                # interrupt 4
-                                 if no details in obs: return ask_again(ctx, prefix)         # counts a try
-  if sig is ChangeBooking:       treat as Schedule if obs has a day or slot, else Unclear
-  if sig is OffTopic:            return ask_again(ctx, (steer_back,))                       # interrupt 6
-  if sig is NonText:             return ask_current(ctx, (ask_text_only,))                  # no try
-  if obs.gateway_failed or sig is Unclear: return ask_again(ctx, (clarify,))
-  return FLOW[ctx.conv.flow](ctx, sig, obs, prefix)
+  sig = classify(obs)                                # §3.7.1
+  if sig is Stop:             return stop_decision(ctx)
+  if state == NEW:            return no change       # nothing has been said to the customer yet
+  if sig is Abuse:            return abuse(ctx)
+  if sig is CallbackRequest:  return callback(ctx)
+  if state == CLOSED:         return closed(ctx, obs, sig)     # D11
+  if state == STOPPING:       return no change                 # STOP already in progress
+  if state == WRITING:        return reply write_pending_notice
+  if state == HANDED_OVER:
+      if outcome_reason == write_unresolved and a write is active: return reply write_pending_notice
+      resume                                         # SD-22(c); a takeover never reaches here (§3.3)
+  elif state in (OPENED, REMINDED): state = COLLECTING
+  match sig:
+    Cancel(n):     if already confirming a cancel: ask_again()     # a second "cancel" counts a try
+                   else confirm_cancel(n)                           # interrupt 3
+    Discount:      if the message also names a day or slot: decline_discount + the flow with Schedule
+                   else decline_discount(ctx)                       # interrupt 4, below
+    OffTopic:      ask_again(steer_back)                            # interrupt 6
+    NonText:       ask the current question with ask_text_only     # no try
+    ChangeBooking: the flow with Schedule if a day or slot was said, else ask_again(clarify)
+    Unclear:       ask_again(clarify)                               # also for an LLM failure
+    otherwise:     FLOW[flow](sig, obs)                             # §3.8
 
-ask_again(ctx, prefix):     tries[q] += 1; if tries[q] >= 3: return handover(tries_exhausted, handover_notice)
-                            else reply prefix + question_template(q)
+ask_again(prefix…): q = current question (CONFIRM while confirming a proposal)
+                    say prefix; tries[q] += 1; at 3: handover(tries_exhausted)
+                    else ask q again (or repeat the confirmation)
 ```
 
-`closed_decision` (D11): if the outcome is `rescued_*` and the signal is `ChangeBooking`, `Cancel` or `Schedule`, reply `booking_stands(ops_contact)` and set `needs_ops('change_request')`. The outcome stays as it is (SD-13). In every other case: no reply, no change. The message is stored and shown in the console.
+**Abuse** (SD-33, SD-42): sets `abuse_flag` and records `ABUSE_FLAGGED` in every state. In `CLOSED` and `STOPPING` nothing else happens: a rescued outcome stays (SD-13) and STOP must finish. In `WRITING` the reply is `write_pending_notice`, so the confirmed write is still applied. Otherwise: reply `abuse_close(ops_contact)`, proposal cleared, `needs_ops` cleared, `CLOSED` with outcome `abuse_closed`. No write.
 
-`resume`: state becomes `CONFIRMING` if the draft has a proposal, otherwise `COLLECTING`. The outcome and `needs_ops` are cleared, every `tries` counter is reset, and `CONVERSATION_RESUMED` is recorded. If the handover reason is `write_unresolved` and a write is still active, the conversation does not resume: the reply is `write_pending_notice`.
+**Callback request** (SD-34, never an opt-out): in `STOPPING` nothing; in `CLOSED` after a rescue only `needs_ops(callback_request)`; in `WRITING` `needs_ops(callback_request)` with `write_pending_notice`; in `HANDED_OVER` `needs_ops(callback_request)` with `handover_notice`; in any other state `handover(callback_request)`.
+
+**Closed** (D11): only after a `rescued_*` outcome, and only for `ChangeBooking`, `Cancel`, `Schedule`, or (after `rescued_address`) an address message that adds a field: reply `booking_stands(ops_contact)` and set `needs_ops(change_request)`. The outcome stays as it is (SD-13). In every other case: no reply, no change. The message is stored and shown in the console.
+
+**Resume** (SD-22c): every `tries` counter is reset, the outcome and `needs_ops` are cleared, the state becomes `CONFIRMING` if the draft has a proposal, otherwise `COLLECTING`, and `CONVERSATION_RESUMED` is recorded.
+
+**Declining a discount** (requirements §3): when the current question is about payment, the reason or the options, the reply is `decline_discount` followed by `refusal_options` listing a re-attempt (if allowed) and prepaid (if allowed and the order is COD), with cancel last, and `q = OPTIONS`; the try is counted on the current question. For any other question: `ask_again(decline_discount)`.
 
 #### 3.7.1 `classify`
+
+The code rule wins when there is one; the LLM's reading is used only for `NeedsLLM`.
 
 | Source | Becomes |
 |---|---|
 | `rule = Stop` | `Stop` |
 | `rule = Abuse` | `Abuse` |
-| `rule = CallbackRequest` | `CallbackRequest`: handover(`callback_request`) from any open state, never an opt-out (SD-34) |
-| `rule = Cancel` (address flow lexicon) | `Cancel(not_ordered=False)` |
-| `rule = Discount` (address flow lexicon) | `Discount` |
+| `rule = CallbackRequest` | `CallbackRequest` (SD-34) |
+| `rule = Cancel` | `Cancel(not_ordered=False)` |
+| `rule = Discount` | `Discount` |
 | `rule = AddressOk` | `AddressOk` |
 | `rule = Yes` or `No` | `Yes` or `No` |
 | `rule = AddressText` | `AddressGiven` |
 | `non_text` | `NonText` |
-| `u.confidence < 0.5` | `Unclear` [Prop, HLD §4.8] |
+| no understanding, or `u.confidence < 0.5` | `Unclear` |
 | `u.intent = stop` | `Stop` (LLM backup) |
 | `u.intent = callback_request` | `CallbackRequest` (LLM backup, SD-34) |
 | `u.intent = abuse` | `Abuse` (LLM backup) |
 | `cancel_order` / `not_ordered` | `Cancel(not_ordered = intent == not_ordered)` |
-| `discount_or_refund` | `Discount` (details in `u.schedule` are still used) |
+| `discount_or_refund` | `Discount` (a day or slot in `u.schedule` is still used) |
 | `change_booking` | `ChangeBooking` |
 | `off_topic` | `OffTopic` |
 | `confirm_yes` / `confirm_no` | `Yes` / `No` |
-| `schedule` | `Schedule(u.schedule.day, slot or map_clock(u.schedule.clock_time))` |
+| `schedule` | `Schedule(u.schedule.day, slot or map_clock(u.schedule.clock_time))`; `Unclear` if neither is set |
 | `accept_prepaid` / `decline_prepaid` | `PrepaidAccept` / `PrepaidDecline` |
-| `give_reason` | `Reason(u.refusal_reason)` |
+| `give_reason` | `Reason(u.refusal_reason)`; `Unclear` without a reason |
 | `unclear` | `Unclear` |
 
-`map_clock("HH:MM")`: before 12:00 morning, 12:00–15:59 afternoon, 16:00 onwards evening [Asm, H4].
+`map_clock("HH:MM")`: before 12:00 morning, 12:00–15:59 afternoon, 16:00 onwards evening (H4, 07 §3.1).
 
 ### 3.8 Flow handlers
 
-All are pure. `q = draft.question`. Every branch that asks again uses `ask_again`, so the 3-try rule holds everywhere.
+All are pure. "Ask" sets `q` and the state `COLLECTING`. Every branch that asks again uses `ask_again`, so the 3-try rule holds everywhere.
 
-**RESCHEDULE**
+**Other signals** (DEV-011): a signal a flow has no row for goes to `other`:
+
+| Signal | Decision |
+|---|---|
+| `Schedule`, outside RESCHEDULE, re-attempt allowed | Switch to RESCHEDULE and handle it there |
+| `PrepaidAccept` or `Reason(no_cash)`, outside PREPAID, prepaid possible (allowed and COD) | Switch to PREPAID: propose it for `PrepaidAccept`, ask for acceptance for `no_cash` |
+| `Reason(address_wrong)`, outside ADDRESS, address allowed | Switch to ADDRESS, `ask_address` |
+| `Reason(not_ordered)` | `confirm_cancel(not_ordered = True)` |
+| anything else | `ask_again(clarify)` |
+
+Switching flows drops what was being collected for the old fix (day, slot, proposal) and sets `q` to the new flow's first question.
+
+**RESCHEDULE** (if the brand does not allow `reattempt`: `handover(no_allowed_action)`)
 | State / signal | Decision |
 |---|---|
-| Collecting, `Schedule(day, slot)` | Merge with the draft. If there is a day, `resolve_day(day, slot, now)` (07 §3.1). `Rejected(reason, options)` → `ask_day_invalid(reason, options)`, `tries[day] + 1`, `q = DAY`. Valid with no slot → `ask_slot`, `q = SLOT`. Valid with a slot → proposal, `CONFIRMING`, `confirm_reattempt(weekday, date, slot)`, timeline `CONFIRM_REQUESTED`. Only a slot → `ask_day`. |
-| Collecting, `No` or `PrepaidDecline` (does not want a re-attempt) | `fallback(declined = reattempt)` |
-| `CONFIRMING`, `Yes` | Re-validate the proposal with `validate_concrete(date, slot, now)`, because a late "yes" can fall outside the window. Valid → `WRITING`, write `reattempt {date, slot, note = REATTEMPT_NOTE}`, timeline `CONFIRMED`. Invalid → `ask_day_invalid`, `COLLECTING`. |
-| `CONFIRMING`, `No` | Clear the proposal, `ask_day`, `COLLECTING`. Not counted as a try. |
-| `CONFIRMING`, `Schedule` | A correction: as in Collecting. |
+| `Schedule(day, slot)` (also a correction while confirming) | Merge with the draft or the proposal. No day yet: a new slot is stored and `ask_day`; nothing new → `ask_again(clarify)`. A day: `resolve_day(day, slot, now)` (07 §3.1). `Rejected(reason, options)` → day dropped (and the slot, if the reason is `slot_passed`), `tries[day] + 1`, `ask_day_invalid(day_reason, dates)`. Valid with no slot → `ask_slot` (the same day again while asking for the slot counts a try on `slot`). Valid with a slot → proposal, `CONFIRMING`, `confirm_reattempt(date, slot)`, timeline `CONFIRM_REQUESTED {kind}`. |
+| `CONFIRMING`, `Yes` | Re-validate with `validate_concrete(date, slot, now)`, because a late "yes" can fall outside the window. Valid → `WRITING`, write `reattempt {date, slot}`, timeline `CONFIRMED {action}`. Invalid → proposal cleared, `ask_day_invalid`. |
+| `CONFIRMING`, `No` | Clear the proposal, day and slot; `ask_day`. Not counted as a try. |
+| Collecting, `No` or `PrepaidDecline` | `fallback(declined = reattempt)` |
+| other | `other` |
 
 **ADDRESS** (the LLM is never called, Arch §5.3)
 | State / signal | Decision |
 |---|---|
-| Collecting, `AddressGiven` | Use the merged draft from `obs.address`. Bad pincode format → `bad_pincode(reason)`, `tries[pincode] + 1`, `q = PINCODE`. `NotServiceable` → `pincode_not_serviceable`, `tries[pincode] + 1`, the pincode is dropped from the draft. `CheckUnavailable` → `pincode_check_retry`, no try. Fields still missing → `ask_address_missing(missing)`, and `tries[address] + 1` only if this message added no field. Complete and serviceable → proposal with `city = draft.city or ndr.city` (T20), `CONFIRMING`, `confirm_address(formatted)`. |
+| `AddressGiven` | Use the merged draft from `obs.address`. While confirming, a message that adds nothing and has no pincode problem → `ask_again(clarify)`. A badly formed pincode → pincode dropped, `tries[pincode] + 1`, `bad_pincode(pincode_reason)`. `NotServiceable` → pincode dropped, `tries[pincode] + 1`, `pincode_not_serviceable`. `CheckUnavailable` → pincode dropped (it could otherwise be confirmed unchecked), `pincode_check_retry`, no try. Serviceable → `pincode_status = serviceable`. Fields still missing (`line1`, `landmark`, `pincode`) or the pincode not yet serviceable → `ask_address_missing(missing)`, and `tries[address] + 1` only if this message added no field. Complete and serviceable → proposal with `city = draft.city or ndr.city` (T20), `CONFIRMING`, `confirm_address(address)`. |
 | Collecting, `AddressOk` ("address is correct") | `fallback(declined = address)`. The re-attempt goes to the current address (SD-22a). |
-| `CONFIRMING`, `Yes` | `WRITING`, write `address`. The pincode was checked in this conversation, within the cache lifetime (07 §3.3). |
-| `CONFIRMING`, `No` | `ask_address` (what to correct), `COLLECTING`. The draft is kept. |
-| `CONFIRMING`, `AddressGiven` | A correction: merge, re-check, confirm again. |
+| `CONFIRMING`, `Yes` | `WRITING`, write `address {line1, landmark, city, pincode}`. The pincode was checked in this conversation, within the cache lifetime (07 §3.3). |
+| `CONFIRMING`, `No` | Proposal cleared, `ask_address` (what to correct). The draft is kept. |
+| other | `other` |
 
-**PREPAID**
+**PREPAID** (if prepaid is not possible, because the brand does not allow it or the order is not COD: `fallback(declined = prepaid)`)
 | State / signal | Decision |
 |---|---|
-| Collecting, `PrepaidAccept` or `Yes` | Proposal, `CONFIRMING`, `confirm_prepaid` ("Switch to online payment. The link comes from Dellivery."). |
-| Collecting, `PrepaidDecline` or `No` | `fallback(declined = prepaid)`, which offers a re-attempt with COD (SD-22a). |
-| `CONFIRMING`, `Yes` | `WRITING`, write `payment_mode`. |
-| `CONFIRMING`, `No` | `fallback(declined = prepaid)`. |
+| `Yes` or `PrepaidAccept` | Collecting: proposal, `CONFIRMING`, `confirm_prepaid`. Confirming: `WRITING`, write `payment_mode {mode: prepaid}`. |
+| `No` or `PrepaidDecline` | `fallback(declined = prepaid)`, which offers a re-attempt with COD (SD-22a). |
+| other | `other` |
 
 **REFUSAL** (SD-04)
 | Signal | Decision |
 |---|---|
-| `Reason(not_ordered)`, or `Cancel(not_ordered = True)` | `cancel_confirm(not_ordered)` |
-| `Reason(not_home)` or `Schedule` | Switch to RESCHEDULE. With a day in the message, handle it there; otherwise `ask_day`. |
-| `Reason(address_wrong)` | Switch to ADDRESS, `ask_address` (if the brand allows it; otherwise as `other`) |
-| `Reason(no_cash)` | Switch to PREPAID and offer it, if allowed. Otherwise RESCHEDULE. |
-| `Reason(changed_mind)` or `Reason(other)` | `refusal_options(allowed fixes, cancel last)`, `q = OPTIONS` |
-| `q = OPTIONS`, a reply that picks a fix | Switch to that flow (Schedule → RESCHEDULE, PrepaidAccept → PREPAID, Cancel → `cancel_confirm`) |
+| `Reason(not_ordered)` | `confirm_cancel(not_ordered = True)` |
+| `Schedule`, re-attempt allowed | Switch to RESCHEDULE and handle it there |
+| `Reason(not_home)`, re-attempt allowed | Switch to RESCHEDULE. With a day or slot in the message, handle it there; otherwise `ask_day`. |
+| `Reason(address_wrong)`, address allowed | Switch to ADDRESS, `ask_address` |
+| `Reason(no_cash)` | Prepaid possible: switch to PREPAID, `offer_prepaid`. Otherwise, re-attempt allowed: switch to RESCHEDULE, `ask_day`. |
+| any other `Reason` (`changed_mind`, `other`, or a fix not allowed) | `refusal_options(allowed fixes, cancel last)`, `q = OPTIONS` |
+| `PrepaidAccept`, prepaid possible | Switch to PREPAID and propose it |
+| anything else | `ask_again(clarify)` |
 
-**CANCEL** (reached from any flow)
+**CANCEL** (reached from any flow by `confirm_cancel`)
 | Signal | Decision |
 |---|---|
-| `cancel_confirm(not_ordered)` | Proposal `Cancel(cause)`, `CONFIRMING`, `confirm_cancel` ("Cancel and return the order?"). Never straight to RTO (SD-04). |
+| `confirm_cancel(not_ordered)` | Switch to CANCEL, proposal `Cancel(cause)`, `CONFIRMING`, `confirm_cancel`. Never straight to RTO (SD-04). |
 | `CONFIRMING`, `Yes` | `WRITING`, write `rto {reason: RTO_REASON[cause]}` |
 | `CONFIRMING`, `No` | `fallback(declined = cancel)` |
+| other | `other` |
 
 **Fallback** (SD-22a)
 ```text
-fallback(ctx, declined):
-  declined_set = ctx.conv.declined + [declined]
+fallback(declined):
+  declined_set = conv.declined + [declined]
   candidates = [reattempt, prepaid if payment_mode == COD, address if reason == ADDRESS_ISSUE]
                ∩ brand.allowed_actions − declined_set
-  if candidates: switch to the first one's flow; reply offer_<fix>
-  elif 'cancel' not in declined_set: cancel_confirm(not_ordered = False)        # cancel is always last
-  else: handover(no_allowed_action, handover_notice)
+  if candidates: switch to the first one's flow; reply offer_<fix> and ask its first question
+  elif 'cancel' not in declined_set: confirm_cancel(not_ordered = False)        # cancel is always last
+  else: handover(no_allowed_action)
 ```
 
-**Handover** (any reason): `HANDED_OVER`, outcome `handed_over`, `outcome_reason`, `needs_ops = true` with the reason, timeline `HANDED_OVER`. The customer message depends on the reason:
+**Handover** (any reason): `HANDED_OVER`, outcome `handed_over`, `outcome_reason`, `needs_ops = true` with the reason, timeline `HANDED_OVER {reason}`. The customer message depends on the reason:
 
 | Reason | Customer message |
 |---|---|
@@ -405,72 +474,85 @@ fallback(ctx, declined):
 
 ### 3.9 After a write (`decide_after_write`, HLD §3.4)
 
+Applied for each settled write in turn:
+
 | Result | Live conversation | Eval conversation |
 |---|---|---|
-| `Confirmed` or `Reconciled` | `CLOSED`, outcome from the flow table, `resolved_at`, reply `booking_confirmed(weekday, date, slot)` / `address_updated` / `prepaid_switched` / `rto_confirmed` | Same |
-| `Rejected(BAD_DATE \| BAD_SLOT)` | `COLLECTING`, `q = DAY`, `ask_day_invalid(reason = 'tms')`, `tries[day] + 1`, alert `tms_validation_mismatch` (our code had accepted the date) | Same |
-| `Rejected(BAD_PINCODE \| NOT_SERVICEABLE)` | `COLLECTING`, `q = PINCODE`, `pincode_not_serviceable`, `tries[pincode] + 1` | Same |
-| `Rejected(OPTED_OUT)` | The TMS already has the customer opted out: suppress the contact, `CLOSED` with outcome `opted_out` and reason `tms_opted_out`, `needs_ops`, **no reply** | Same |
-| Any other rejection | `handover(write_unresolved)` | Same |
-| `Pending` | Stay `WRITING`, reply `write_pending_notice` ("we're confirming your booking"). The `write_retry` job settles it, then `on_write_settled` runs this table again. | `handover(write_unresolved)` with the `write_pending_notice` reply. No background retry [Arch §4.5]. |
-| `Failed` (background only) | `handover(write_unresolved)` | — |
+| `Confirmed` or `Reconciled` of `opt_out` | No change (the STOP plan handles it) | Same |
+| `Confirmed` or `Reconciled` | `CLOSED`, outcome from the flow table, `resolved_at`, timeline `CONVERSATION_CLOSED`, reply `booking_confirmed(date, slot)` / `address_updated` / `prepaid_switched` / `rto_confirmed` | Same |
+| `Rejected(OPTED_OUT)` | The TMS already has the customer opted out: suppress the contact, `CLOSED` with outcome `opted_out` and reason `tms_opted_out`, `needs_ops(tms_opted_out)`, **no reply** | Same |
+| `Pending` | Stay `WRITING`, reply `write_pending_notice` ("we're confirming your booking"). The `write_retry` job settles it, then `on_write_settled` runs this table again. | `handover(write_unresolved)` with only the `write_pending_notice` reply. No background retry [Arch §4.5]. |
+| `Rejected(BAD_DATE \| BAD_SLOT)` | Switch to RESCHEDULE, alert `tms_validation_mismatch` (our code had accepted the date), `tries[day] + 1`, `ask_day_invalid(day_reason = 'tms', dates = valid_dates(now))` | Same |
+| `Rejected(BAD_PINCODE \| NOT_SERVICEABLE)` | Pincode dropped from the draft, proposal cleared, `tries[pincode] + 1`, `pincode_not_serviceable` | Same |
+| Any other `Rejected`, or `Failed` | `handover(write_unresolved)` | Same |
 
-Desk writes (`source = human`) use the same table. Their state changes apply even in human mode, but **no** agent reply is queued.
+**Desk writes** (`source = human`) use the same table with two differences: no agent reply is queued, and a desk write that is rejected (other than `OPTED_OUT`) or fails changes nothing unless the conversation was `WRITING` (the desk already sees the failure). A pending desk write on an eval conversation sets `needs_ops(write_unresolved)` instead of handing over.
 
 ### 3.10 Other entry points
 
 - **`on_timer`**: the guards and actions in 04 §3.3.
-- **`on_ndr_closed`**: if the conversation is `CLOSED`, nothing. If it has an active write, set that write's `next_retry_at = now` so reconciliation runs at once: our write probably closed the NDR. Otherwise `CLOSED` with outcome `closed_in_tms`, `resolved_at`, timeline `NDR_CLOSED_IN_TMS`, no message and no write (interrupt 7).
-- **`desk_action`**: acquire the lease with a 5 s wait, else 409 `CONVERSATION_BUSY`. Check that the user is assigned, or is an ops lead (403 `NOT_ASSIGNED`). Map the desk action (`prepaid` → `payment_mode`). For `opt_out`, run the STOP plan exactly as for a customer STOP, but with no confirmation message, since the desk is talking to the customer itself [LLD]. For the others, validate with the domain checks: `validate_concrete` for dates (07 §3.1), the format check and `check_pincode` for an address, and the brand's allowed actions. Then `writeback.request(source = human)`, `execute(deadline 20 s)`, and `decide_after_write`. Return the write status. The console answers 202.
-- **`ops_resolved`**: `needs_ops = false`. If the state is `HANDED_OVER`, it becomes `CLOSED` and keeps the outcome `handed_over`. Timeline `OPS_RESOLVED`.
+- **`on_write_settled`**: under the lease. In `STOPPING`, advance the STOP plan. In `WRITING`, read the write; if it is final and not an `opt_out`, apply `decide_after_write`. Otherwise nothing. Safe to call twice.
+- **`on_ndr_closed`**: in `CLOSED` or `STOPPING`, nothing. If the conversation has an active write, execute it now as a background write, so reconciliation runs at once: our write probably closed the NDR. Otherwise `CLOSED` with outcome `closed_in_tms`, `resolved_at`, timeline `NDR_CLOSED_IN_TMS`, no message and no write (interrupt 7).
+- **`desk_action`**: acquire the lease with a 5 s wait, else 409 `CONVERSATION_BUSY`. The user must be assigned, or be an ops lead (403 `NOT_ASSIGNED`).
+  - `opt_out`: run `stop_decision` with no confirmation message (the desk is talking to the customer itself), then advance the STOP plan with `source = human`. If no opt-out write was made, the customer had already opted out: 409 `LEDGER_REFUSED`.
+  - The others are checked like a customer's (422 `VALIDATION_FAILED` on failure): `reattempt` needs a date and a slot that pass `validate_concrete` (07 §3.1); `address` needs `line1`, `landmark` and a well-formed pincode that `check_pincode` finds serviceable, and takes `city` from the payload or the NDR; `rto` takes a `reason` that is one of the fixed RTO reasons, or the customer-cancel reason; `prepaid` maps to `payment_mode`. `reattempt`, `address` and `prepaid` must be allowed by the brand.
+  - Then `writeback.request(source = human, user_id)`; a refusal is 409 `LEDGER_REFUSED` with the reason; else `execute(≤ 20 s)` and `decide_after_write`. It returns the write status; the console answers 202.
+- **`ops_resolved`**: under the lease (5 s wait). `needs_ops = false`. If the state is `HANDED_OVER`, it becomes `CLOSED` with `resolved_at` and keeps the outcome `handed_over`. Timeline `OPS_RESOLVED {user_id, note}`, source `human`.
 
 ### 3.11 Eval turns (HLD §3.3)
 
-Eval turns use the same `handle_inbound`, with these differences:
+Eval turns use the same `handle_inbound`, called by `EvalService` (10 §3.9), with these differences:
 - They run inline in the web process.
-- The deadline is 35 s, and the lease wait is the deadline minus 10 s.
+- The deadline is `EVAL_TURN_TIME_LIMIT` (35 s), and the lease wait is the deadline minus 10 s.
 - TMS calls use `TmsClientFactory.for_eval(cid)`.
-- `live = False` in `decide_after_write`.
+- `live = False` in `decide_after_write`, and no `stop_plan` job is queued: the web process holds the grader's key and the worker does not.
 
-If the grader's key is missing (not in memory and no unexpired stored key, DEV-032):
-- A `CLOSED` conversation still accepts non-STOP messages. They get no reply.
-- Everything else raises `EvalSessionExpired`, because the turn might need the TMS.
+Before the turn, `EvalService` loads the grader's key (memory, else the sealed `eval_key` row, DEV-032). If there is none, the message is refused with `EvalSessionExpired`, except for a message to a `CLOSED` conversation that is not an exact STOP: that one runs the normal turn, which needs no TMS access (a change request still gets `booking_stands`).
 
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
 |---|---|---|---|
-| Lease busy (worker) | `LeaseBusy` | `Requeue(1)` | Reply a second later |
-| Lease busy past the wait (eval, desk) | `LeaseBusy` after the wait | 409 `CONVERSATION_BUSY` (HLD §4.1) | Grader or desk retries |
-| Fencing lost | `FencingLost` on commit | Roll back, including outbox rows. Alert `lease_lost`. The worker job retries and decides afresh. In eval: 409 `CONVERSATION_BUSY`. | One delayed turn. No double effect: write keys are derived from the payload. |
-| Turn crashes after step 6, before step 8 | Lease expires (60 s) | Outbox rows exist. `write_retry` (live) or the next turn sees `WRITING` and replies `write_pending_notice`. | Possibly a delayed confirmation |
-| LLM invalid or timed out twice | `gateway_failed` | `clarify` plus the current question, counted as a try [Arch §8]. Never a write on unvalidated data. | One clarifying question |
-| Ledger refuses a write | `Refused(reason)` in step 6 | `decide_refused`: `ALREADY_BOOKED` → `booking_stands` and `needs_ops(change_request)`; `AFTER_RTO` → `CLOSED`, no reply; `DUPLICATE` with a different payload → handover(`write_unresolved`) | Customer told the booking stands, or handed to ops |
+| Lease busy (worker) | `ConversationBusy` | `Requeue(1)` | Reply a second later |
+| Lease busy past the wait (eval, desk) | `ConversationBusy` after the wait | 409 `CONVERSATION_BUSY` (HLD §4.1) | Grader or desk retries |
+| Fencing lost | `FencingLost` on commit | The transaction rolls back, including outbox rows. `LeaseManager.hold` raises alert `lease_lost` and re-raises as `ConversationBusy`: the worker job retries and decides afresh; eval and desk get 409 `CONVERSATION_BUSY`. | One delayed turn. No double effect: write keys are derived from the payload. |
+| Turn crashes after the commit, before the TMS call | Lease expires (60 s) | Outbox rows exist. `write_settled` (due 90 s after an inline write) and write recovery (04 §3.5) finish it, or the next turn sees `WRITING` and replies `write_pending_notice`. | Possibly a delayed confirmation |
+| LLM invalid or timed out twice | `gateway_failed` | `Unclear`: `clarify` plus the current question, counted as a try [Arch §8]. Never a write on unvalidated data. | One clarifying question |
+| Ledger refuses a write | `Refused(reason)` in §3.5 step 1 | `decide_refused`, in the same transaction: `ALREADY_BOOKED` → `booking_stands`, `needs_ops(change_request)`, `CLOSED` with `rescued_reattempt`; `AFTER_RTO` → `CLOSED` with `rto`, no reply; `DUPLICATE` → handover(`write_unresolved`) | Customer told the booking stands, or handed to ops |
 | Pincode check unavailable | `CheckUnavailable` | `pincode_check_retry`, not counted as a try | Customer resends the pincode |
 | A late "yes" for a date that has passed | `validate_concrete` fails | Ask for a new day | One more question |
-| Draft can't be decrypted | `CryptoError` | Start a fresh draft at the flow's first question. Alert `draft_unreadable` [LLD]. | Customer asked again |
-| A state the table has no branch for | `decide` raises `NoTransition` | The turn fails. The job retries, then goes dead with alert `jobs_dead`. Tests (§6) make sure the table covers every pair. | The desk picks it up from the alert |
+| Draft can't be decrypted | `CryptoError` or invalid JSON | Start from a fresh draft. Log `turn.draft_unreadable` and raise alert `draft_unreadable`. | Customer asked again |
+| A pair the table has no branch for | `decide` raises `NoTransition` | The turn fails. The job retries, then goes dead with alert `jobs_dead`. Tests (§6) make sure the table covers every pair. | The desk picks it up from the alert |
 
 ## 5. Dependencies
 
-Internal: `app.understanding` (rules, masker, gateway), `app.domain` (dates, address, pincode, brands), `app.writeback`, `app.outbound` (composer, gate), `app.channels` (capabilities), `app.jobs.queue`, `app.recorder`, `app.db.repos`, `app.tms` (factory). `decide()`, `decide_after_write()`, `initial_flow()` and `opener_language()` import only `app.core`, `app.domain` and the flow tables.
+Internal: `app.understanding` (rules, masker, gateway, script), `app.domain` (dates, address, pincode, brands), `app.writeback` (executor, reads), `app.outbound` (composer, gate), `app.jobs.queue`, `app.recorder`, `app.db.repos`, `app.tms` (factory). `decide.py` and `flows.py` import only `app.core`, `app.domain`, `app.understanding.rules` and `app.understanding.schema` (types only), and `app.conversation.types`; the import rules check that they import no I/O module.
 
 ## 6. Test plan
 
-**Table-driven tests of `decide`** (pure, no database). Each case is `(context fixture, observation) → expected decision`, in YAML under `tests/unit/decide/`:
-- Every flow × every state × every signal, so `NoTransition` is impossible (a generated coverage test asserts every pair has a case).
+**Table-driven tests of `decide`** (`tests/unit/test_decide.py`: pure, no database; cases are Python tables of `(context, observation) → expected decision`):
+- Every flow × every state × every signal, so `NoTransition` is impossible.
 - Interrupt precedence: STOP beats abuse, abuse beats cancel, cancel beats discount, and so on, using messages that trigger two rules.
-- The gold examples from requirements §6.2: "parso subah" → confirm +2 days morning; "pincode 41102" → `bad_pincode`, then "411021" → confirm; "I never ordered this. Cancel it." → `confirm_cancel`, then yes → `rto`; STOP after a booking → `opt_out` only, the booking stays (SD-41); a Tamil discount ask → decline plus re-offer with no promise; silence → reminder → handover with no message.
-- SD-22: three unclear replies → `tries_exhausted`; declined prepaid → re-attempt offered; everything declined → cancel last → `no_allowed_action`; a late reply after a handover resumes, but not in human mode.
+- The gold examples from requirements §6.2: "parso subah" → confirm +2 days morning; "pincode 41102" → `bad_pincode`, then "411021" → confirm; "I never ordered this. Cancel it." → `confirm_cancel`, then yes → `rto`; STOP after a booking → `opt_out` only, the booking stays (SD-41); a Tamil discount ask → decline plus the options with no promise; silence → reminder → handover with no message.
+- SD-22: three unclear replies → `tries_exhausted`; declined prepaid → re-attempt offered; everything declined → cancel last → `no_allowed_action`; a late reply after a handover resumes.
 - SD-04: "refused at door" + `changed_mind` → options with cancel last; RTO only after an explicit yes.
 - D11: a change request after `rescued_reattempt` → `booking_stands`, outcome unchanged.
 - Window edge: a "yes" at 00:05 IST to a proposal for yesterday evening → asks for a new day.
-- STOP: opt-out only after every kind of write, and after a confirmed RTO still in flight (SD-41).
+- STOP: opt-out only after every kind of write, and with a write in flight it waits for it (SD-41, SD-46). Abuse and callback in every state (SD-33, SD-34, SD-42).
 
-**Integration** (PostgreSQL, fake TMS, fake LLM, eval channel)
-- Lost response during a confirmed re-attempt: one TMS effect, outcome `rescued_reattempt`, timeline `WRITE_REPLAYED` (the HLD §3.3 sequence).
-- STOP during a turn that is composing a reply: with the fast path, the composed reply is `blocked` and only the STOP confirmation is delivered. After a booking the TMS shows RTO then opt-out, in that order.
-- Takeover during a turn: the agent reply is `blocked (human_mode)`, `mode` stays `human` after the commit.
-- Two concurrent eval messages on one conversation: one runs, the other waits for the lease; both responses are correct and in order.
-- Crash injection after step 6 (kill before the TMS call): on restart the write runs once and the customer gets one confirmation.
-- 300 gold conversations replayed through the eval hooks with the fake LLM fed recorded understandings: outcome accuracy target ≥ 90%, 100% on `opt_out`, `no_promise` and `close_politely` (HLD §5.1). The full G1 harness is out of scope here.
+**Integration** (`tests/integration/test_conversation.py`: PostgreSQL, fake TMS, fake LLM, eval channel)
+- Each reason from opener to the TMS; a bad pincode asked again.
+- Lost response during a confirmed re-attempt: one TMS effect, outcome `rescued_reattempt`.
+- The bodies are the eval contract; a repeated start returns the same opener; start errors.
+- An eval session survives a restart; an expired stored key ends the session until it is started again.
+- STOP after a booking opts out only, then silence; STOP that lands mid-turn blocks the composed reply; STOP while a booking is pending sends the booking first; a STOP whose opt-out fails first is finished by the job.
+- A takeover mid-turn blocks the reply and STOP still works.
+- Two messages at once are handled one after the other.
+- Silence gets one reminder, then the desk.
+- A crash before the TMS call books once and confirms once.
+- The desk can book and opt out.
+- An NDR closed elsewhere closes quietly; an opted-out contact is not contacted.
+
+**Replay and soak**
+- The fault soak (`tests/integration/test_fault_soak.py`): 1,000 outcomes through ingestion, jobs, turns, ledger, executor and reconciliation with 15% 5xx and 5% lost responses on writes, with injected crashes. The TMS never applies anything twice, and every conversation ends closed or handed to the desk with every write final.
+- The gold conversations replayed through the eval hooks by the eval harness (`eval_harness/`, `scripts/eval-harness.sh`; 10 §3.10): outcome accuracy, with `opt_out`, `no_promise` and `close_politely` scored separately (HLD §5.1).

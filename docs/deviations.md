@@ -1,101 +1,127 @@
 # Deviations
 
-Differences between the documents and the code: `PRD → Architecture → HLD → LLD → Code`. Only the project owner can mark an entry **Approved**.
+Differences found between the documents and the code: `PRD → Architecture → HLD → LLD → Code`. Only the project owner can mark an entry **Approved**.
+
+**State on 2026-12-25.** The project owner reviewed the code and made it the source of truth. The HLD, the LLD and ARCHITECTURE.md were then reconciled with the code, so each deviation below is now part of the design: its **Resolved in** line names where. Two entries were **superseded** by later code and no longer describe a difference. The *Reference* and *Actual* text of each entry is kept as the record of what changed and why.
 
 | ID | Topic | Phase | Status |
 |---|---|---|---|
 | DEV-001 | PostgreSQL 18 instead of 16 | 00 | Approved (requested by the project owner, 2026-12-24) |
 | DEV-002 | Separate test fakes | 00, 03 | Approved (required by the engineering-executor skill the project owner ran) |
-| DEV-003 | Local cluster instead of Docker for tests | 00 | Proposed |
-| DEV-004 | Landmark stored without its marker | 02 | Proposed |
-| DEV-005 | STOP phrases in the address flow | 02 | Proposed |
+| DEV-003 | Local cluster instead of Docker for tests | 00 | Approved (project owner, 2026-12-25) |
+| DEV-004 | Landmark stored without its marker | 02 | Approved (project owner, 2026-12-25) |
+| DEV-005 | STOP phrases in the address flow | 02 | Approved (project owner, 2026-12-25) |
 | DEV-006 | STOP during a human takeover | 07 | Approved (project owner, 2026-12-24) |
 | DEV-007 | Recovery of interrupted writes | 05 | Approved (project owner, 2026-12-24) |
 | DEV-008 | DeepSeek thinking disabled | 04 | Approved (project owner, 2026-12-24) |
-| DEV-009 | Log redaction keeps ids | 00 | Proposed |
-| DEV-010 | `Secure` cookies only outside development | 10 | Proposed |
+| DEV-009 | Log redaction keeps ids | 00 | Approved (project owner, 2026-12-25) |
+| DEV-010 | `Secure` cookies only outside development | 10 | Superseded (2026-12-25) |
 | DEV-011 | Rules for unspecified transitions | 07 | Approved (project owner, 2026-12-24) |
-| DEV-012 | Threads hidden until the opener is posted | 10 | Proposed |
-| DEV-013 | Contradictions inside the LLD | several | Proposed |
-| DEV-014 | G1 harness added to the plan | 12 | Proposed |
-| DEV-015 | Core types and logging details that differ from the LLD | 00 | Proposed |
-| DEV-016 | How the import rules are checked | 00 | Proposed |
-| DEV-017 | Parser, rules and masker details that differ from the LLD | 02 | Proposed |
-| DEV-018 | Data layer details that differ from the LLD | 01 | Proposed |
-| DEV-019 | TMS client details that differ from the LLD | 03 | Proposed |
-| DEV-020 | Jobs and write-back details that differ from the LLD | 05 | Proposed |
-| DEV-021 | LLM gateway details that differ from the LLD | 04 | Proposed |
-| DEV-022 | Channel and outbound details that differ from the LLD | 06 | Proposed |
-| DEV-023 | Conversation engine details that differ from the LLD | 07 | Proposed |
-| DEV-024 | Web process and eval hook details that differ from the LLD | 08 | Proposed |
-| DEV-025 | Ingestion and worker details that differ from the LLD | 09 | Proposed |
-| DEV-026 | Console and brand API details that differ from the LLD | 10 | Proposed |
-| DEV-027 | Chat, live update and metrics details that differ from the LLD | 10 | Proposed |
-| DEV-028 | Frontend details that differ from the LLD | 11 | Proposed |
-| DEV-029 | `purge-raw-pii` has a dry run and a wider scope | 12 | Proposed |
-| DEV-030 | Discount replies and phrased opt-outs | 12 | Proposed |
-
-Files of phases 00 to 08 are built; the rest are listed as planned.
+| DEV-012 | Threads hidden until the opener is posted | 10 | Superseded (2026-12-25) |
+| DEV-013 | Contradictions inside the LLD | several | Approved (project owner, 2026-12-25) |
+| DEV-014 | G1 harness added to the plan | 12 | Approved (project owner, 2026-12-25) |
+| DEV-015 | Core types and logging details that differ from the LLD | 00 | Approved (project owner, 2026-12-25) |
+| DEV-016 | How the import rules are checked | 00 | Approved (project owner, 2026-12-25) |
+| DEV-017 | Parser, rules and masker details that differ from the LLD | 02 | Approved (project owner, 2026-12-25) |
+| DEV-018 | Data layer details that differ from the LLD | 01 | Approved (project owner, 2026-12-25) |
+| DEV-019 | TMS client details that differ from the LLD | 03 | Approved (project owner, 2026-12-25) |
+| DEV-020 | Jobs and write-back details that differ from the LLD | 05 | Approved (project owner, 2026-12-25) |
+| DEV-021 | LLM gateway details that differ from the LLD | 04 | Approved (project owner, 2026-12-25); the Gemini rows superseded by DEV-031 |
+| DEV-022 | Channel and outbound details that differ from the LLD | 06 | Approved (project owner, 2026-12-25) |
+| DEV-023 | Conversation engine details that differ from the LLD | 07 | Approved (project owner, 2026-12-25) |
+| DEV-024 | Web process and eval hook details that differ from the LLD | 08 | Approved (project owner, 2026-12-25) |
+| DEV-025 | Ingestion and worker details that differ from the LLD | 09 | Approved (project owner, 2026-12-25) |
+| DEV-026 | Console and brand API details that differ from the LLD | 10 | Approved (project owner, 2026-12-25) |
+| DEV-027 | Chat, live update and metrics details that differ from the LLD | 10 | Approved (project owner, 2026-12-25) |
+| DEV-028 | Frontend details that differ from the LLD | 11 | Approved (project owner, 2026-12-25) |
+| DEV-029 | `purge-raw-pii` has a dry run and a wider scope | 12 | Approved (project owner, 2026-12-25; SD-48) |
+| DEV-030 | Discount replies and phrased opt-outs | 12 | Approved (project owner, 2026-12-25) |
+| DEV-031 | Per-model modules and USD cost | 13 | Approved by the project owner with the phase 13 plan (2026-12-24) |
+| DEV-032 | Graders' keys stored encrypted | — | Approved by the project owner (2026-12-25) |
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
 - **Reason:** the project owner asked for it. **Alternatives:** 16. **Impact:** none expected; every feature used exists in both. The host must offer 18.
 - **Files:** `docker-compose.yml`, `scripts/setup.sh`.
+- **Status:** Approved (requested by the project owner, 2026-12-24).
+- **Resolved in:** LLD README (stack), LLD 01 §5, ARCHITECTURE.md §11 and HLD now say PostgreSQL 18.
 
 ### DEV-002: Separate test fakes
 - **Reference:** LLD README §1: shared `tests/fakes/` and a `tests/contract/` suite. **Actual:** each suite has its own fakes; contract tests live in the integration suite.
 - **Reason:** the suites must not share code. **Alternatives:** shared fakes. **Impact:** a little duplicated test code.
 - **Files:** `tests/unit/`, `tests/integration/`.
+- **Status:** Approved (required by the engineering-executor skill the project owner ran).
+- **Resolved in:** LLD README §1 (package layout; `scripts/check_test_isolation.py`).
 
 ### DEV-003: Local PostgreSQL cluster
 - **Reference:** LLD 01 §6: tests use PostgreSQL in Docker. **Actual:** a project-only cluster in `local/pgdata`, port 5433.
 - **Reason:** Docker is not installed here. **Alternatives:** install Docker; use the Homebrew cluster, which risks your existing data. **Impact:** the Docker files stay unverified until Docker is available.
 - **Files:** `scripts/setup.sh`, `Dockerfile`, `docker-compose.yml`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 01 §6 and ARCHITECTURE.md §10: integration tests use the project cluster locally (`TEST_DATABASE_ADMIN_URL`) and a PostgreSQL 18 service container in CI; Docker Compose and the `Dockerfile` remain available.
 
 ### DEV-004: Landmark without its marker
 - **Reference:** LLD 07 §3.2 and §6 keep the marker ("near City Mall"), but §6 also requires a match with the gold labels. **Actual:** "City Mall".
 - **Reason:** the gold samples I read label "near SBI ATM" and "Reliance Fresh ke paas" as "SBI ATM" and "Reliance Fresh". **Alternatives:** strip only in the harness, which would leave the TMS value different from the labels. **Impact:** the TMS gets the plain landmark.
 - **Files:** `app/domain/address.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 07 §3.2.
 
 ### DEV-005: STOP phrases in the address flow
 - **Reference:** Architecture §3 and LLD 06 §3.3: exact word only, with the LLM as backup. The address flow never calls the LLM, so it has no backup. **Actual:** a reviewed STOP phrase list applies in the address flow.
 - **Reason:** customers do phrase it freely: gold sample CONV242 says "stop bhejna band karo". That one is in a reschedule flow, where the LLM can catch it; in the address flow nothing would. **Alternatives:** send address-flow text to the LLM, which breaks the legal rule. **Impact:** a false match would opt a customer out for good, so phrases must be explicit, and "bus stop ke paas" must not match.
 - **Files:** `app/understanding/rules.py`, `lexicons/`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 06 §3.3 (in every flow since DEV-030), ARCHITECTURE.md §3, HLD §2.4.
 
 ### DEV-006: STOP during a human takeover
-- **Reference:** LLD 05 §3.3 step 3 ends the turn in human mode before STOP is handled. The client rule says STOP calls the opt-out endpoint (requirements §2). **Actual (proposed):** STOP is handled before the mode check, and its confirmation is a `system` message so the gate lets it through.
+- **Reference:** LLD 05 §3.3 step 3 ends the turn in human mode before STOP is handled. The client rule says STOP calls the opt-out endpoint (requirements §2). **Actual:** STOP is handled before the mode check, and its confirmation is a `system` message so the gate lets it through.
 - **Alternatives:** leave the opt-out to the desk user. **Impact:** customer-facing, so it is raised as SD-32.
 - **Files:** `app/conversation/turn_service.py`, `app/outbound/gate.py`.
+- **Status:** Approved (project owner, 2026-12-24).
+- **Resolved in:** LLD 05 §3.3, LLD 09 §1.3, HLD §2.4 (SD-32).
 
 ### DEV-007: Recovery of interrupted writes
-- **Reference:** LLD 08 §3.4 says maintenance retries a `sent` row after a crash. LLD 04 §3.5 only picks up `pending` rows with `next_retry_at` set, and the retry guard has the same limit. New rows have no `next_retry_at`. **Actual (proposed):** recovery also takes unsettled `pending` and `sent` rows on our own key that have been idle for 90 s and have no active job.
+- **Reference:** LLD 08 §3.4 says maintenance retries a `sent` row after a crash. LLD 04 §3.5 only picks up `pending` rows with `next_retry_at` set, and the retry guard has the same limit. New rows have no `next_retry_at`. **Actual:** recovery also takes unsettled `pending` and `sent` rows on our own key that have been idle for 90 s and have no active job.
 - **Reason:** otherwise a confirmed outcome is lost. **Alternatives:** set `next_retry_at` on insert, which still misses `sent`. **Impact:** retries reuse the same key, so there is no double booking.
 - **Files:** `app/jobs/maintenance.py`, `app/writeback/executor.py`.
+- **Status:** Approved (project owner, 2026-12-24).
+- **Resolved in:** LLD 08 §3.4, LLD 04 §3.5.
 
 ### DEV-008: DeepSeek thinking disabled
-- **Reference:** LLD 06 §3.6 sends no thinking setting and caps output at 400 tokens. **Actual (proposed):** `thinking: {"type": "disabled"}`.
+- **Reference:** LLD 06 §3.6 sends no thinking setting and caps output at 400 tokens. **Actual:** `thinking: {"type": "disabled"}`.
 - **Reason:** one synthetic call per setting, 2026-12-24: default used 218 output tokens (189 for reasoning) in 1.26 s; disabled used 28 in 0.54 s. Intent, day and slot were the same. **Alternatives:** low effort (199 tokens); a higher cap. **Impact:** cheaper and faster. Accuracy on harder messages is unproven and is checked in phase 12.
 - **Files:** `app/understanding/providers/deepseek.py`.
+- **Status:** Approved (project owner, 2026-12-24).
+- **Resolved in:** LLD 06 §3.6. The code moved to `app/llm/completion/deepseek_chat.py` (DEV-031).
 
 ### DEV-009: Log redaction keeps ids
-- **Reference:** LLD README §4 redacts 6-digit pincodes. **Actual (proposed):** the rule ignores digits attached to letters, and id and timestamp fields are not rewritten.
+- **Reference:** LLD README §4 redacts 6-digit pincodes. **Actual:** the rule ignores digits attached to letters, and id and timestamp fields are not rewritten.
 - **Reason:** AWBs such as `DLVA43B100000` contain six digits. **Alternatives:** drop the pincode rule. **Impact:** ids stay traceable; the field allow-list is still the first defence.
 - **Files:** `app/core/logging.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD README §4.
 
 ### DEV-010: Cookies in development
-- **Reference:** LLD 10 §1.1: always `Secure`. **Actual (proposed):** `Secure` unless `APP_ENV=development`.
+- **Reference:** LLD 10 §1.1: always `Secure`. **Actual:** `Secure` unless `APP_ENV=development`.
 - **Reason:** not every client accepts `Secure` cookies over plain `http://localhost`. **Alternatives:** local HTTPS. **Impact:** none in production.
 - **Files:** `app/api/auth.py`, `app/api/chat.py`.
+- **Status:** Superseded (2026-12-25).
+- **Resolved in:** The code sets `Secure` on both cookies in every environment. LLD 10 §1.1 says so; this deviation no longer exists.
 
 ### DEV-011: Unspecified transitions
-- **Reference:** LLD 05 §3.8 lists only some signals per flow, while §6 requires every pair to be covered. **Actual (proposed):** a signal that names another allowed fix switches to that flow (a day in the prepaid flow leads to a re-attempt); anything else asks the current question again and counts a try.
+- **Reference:** LLD 05 §3.8 lists only some signals per flow, while §6 requires every pair to be covered. **Actual:** a signal that names another allowed fix switches to that flow (a day in the prepaid flow leads to a re-attempt); anything else asks the current question again and counts a try.
 - **Reason:** follows SD-22. **Alternatives:** always ask again. **Impact:** fewer dead ends. Confirm-back still comes before every write.
 - **Files:** `app/conversation/decide.py`, `flows.py`.
+- **Status:** Approved (project owner, 2026-12-24).
+- **Resolved in:** LLD 05 §3.8 ("Other signals").
 
 ### DEV-012: Threads hidden until the opener is posted
-- **Reference:** LLD 10 §3.5 lists conversations in all states. **Actual (proposed):** `NEW` conversations are not listed.
+- **Reference:** LLD 10 §3.5 lists conversations in all states. **Actual:** `NEW` conversations are not listed.
 - **Reason:** the thread would be empty, and the engine has no rule for a reply before the opener. **Alternatives:** define a turn in `NEW`. **Impact:** a thread normally appears once its opener is posted.
 - **Files:** `app/api/chat.py`.
+- **Status:** Superseded (2026-12-25).
+- **Resolved in:** The chat list now shows every web chat conversation, `NEW` ones included (`ChatRepo.threads`). LLD 09 §3.4 and LLD 10 §3.5 say so; this deviation no longer exists.
 
 ### DEV-013: Contradictions inside the LLD
 | Where | Contradiction | Used |
@@ -107,14 +133,18 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 | 01 §2.1 and 09 §1.2 | `active_for_address` lookup, no longer needed | Dropped |
 
 **Alternatives:** the other reading in each row. **Impact:** none beyond consistency.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** Each row's choice is the one in the LLD: 09 §2 and 10 §2 (`threads`), 03 §3.6 and 05 §2 (with the brand), 01 §1.6 (`llm` only), 01 §1.4 (plain text), 01 §2.1 (no `active_for_address`).
 
 ### DEV-014: G1 harness
-- **Reference:** requirements §3 lists G1; the LLD leaves its design out. **Actual (proposed):** a small runner in phase 12 that drives the eval hooks and scores the TMS state.
+- **Reference:** requirements §3 lists G1; the LLD leaves its design out. **Actual:** a small runner in phase 12 that drives the eval hooks and scores the TMS state.
 - **Alternatives:** leave G1 out. **Impact:** adds accuracy and cost evidence.
-- **Files:** `scripts/`, exact path to be decided in phase 12.
+- **Files:** `eval_harness/`, `scripts/eval-harness.sh`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 10 §3.10, ARCHITECTURE.md §3. The harness is `eval_harness/`, run by `scripts/eval-harness.sh`.
 
 ### DEV-015: Core types and logging details
-- **Reference:** LLD README §2 and §4. **Actual (proposed):**
+- **Reference:** LLD README §2 and §4. **Actual:**
 
 | LLD | Built | Reason |
 |---|---|---|
@@ -126,14 +156,18 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the LLD literally. **Impact:** none on behaviour beyond the above.
 - **Files:** `app/core/enums.py`, `app/core/logging.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD README §2 and §4.
 
 ### DEV-016: Import rule checking
-- **Reference:** LLD README §1. **Actual (proposed):** `scripts/lint_imports.py` runs import-linter and leaves out modules not written yet. I3 also allows `app.web` and `app.worker`, which wire up the registry. I4 and the method-level half of I5 are not expressible as import rules, so they rest on review.
+- **Reference:** LLD README §1. **Actual:** `scripts/lint_imports.py` runs import-linter and leaves out modules not written yet. I3 also allows `app.web` and `app.worker`, which wire up the registry. I4 and the method-level half of I5 are not expressible as import rules, so they rest on review.
 - **Reason:** import-linter refuses unknown module names. **Alternatives:** stub modules for later phases; a custom AST check. **Impact:** a misspelled module in `.importlinter` is reported as not written rather than failing.
 - **Files:** `.importlinter`, `scripts/lint_imports.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD README §1 (import rules).
 
 ### DEV-017: Parser, rules and masker details
-- **Reference:** LLD 05 §1.3, 06 §1.4 and §3.3–§3.4, 07 §3.2. **Actual (proposed):**
+- **Reference:** LLD 05 §1.3, 06 §1.4 and §3.3–§3.4, 07 §3.2. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -147,9 +181,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the LLD literally.
 - **Files:** `app/domain/`, `app/understanding/`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 05 §1.3, 06 §3.3–§3.4, 07 §3.2.
 
 ### DEV-018: Data layer details
-- **Reference:** LLD 01 §1.4, §1.8, §2 and §4; LLD 04 §3.1–§3.2. **Actual (proposed):**
+- **Reference:** LLD 01 §1.4, §1.8, §2 and §4; LLD 04 §3.1–§3.2. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -161,10 +197,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the LLD literally.
 - **Files:** `app/core/records.py`, `app/db/repos/`, `app/recorder/`.
-
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 01 §1.8, §2.1 and §4, LLD 04 §3.1.
 
 ### DEV-019: TMS client details
-- **Reference:** LLD 02 §1.2, §2 and §3.1–§3.4; LLD 07 §3.3; LLD 08 §3.6. **Actual (proposed):**
+- **Reference:** LLD 02 §1.2, §2 and §3.1–§3.4; LLD 07 §3.3; LLD 08 §3.6. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -178,9 +215,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the LLD literally, or trust the input in the last row.
 - **Files:** `app/tms/`, `app/domain/pincode.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 02 §1.2–§4, LLD 07 §3.3.
 
 ### DEV-020: Jobs and write-back details
-- **Reference:** LLD 04 §2, LLD 08 §1–§3. **Actual (proposed):**
+- **Reference:** LLD 04 §2, LLD 08 §1–§3. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -194,9 +233,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/writeback/`, `app/jobs/`, `app/core/writes.py`, `app/db/repos/shipments.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 08 §1–§3, LLD 04 §2, HLD §3.4, ARCHITECTURE.md §12 (the after-RTO rule is the one checked again before sending).
 
 ### DEV-021: LLM gateway details
-- **Reference:** LLD 06 §3.5–§3.6, HLD §4.8. **Actual (proposed):**
+- **Reference:** LLD 06 §3.5–§3.6, HLD §4.8. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -210,9 +251,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/understanding/`.
+- **Status:** Approved (project owner, 2026-12-25); the Gemini rows superseded by DEV-031.
+- **Resolved in:** LLD 06 §3.5–§3.6, HLD §4.8.
 
 ### DEV-022: Channel and outbound details
-- **Reference:** LLD 07 §2, LLD 09 §1–§3. **Actual (proposed):**
+- **Reference:** LLD 07 §2, LLD 09 §1–§3. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -227,9 +270,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/channels/`, `app/outbound/`, `app/domain/brands.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 09 §1–§3, LLD 07 §2, ARCHITECTURE.md §12.
 
 ### DEV-023: Conversation engine details
-- **Reference:** LLD 05 §1.4, §2, §3.3, §3.6–§3.10 and §6. **Actual (proposed):**
+- **Reference:** LLD 05 §1.4, §2, §3.3, §3.6–§3.10 and §6. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -247,9 +292,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/conversation/`, `app/jobs/handlers.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 05 §1–§3.10 and §6. The customer-facing rows are SD-42 and SD-43.
 
 ### DEV-024: Web process and eval hook details
-- **Reference:** LLD 10 §3.9, LLD 05 §3.11. **Actual (proposed):**
+- **Reference:** LLD 10 §3.9, LLD 05 §3.11. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -260,9 +307,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/web.py`, `scripts/`, `.env.example`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 10 §3.9, LLD 05 §3.11, LLD 02 §3.7, LLD README §6.
 
 ### DEV-025: Ingestion and worker details
-- **Reference:** LLD 03; LLD 04 §3.5–§3.7. **Actual (proposed):**
+- **Reference:** LLD 03; LLD 04 §3.5–§3.7. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -278,9 +327,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/ingestion/`, `app/jobs/`, `app/worker.py`, `app/api/tms_webhook.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 03, LLD 04 §3.5–§3.7. The id-prefix row and the closed conversation's NDR are open questions ingestion-1 and ingestion-2 in LLD README §10.
 
 ### DEV-026: Console and brand API details
-- **Reference:** LLD 10 §2–§3. **Actual (proposed):**
+- **Reference:** LLD 10 §2–§3. **Actual:**
 
 | LLD | Built | Reason | Impact |
 |---|---|---|---|
@@ -297,9 +348,11 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/conversation/turn_service.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 10 §2–§3.4. The login lockout row is open question api-1 in LLD README §10.
 
 ### DEV-027: Chat, live update and metrics details
-- **Reference:** LLD 10 §2–§3, HLD §4.5. **Actual (proposed):**
+- **Reference:** LLD 10 §2–§3, HLD §4.5. **Actual:**
 
 | Design | Built | Reason | Impact |
 |---|---|---|---|
@@ -313,18 +366,26 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 
 - **Alternatives:** follow the documents literally.
 - **Files:** `app/api/`, `app/db/repos/chat.py`, `app/db/repos/metrics.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 10 §3.5–§3.7, HLD §4.4–§4.5.
 
 ### DEV-028: Frontend details
-- **Reference:** LLD 10 §2–§3.11, mock-ups. **Actual (proposed):** `assigned_to` is shown as "You" or "User #n" (no endpoint maps ids to names); filter chips have no counts (the list returns no total); search matches an exact AWB or NDR ID only; the thread header reads the whole thread list (no single-thread endpoint); the chat refetches the thread on each event.
+- **Reference:** LLD 10 §2–§3.11, mock-ups. **Actual:** `assigned_to` is shown as "You" or "User #n" (no endpoint maps ids to names); filter chips have no counts (the list returns no total); search matches an exact AWB or NDR ID only; the thread header reads the whole thread list (no single-thread endpoint); the chat refetches the thread on each event.
 - **Impact:** cosmetic, plus extra requests. **Files:** `frontend/`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 10 §3.12.
 
 ### DEV-029: Raw PII purge
-- **Reference:** LLD 01 §3.6, SD-26. **Actual (proposed):** dry run unless `--apply`; `--before` is required; also purges NDR addresses and courier remarks, all text of address chats and messages from unknown senders; skips conversations mid-turn or with an unsent write.
+- **Reference:** LLD 01 §3.6, SD-26. **Actual:** dry run unless `--apply`; `--before` is required; also purges NDR addresses and courier remarks, all text of address chats and messages from unknown senders; skips conversations mid-turn or with an unsent write.
 - **Reason:** the purge cannot be undone, and masking alone misses names. **Alternatives:** follow the LLD. **Files:** `app/jobs/purge.py`, `app/db/repos/purge.py`, `app/cli.py`.
+- **Status:** Approved (project owner, 2026-12-25; SD-48).
+- **Resolved in:** LLD 01 §3.6.
 
 ### DEV-030: Discount replies and phrased opt-outs
-- **Reference:** LLD 05 §3.7, DEV-005, requirements §3. **Actual (proposed):** a discount or refund ask in the prepaid or refusal flow now gets the list of allowed fixes, cancel last. A message made only of opt-out phrases and politeness now opts out in every flow, not only the address flow.
+- **Reference:** LLD 05 §3.7, DEV-005, requirements §3. **Actual:** a discount or refund ask in the prepaid or refusal flow now gets the list of allowed fixes, cancel last. A message made only of opt-out phrases and politeness now opts out in every flow, not only the address flow.
 - **Reason:** 17 gold `no_promise` cases failed; phrased opt-outs depended on the model outside the address flow. **Files:** `app/conversation/decide.py`, `app/understanding/rules.py`.
+- **Status:** Approved (project owner, 2026-12-25).
+- **Resolved in:** LLD 05 §3.7, LLD 06 §3.3.
 
 ### DEV-031: Per-model modules and USD cost
 - **Reference:** LLD 06 §3.6, LLD 01 §3.5, LLD 10 §3.6, HLD §4.4 and §4.8, ARCHITECTURE §11.
@@ -333,7 +394,8 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 - **Reason:** SD-49, and the owner's requirement that a model cannot be swapped by configuration without its integration code.
 - **Alternatives:** keep one provider port with prices in the environment.
 - **Impact:** a new model or a price change needs a code change. The metrics, console and chat cost fields changed shape. Limits are declared, not enforced. A call with no usage (timeout, 429) still has no cost row.
-- **Approval:** approved by the project owner with the phase 13 plan (2026-12-24).
+- **Status:** Approved by the project owner with the phase 13 plan (2026-12-24).
+- **Resolved in:** LLD 06 §3.6, LLD 01 §3.5, LLD 10 §3.6, LLD README §8 L4, HLD §4.8 and §4.13, ARCHITECTURE.md §11.
 
 ### DEV-032: Graders' keys stored encrypted
 - **Reference:** Arch §4.5 and §7, HLD T18, LLD 02 §3.7.
@@ -341,4 +403,5 @@ Files of phases 00 to 08 are built; the rest are listed as planned.
 - **Reason:** restarts are expected during grading, and a restart expired every open eval session.
 - **Alternatives:** keep keys in memory only and rely on graders calling the start endpoint again.
 - **Impact:** graders' keys are in the database and its backups, sealed with `PII_ENCRYPTION_KEY`. One web process is still needed. Desk actions on an eval conversation after a restart still need an eval message first.
-- **Approval:** approved by the project owner (2026-12-25).
+- **Status:** Approved by the project owner (2026-12-25).
+- **Resolved in:** LLD 01 §1.6, LLD 02 §3.7, LLD 10 §3.9, HLD §2.3, ARCHITECTURE.md §4.5 and §7.

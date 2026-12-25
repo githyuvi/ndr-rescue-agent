@@ -42,21 +42,24 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-32 | STOP during a human takeover | Ops Head | Decided |
 | SD-33 | What counts as abuse | NDR Desk Lead | Decided |
 | SD-34 | "Don't message me, call me" | Ops Head | Decided |
-| SD-35 | "Call me before you deliver" | NDR Desk Lead | Proposed |
+| SD-35 | "Call me before you deliver" | NDR Desk Lead | Decided |
 | SD-36 | LLM prices in rupees | Ops Head | Decided |
-| SD-37 | Ops contact shown to customers | Ops Head | Proposed |
-| SD-38 | How the agent introduces itself | Brand owner | Proposed |
-| SD-39 | Telling customers about STOP | Client (legal) | Proposed |
+| SD-37 | Ops contact shown to customers | Ops Head | Decided |
+| SD-38 | How the agent introduces itself | Brand owner | Decided |
+| SD-39 | Telling customers about STOP | Client (legal) | Decided |
 | SD-40 | STOP after a fix: what the confirmation says | Ops Head | Decided |
 | SD-41 | STOP only opts the customer out | Ops Head | Decided |
-| SD-42 | An insult after a booking, or while one is being made | NDR Desk Lead | Proposed |
-| SD-43 | STOP on a second shipment of a customer who has already opted out | Ops Head | Proposed |
-| SD-44 | What "contacted within 30 minutes" is measured against | NDR Desk Lead | Proposed |
-| SD-45 | Guessing of chat sign-in by phone number | Ops Head | Proposed |
+| SD-42 | An insult after a booking, or while one is being made | NDR Desk Lead | Decided |
+| SD-43 | STOP on a second shipment of a customer who has already opted out | Ops Head | Decided |
+| SD-44 | What "contacted within 30 minutes" is measured against | NDR Desk Lead | Decided |
+| SD-45 | Guessing of chat sign-in by phone number | Ops Head | Decided |
 | SD-46 | STOP while a confirmed booking is still being made | Ops Head | Decided |
-| SD-47 | Discount ask while an address is being collected | Ops Head | Proposed |
-| SD-48 | Scope and date of the raw PII purge | Ops Head | Proposed |
+| SD-47 | Discount ask while an address is being collected | Ops Head | Decided |
+| SD-48 | Scope and date of the raw PII purge | Ops Head | Decided |
 | SD-49 | Cost currency, price ranges and the cost target | Ops Head | Decided |
+| SD-50 | Demo logins on the live deployment | Project owner | Decided |
+| SD-51 | Stress-test intensity: no spend cap, no load ceiling | Project owner | Decided |
+| SD-52 | The stress-test lead is also black-box | Project owner | Decided |
 
 ---
 
@@ -348,13 +351,13 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `app/understanding/rules.py` and `lexicons/callback*.txt` (detection); `app/core/enums.py` (`callback_request` handover reason); `docs/lld/05-conversation-engine.md`, `docs/lld/06-understanding-llm.md`; the handover itself, with the existing handover notice of SD-22, is built in phase 07.
 
 ### SD-35: "Call me before you deliver"
-- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
 - **Question asked:** A customer asks the delivery person to call before coming. Is that a note for the courier, or work for the desk?
 - **Context and evidence:** It is not treated as the callback request of SD-34. If a day or time is given it is a reschedule, otherwise off-topic.
 - **Options:** (a) keep as is; (b) record it as a delivery note; (c) send it to the desk.
 - **Recommendation:** (a). The TMS actions we use have no courier note, and the delivery can still be booked.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** the LLM prompt follows (a) until decided.
+- **Decision (stakeholder reply):** (a), as built: a "call me before you deliver" request is understood as part of the conversation and the delivery is still booked; no courier note is written, because the TMS actions we use have none. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/llm/prompts/understand_v1.md`, `app/conversation/decide.py`.
 
 ### SD-36: LLM prices in rupees
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -366,31 +369,31 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** nothing; the `PRICE_LLM_*` variables are removed.
 
 ### SD-37: Ops contact shown to customers
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Which contact number do handover and booking messages give, per brand?
 - **Context and evidence:** No real number exists. Every brand shows a labelled demo number.
 - **Options:** (a) keep the demo number for the hackathon; (b) supply real numbers.
 - **Recommendation:** (a).
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** brand seed data (`app/domain/brands.py`).
+- **Decision (stakeholder reply):** (a), as built: every brand shows the clearly fake demo contact `+91-00000-00000 (demo)` for the hackathon; an ops lead can change it per brand in the console. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/domain/brands.py` (`DEMO_OPS_CONTACT`), `app/api/brands.py`, LLD 07 §3.4.
 
 ### SD-38: How the agent introduces itself
-- **Date:** 2026-12-24. **Stakeholder:** Brand owner. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Brand owner. **Status:** Decided.
 - **Question asked:** Is "This is Dellivery, delivering your {item} from {brand}" the right introduction?
 - **Context and evidence:** Used in every opener. No native speaker has reviewed the Hindi, Tamil or Hinglish versions.
 - **Options:** (a) keep; (b) speak as the brand.
 - **Recommendation:** (a). The courier is who is delivering.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** `app/outbound/templates/`.
+- **Decision (stakeholder reply):** (a), as built: "This is Dellivery, delivering your {item} from {brand}". Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/outbound/templates/`, LLD 09 §1.3.
 
 ### SD-39: Telling customers about STOP
-- **Date:** 2026-12-24. **Stakeholder:** Client (legal). **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Client (legal). **Status:** Decided.
 - **Question asked:** Should the opener or reminder say the customer can reply STOP?
 - **Context and evidence:** STOP works, but no message mentions it.
 - **Options:** (a) add a short line to the opener; (b) add it to the reminder only; (c) leave it out.
 - **Recommendation:** (a). Customers should know how to opt out.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** not applied.
+- **Decision (stakeholder reply):** (c), as built: the opener and the reminder do not mention STOP. STOP still works at any time in every flow. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/outbound/templates/`, LLD 09 §1.3.
 
 ### SD-40: STOP after a fix: what the confirmation says
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -410,40 +413,40 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §3 and §6.2; `ARCHITECTURE.md` §3, §4.4, §13 A7, §14 Q14; `docs/hld/HLD.md`; `docs/lld/05-conversation-engine.md`, `07-domain-rules.md`; `app/core/records.py`, `app/domain/dates.py`; the STOP turn is built in phase 07.
 
 ### SD-42: An insult after a booking, or while one is being made
-- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
 - **Question asked:** Abuse closes a conversation politely. What if the conversation already ended in a booking, or the booking the customer confirmed is still being made?
 - **Context and evidence:** The design closes as `abuse_closed` before looking at the state. That would replace a rescued outcome, which SD-13 keeps, and would hide the result of a write already sent to the TMS.
 - **Options:** (a) flag the abuse for the desk and leave the outcome and the booking as they are, with no closing message; (b) close as `abuse_closed` anyway.
 - **Recommendation:** (a). The booking is real whatever is said after it.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** built this way in phase 07 (`app/conversation/decide.py`), DEV-023.
+- **Decision (stakeholder reply):** (a), as built: abuse after a booking, or while a confirmed write is being made, is flagged for the desk; the outcome and the booking stay, and no closing message is sent while the conversation is closed or stopping (a write in flight gets the "confirming" notice). Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/conversation/decide.py`, LLD 05 §3.7.
 
 ### SD-43: STOP on a second shipment of a customer who has already opted out
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** A customer who already received one STOP confirmation sends STOP in the chat of another shipment. What happens?
 - **Context and evidence:** The design does nothing, so the TMS is never told about the second shipment. STOP is an opt-out for that shipment's endpoint (`POST /v1/shipments/{awb}/opt-out`).
 - **Options:** (a) call opt-out for the second shipment too, with no second message; (b) do nothing.
 - **Recommendation:** (a). No message is sent either way, and the TMS record stays complete.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** built this way in phase 07; the send gate already allows one confirmation per contact, DEV-023.
+- **Decision (stakeholder reply):** (a), as built: the second shipment's TMS opt-out is written too, with no second confirmation message. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/conversation/decide.py`, `app/outbound/gate.py`, LLD 05 §3.6.
 
 ### SD-44: What "contacted within 30 minutes" is measured against
-- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
 - **Question asked:** Which NDRs count in `within_30_min_pct`?
 - **Context and evidence:** SD-06 sets the 30-minute target. As built, the percentage is over new NDRs that were contacted, so a new NDR that was never contacted does not lower it. Backlog NDRs are not new.
 - **Options:** (a) contacted new NDRs only; (b) all new NDRs, so an uncontacted one counts as missed once 30 minutes have passed.
 - **Recommendation:** (b). Option (a) can read 100% while customers are not being reached.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** built as (a) in `app/db/repos/metrics.py`; change it if (b) is chosen. DEV-027.
+- **Decision (stakeholder reply):** (a), as built: `within_30_min_pct` is over the contacted new NDRs. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/db/repos/metrics.py`, LLD 10 §3.6, HLD §4.4.
 
 ### SD-45: Guessing of chat sign-in by phone number
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Should chat sign-in by phone number alone be rate limited?
 - **Context and evidence:** SD-16 lets a customer sign in with the phone number only. Nothing limits how many numbers one caller tries, so someone could find and open other customers' chats.
 - **Options:** (a) accept it for the hackathon; (b) limit attempts per IP address.
 - **Recommendation:** (b) before any public deployment; (a) is acceptable for a local demo.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** no limit is built (`app/api/chat.py`).
+- **Decision (stakeholder reply):** (a), as built: chat sign-in by phone number has no attempt limit, accepted for the hackathon. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/api/chat.py`, LLD 10 §3.2.
 
 ### SD-46: STOP while a confirmed booking is still being made
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -455,22 +458,22 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `_advance_stop` in `app/conversation/turn_service.py`, LLD 05 §3.6. If the pending write fails anyway, the desk is flagged (`stop_write_failed`).
 
 ### SD-47: Discount ask while an address is being collected
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Should the refusal of a discount in the address flow also offer a return?
 - **Context and evidence:** The other flows now list the allowed fixes (DEV-030); the address flow declines and asks for the address again. No gold case covers it.
 - **Options:** (a) keep as is; (b) offer a return as well.
 - **Recommendation:** (a). Asking for the address is already the fix for that shipment.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** built as (a).
+- **Decision (stakeholder reply):** (a), as built: in the address flow a discount ask is declined and the address is asked for again; no return is offered there. Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/conversation/decide.py`, LLD 05 §3.7.
 
 ### SD-48: Scope and date of the raw PII purge
-- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** When is the purge run, and should free text be deleted instead of masked?
 - **Context and evidence:** SD-26 ties it to the pilot end plus 30 days, and the end date is not known. Masking misses names such as a neighbour's.
 - **Options:** (a) mask, delete address chats (as built); (b) delete all customer and desk free text.
 - **Recommendation:** (b), run by hand on the date once the pilot end is fixed.
-- **Decision (stakeholder reply):** Pending.
-- **Applied in:** built as (a); DEV-029.
+- **Decision (stakeholder reply):** (a), as built: free text is masked, and every message of a conversation about an address loses its text; the purge is run by hand with `purge-raw-pii --before <pilot end + 30 days>` once the pilot end date is fixed (LLD README §10, R-01). Accepted by the project owner as implemented (2026-12-25).
+- **Applied in:** `app/jobs/purge.py`, `app/db/repos/purge.py`, `app/cli.py`, LLD 01 §3.6.
 
 ### SD-49: Cost currency, price ranges and the cost target
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
