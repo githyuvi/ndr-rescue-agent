@@ -142,7 +142,7 @@ login(req):
   set cookie; 204
 ```
 
-The failure counter is in process memory, which is fine with one web process (T18). Demo ops accounts are created by `cli seed-demo-users`, which refuses to run when `APP_ENV = production`. Their usernames and fake passwords are listed in the README as demo-only (CLAUDE.md §1).
+The failure counter is in process memory, which is fine with one web process (T18). Demo ops accounts are created by `cli seed-demo-users`, which creates five desk users and one ops lead in every environment, production included (SD-50). Their usernames and fake passwords are listed in the README as demo-only (CLAUDE.md §1).
 
 ### 3.2 Customer sign-in (SD-16)
 
