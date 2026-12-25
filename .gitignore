@@ -25,3 +25,7 @@ build/
 
 # local
 local/*
+.trace/
+
+# stress-test runs (hold real customer phone numbers)
+.stress-test/
