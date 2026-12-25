@@ -80,7 +80,7 @@ uv run python -m app.cli seed-demo-users
 
 ### Running setup again
 
-By default nothing is replaced: values in `.env`, the database and its data are kept, and only missing packages and new database migrations are added. The two demo logins are reset to the passwords below.
+By default nothing is replaced: values in `.env`, the database and its data are kept, and only missing packages and new database migrations are added. The six demo logins are reset to the passwords below.
 
 To delete something and create it again, add a flag (they can be combined):
 
@@ -179,10 +179,10 @@ Demo-only accounts with fake credentials.
 | Role | Username | Password |
 |------|----------|----------|
 | Customer (web chat) | Any customer phone number from the NDR data (10 digits) | None: sign-in is by phone number only, for the hackathon (SD-16) |
-| Desk (ops console) | `demo_desk` | `demo-desk-only-not-secret` (demo only) |
+| Desk (ops console) | `demo_desk`, `demo_desk2`, `demo_desk3`, `demo_desk4`, `demo_desk5` | `demo-desk-only-not-secret` (demo only) |
 | Ops lead (ops console) | `demo_lead` | `demo-lead-only-not-secret` (demo only) |
 
-`seed-demo-users` refuses to run when `APP_ENV=production`.
+`python -m app.cli seed-demo-users` creates these accounts, or resets their passwords, in any environment, production included, because the hackathon needs them there (SD-50). The passwords are public, so anyone with the link can sign in: remove the accounts after the hackathon.
 
 ## Feature status
 
@@ -246,3 +246,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; review pending |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; review pending |
