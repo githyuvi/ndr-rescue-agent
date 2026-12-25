@@ -22,8 +22,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** Recorded as "Reviewed by repo owner"
-- **Approval:** TBD (a review is recorded, an approval is not)
+- **Reviewed:** Recorded as "Reviewed by repo owner". The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: a review is recorded, an approval is not.
 
 ## ACT-002: Project requirements
 
@@ -52,9 +52,9 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** `PROJECT_REQUIREMENTS.md` draft, by Yuvraj Singh
+- **Reviewed:** `PROJECT_REQUIREMENTS.md` draft, by Yuvraj Singh. The project owner reviewed all of this work (stated 2026-12-25).
 - **Feedback:** The changes under Human Decisions
-- **Approval:** TBD (reviewed; no explicit approval recorded). README feature status also notes it needs checking against the original brief
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: reviewed; no explicit approval recorded. README feature status also notes it needs checking against the original brief.
 
 ## ACT-003: M1 discovery note
 
@@ -80,9 +80,9 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** `docs/discovery.md`, including the revised mitigations, by Yuvraj Singh
+- **Reviewed:** `docs/discovery.md`, including the revised mitigations, by Yuvraj Singh. The project owner reviewed all of this work (stated 2026-12-25).
 - **Feedback:** Cut the draft to the required sections
-- **Approval:** TBD (reviewed; no explicit approval recorded)
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: reviewed; no explicit approval recorded.
 
 ## ACT-004: pr-create skill
 
@@ -99,8 +99,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** TBD
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-005: Architecture draft
 
@@ -155,8 +155,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** Yuvraj Singh read every review point with its evidence before deciding (ACT-007)
-- **Approval:** TBD (points were decided in ACT-007; no approval of the review as a whole is recorded)
+- **Reviewed:** Yuvraj Singh read every review point with its evidence before deciding (ACT-007). The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: points were decided in ACT-007; no approval of the review as a whole is recorded.
 
 ## ACT-007: Stakeholder decisions applied to requirements and architecture
 
@@ -279,8 +279,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** SD-27 and SD-28
-- **Approval:** Pending (the WhatsApp design: templates, 24-hour window, demo allow-list, webhook contract; superseded by ACT-012)
+- **Reviewed:** SD-27 and SD-28. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: the WhatsApp design: templates, 24-hour window, demo allow-list, webhook contract; superseded by ACT-012.
 
 ## ACT-011: WhatsApp Cloud API onboarding
 
@@ -306,8 +306,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** TBD
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-012: Low-level design
 
@@ -343,8 +343,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** SD-30 and SD-31 (decided). Review of the LLD itself is not recorded
-- **Approval:** Pending
+- **Reviewed:** SD-30 and SD-31 (decided). The LLD itself was reviewed too. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-013: Development plan and deviation log
 
@@ -373,8 +373,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending (the plan as a whole; phases 00–03 were approved for building)
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: the plan as a whole; phases 00–03 were approved for building.
 
 ## ACT-014: Phases 00–03: foundation, data layer, domain rules, TMS client
 
@@ -400,8 +400,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-015: Abuse and callback rules (SD-33, SD-34)
 
@@ -427,8 +427,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** The two questions
-- **Approval:** Pending (implementation; SD-33 and SD-34 are decided)
+- **Reviewed:** The two questions. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: implementation; SD-33 and SD-34 are decided.
 
 ## ACT-016: Phases 04–06: LLM gateway, write-back, channels
 
@@ -458,8 +458,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** The items decided or approved above
-- **Approval:** Pending (phases 04–06 and the customer wording)
+- **Reviewed:** The items decided or approved above. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: phases 04–06 and the customer wording.
 
 ## ACT-017: STOP opts out only (SD-41)
 
@@ -487,9 +487,9 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** The STOP behaviour
+- **Reviewed:** The STOP behaviour. The project owner reviewed all of this work (stated 2026-12-25).
 - **Feedback:** Overrode the earlier STOP → RTO handling
-- **Approval:** Pending (implementation; SD-41 is decided)
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: implementation; SD-41 is decided.
 
 ## ACT-018: Phases 07–08: conversation engine and eval hooks
 
@@ -514,8 +514,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-019: Phases 09–10: ingestion, worker, console and chat APIs
 
@@ -542,8 +542,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-020: Phases 11–12: frontend and system verification
 
@@ -573,8 +573,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** The SD-46 question
-- **Approval:** Pending (phases 11–12; SD-46 is decided)
+- **Reviewed:** The SD-46 question. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: phases 11–12; SD-46 is decided.
 
 ## ACT-021: Per-model LLM modules and USD costs (phase 13)
 
@@ -608,8 +608,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** The plan
-- **Approval:** Pending (the implementation; the plan was approved)
+- **Reviewed:** The plan. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25). Earlier note: the implementation; the plan was approved.
 
 ## ACT-022: Rename the accuracy harness folder
 
@@ -633,8 +633,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-023: Restructure the AI usage documentation
 
@@ -666,9 +666,9 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
 - **Feedback:** `CLAUDE.md` section too long; add the update-or-new check
-- **Approval:** Pending
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-024: Rewrite the README setup section
 
@@ -697,8 +697,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-025: Keep graders' keys across restarts
 
@@ -730,8 +730,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-026: Two setup paths, setup.sh and manual
 
@@ -797,8 +797,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** Human reported the review done ("review done")
-- **Approval:** Pending
+- **Reviewed:** Human reported the review done ("review done"). The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ---
 
@@ -829,8 +829,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ---
 
@@ -860,8 +860,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** Pending
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
 
 ## ACT-030: Stress-test skill (black-box API attack team)
 
@@ -894,5 +894,48 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
+- **Reviewed:** Yes. The project owner reviewed all of this work (stated 2026-12-25).
+- **Approval:** Approved by the project owner (2026-12-25).
+
+## ACT-031: Reconcile ARCHITECTURE.md, HLD, LLD and deviations with the code
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Documentation | Review
+
+### Human Direction
+
+- A trace review (`.trace/runs/2026-12-25_211822/`) found the design documents had drifted from the code
+- Treat the current code (`app/`, `frontend/`, `eval_harness/`, `tests/`) as the source of truth; reconcile ARCHITECTURE.md, the HLD and every LLD with it; leave `PROJECT_REQUIREMENTS.md` alone
+- Remove TBD everywhere except in open-question sections; mark the HLD and LLD reviewed and approved; questions about how things could be done differently go in the open questions
+- The owner has reviewed all earlier work, so every "review pending" in the AI usage log is wrong
+- Update `docs/deviations.md` after the reconciliation
+
+### AI Execution
+
+- Read each LLD against its modules and rewrote it to match the code: LLD 01 (repository signatures, row models in `core/records.py`, `ON CONFLICT DO NOTHING`, decrypt-failure handling, PostgreSQL 18, a new §3.6 on the raw PII purge), 02 (snapshot model, wait rule, request checks), 03 (full rewrite: the poller has no queue, checks on sweep pages, no `brand` in `NDR_INGESTED`), 04 (full rewrite: job table, handlers, recovery, maintenance order), 05 (full rewrite from `decide.py` and `turn_service.py`), 06 (STOP phrases in every flow, masking of 5+ digit runs, error mapping, prompt), 07, 08 (L3 re-check before send, settle, recovery), 09 (locking gate transaction, `on_sent`, catalogue checks), 10 (full rewrite, plus the eval harness as §3.10), and the index (layout, import rules, logging, configuration, open questions)
+- Rewrote the HLD without the WhatsApp parts: web chat contracts, code-accurate invariants, flows, API, alerts, configuration and open questions
+- Updated ARCHITECTURE.md: status, data model, integration notes, CI and deployment, stack, the ledger and reply trade-offs, open questions Q1 and Q13 answered
+- Marked SD-35, 37, 38, 39, 42, 43, 44, 45, 47 and 48 Decided as built, and added SD-50 to SD-52 to the index
+- Marked every deviation Approved with a "Resolved in" line; DEV-010 and DEV-012 Superseded, because the code changed after them
+- Replaced the pending reviews and approvals in this log and the README table; removed TBD from `docs/discovery.md` outside its open questions
+- Artifacts: `ARCHITECTURE.md`, `docs/hld/HLD.md`, `docs/lld/*.md`, `docs/deviations.md`, `STAKEHOLDERS_SIMULATION.md`, `docs/discovery.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Found two deviations the code no longer has: cookies are `Secure` in every environment (DEV-010), and `NEW` chat threads are listed (DEV-012)
+- Kept `Model: TBD` and `Own contribution: TBD` in earlier entries, because CLAUDE.md forbids inventing them
+- New open questions raised from the code: ids under a changed NDR prefix (ingestion-1), closed conversations' NDRs left open (ingestion-2), one pincode cache for every tenant (domain-1), the login limit behind a proxy (api-1)
+
+### Human Decisions
+
+- Deviations: approve every entry and mark it resolved, keeping the history
+- Proposed SDs: mark them Decided as built
+- AI log: every pending or TBD review becomes reviewed, and every pending approval becomes approved
+- TBD removal scope: the design documents and `docs/discovery.md`
+
+### Human Review
+
 - **Reviewed:** TBD
-- **Approval:** Pending
+- **Approval:** TBD

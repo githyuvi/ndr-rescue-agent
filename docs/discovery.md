@@ -26,7 +26,7 @@ The courier marks the attempt failed and the NDR lands in the TMS. The desk call
 | Time to first contact | n/a | ≤ 30 min |
 | Effective cost per rescue | n/a | ≤ $0.111 (SD-49) |
 
-Effective cost per rescue = total agent cost (including failed attempts) ÷ rescued shipments. "Rescued" means a conversation that ended in a successful TMS write-back avoiding RTO: a re-attempt booked, an address updated or a prepaid switch. The delivery outcome is out of scope and not measured; a real deployment could later add a "delivered" metric from courier data (see SD-01 in `STAKEHOLDERS_SIMULATION.md`). Unit prices for LLM, messaging and voice are TBD.
+Effective cost per rescue = total agent cost (including failed attempts) ÷ rescued shipments. "Rescued" means a conversation that ended in a successful TMS write-back avoiding RTO: a re-attempt booked, an address updated or a prepaid switch. The delivery outcome is out of scope and not measured; a real deployment could later add a "delivered" metric from courier data (see SD-01 in `STAKEHOLDERS_SIMULATION.md`). LLM costs are in US dollars from the model's published prices, as a range from off-peak to peak (SD-49); web chat messages cost nothing, and voice is not built.
 
 Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 
@@ -46,7 +46,7 @@ Guardrails (target 0): double-bookings, opt-out violations, PII leaks.
 - Courier-side changes and brand-facing dashboards.
 - Payment processing (the TMS sends the link).
 - Other languages.
-- Production SLAs (TBD).
+- Production SLAs. The uptime commitment for a live instance is an open question (ARCHITECTURE.md Q12).
 
 ## 5. Risks
 
