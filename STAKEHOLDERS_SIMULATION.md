@@ -480,3 +480,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a): all costs in US dollars; a price that varies is a range from the lower to the upper limit; the target is in USD at 1 USD = 90 INR, so $0.111 per rescue.
 - **Applied in:** `app/llm/pricing/`, `app/api/metrics.py`, migration `0002`, `PROJECT_REQUIREMENTS.md` §1, §2.1 and §8, DEV-031. Met only if the upper limit is within the target.
+
+### SD-50: Demo logins on the live deployment
+- **Date:** 2026-12-25. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should demo accounts exist in production, and how many?
+- **Context and evidence:** The hackathon needs a live link that reviewers can sign in to. `seed-demo-users` refused to run with `APP_ENV=production`. The passwords are published in the README.
+- **Options:** (a) seed them in production; (b) keep production without demo accounts and share logins privately.
+- **Recommendation:** None recorded before the decision. Note the risk of (a): anyone who reads the README can sign in to the console, including as ops lead.
+- **Decision (stakeholder reply):** Demo users are needed for the hackathon, in production too: five desk users and one ops lead (2026-12-25).
+- **Applied in:** `app/cli.py`, README test logins, ARCHITECTURE.md, LLD 10.

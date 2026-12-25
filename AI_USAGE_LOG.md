@@ -831,3 +831,34 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** Pending
+
+---
+
+## ACT-029: Demo users in production
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Testing | Documentation
+
+### Human Direction
+
+- Seed demo users even in production: five desk users and one ops lead
+
+### AI Execution
+
+- Removed the production refusal from `seed-demo-users`, added four desk users, updated the tests and docs, recorded SD-50
+
+### AI Decisions / Recommendations
+
+- Kept `demo_desk` and added `demo_desk2` to `demo_desk5`, sharing the desk demo password
+- Flagged that the public passwords let anyone with the link sign in
+
+### Human Decisions
+
+- Demo users are seeded in production (SD-50)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending
