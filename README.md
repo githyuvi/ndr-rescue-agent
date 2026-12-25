@@ -134,6 +134,7 @@ scripts/server.sh stop --db
 - **Without `TMS_API_KEY`:** the worker runs jobs but does not ingest NDRs, and customers cannot sign in to chat.
 - **Frontend development:** `npm run dev` in `frontend/` proxies `/api` to port 8000.
 - **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
+- **API docs:** Swagger UI at `/docs` (schema at `/openapi.json`), only when `APP_ENV=development`. That is the default, so set `APP_ENV=production` on any deployment. The page loads its scripts from a public CDN.
 - **Health checks:** `/healthz` and `/readyz`.
 - **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
@@ -155,7 +156,7 @@ See [`.env.example`](.env.example).
 
 | Variable | Description |
 |----------|-------------|
-| `APP_ENV` | `development` or `production` |
+| `APP_ENV` | `development` (default; serves API docs at `/docs`) or `production` |
 | `WEB_HOST`, `WEB_PORT` | Where the web process listens (`127.0.0.1`, `8000`) |
 | `LLM_API_KEY` | API key for the LLM provider |
 | `DATABASE_URL` | Database connection string |
@@ -244,3 +245,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; review pending |

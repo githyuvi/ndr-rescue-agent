@@ -148,7 +148,7 @@ class OpsAuth:
 
 
 def auth_router(auth: OpsAuth) -> APIRouter:
-    router = APIRouter(prefix="/api/auth", dependencies=[Depends(check_origin)])
+    router = APIRouter(prefix="/api/auth", tags=["Ops auth"], dependencies=[Depends(check_origin)])
     signed_in = Annotated[OpsUser, Depends(auth.require_ops)]
 
     @router.post("/login", status_code=204)

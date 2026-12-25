@@ -285,6 +285,7 @@ flowchart LR
 - **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. An ops lead can also release another user's takeover and edit brand config (SD-24).  Customers sign in to the web chat with their phone number only (SD-16, hackathon only).
 - **Who can see a chat:** whoever signs in with the customer's phone number. Nothing is sent to any phone, so the earlier allow-list of demo numbers is no longer needed (SD-28 no longer applies).
 - **Eval hooks:** off unless the env flag is on. When on, they act only on the caller's own sandbox tenant through the key the caller supplies.
+- **API docs:** `/docs` and `/openapi.json` are served only when `APP_ENV=development` (the default). Deployments must set `production`.
 - **Transport:** HTTPS everywhere, handled by the hosting platform.
 
 ---
