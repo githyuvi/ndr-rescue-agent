@@ -58,6 +58,35 @@ def test_absent_variables_are_appended(tmp_path):
     assert env.read_text().startswith(f"LLM_API_KEY=demo\nDATABASE_URL={URL}\nPII_ENCRYPTION_KEY=")
 
 
+def test_asks_only_for_unset_keys(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text(
+        "TMS_BASE_URL=https://your-tms-base-url-here\nTMS_API_KEY=demo-existing-value\n"
+        "LLM_API_KEY=your-llm-api-key-here\n"
+    )
+    answers = iter(["has a space", "http://demo.invalid"])
+    asked = []
+
+    def hidden(prompt):
+        asked.append(prompt.split()[0])
+        return ""  # skipped
+
+    assert env_setup.ask_env(env, lambda _: next(answers), hidden) == ["TMS_BASE_URL"]
+    assert asked == ["LLM_API_KEY"]
+    assert env.read_text() == (
+        "TMS_BASE_URL=http://demo.invalid\nTMS_API_KEY=demo-existing-value\n"
+        "LLM_API_KEY=your-llm-api-key-here\n"
+    )
+
+
+def test_keeps_the_encryption_key_in_a_new_env_file(tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.write_text("PII_ENCRYPTION_KEY=demo-old-key\nTMS_API_KEY=demo\n")
+    new.write_text("PII_ENCRYPTION_KEY=your-pii-encryption-key-here\nTMS_API_KEY=your-tms-api-key-here\n")
+    assert env_setup.keep_key(old, new) == ["PII_ENCRYPTION_KEY"]
+    assert new.read_text() == "PII_ENCRYPTION_KEY=demo-old-key\nTMS_API_KEY=your-tms-api-key-here\n"
+
+
 def test_isolation_check(tmp_path):
     for suite in ("unit", "integration"):
         (tmp_path / "tests" / suite).mkdir(parents=True)

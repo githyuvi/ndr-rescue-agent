@@ -732,3 +732,42 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** Pending
+
+## ACT-026: Two setup paths, setup.sh and manual
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Testing | Documentation
+
+### Human Direction
+
+- Asked for two setup paths, `setup.sh` and manual, with the script an exact mirror of the manual one
+- Asked for prerequisites to be checked and installed only if missing, for the script to ask for the keys in the terminal, for the "run the setup script" step and Docker steps to be removed
+
+### AI Execution
+
+- `setup.sh` now checks and installs prerequisites and asks for unset keys (`env_setup.py --ask`); Intel Mac PostgreSQL path added to `common.sh`
+- Rewrote README Setup with the two paths, removed the Docker note, added a unit test
+- Artifacts: PR #15
+
+### AI Decisions / Recommendations
+
+- Replaced the removed step with the manual database, data and frontend commands, so manual setup is complete
+- Kept the Docker files and `POSTGRES_PASSWORD`, which were not setup steps
+
+### Human Decisions
+
+- The setup design above
+
+### Human Review
+
+- **Reviewed:** Tests section and the other unchanged parts of the README; the two setup paths ("review done") and the reset flags
+- **Approval:** Approved ("reviewed and approved")
+
+### Follow-up: keep by default, reset by flag
+
+- Human asked whether a rerun keeps the previous setup, then for keep-by-default and flags to recreate the database, packages and env
+- AI added `--fresh-db`, `--fresh-packages` and `--fresh-env`, with tests and README
+- AI decisions: confirm before deleting; keep `PII_ENCRYPTION_KEY` when the database is kept; packages means project packages, not system tools
+

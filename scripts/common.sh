@@ -2,7 +2,11 @@
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-PG_BIN="${PG_BIN:-/opt/homebrew/opt/postgresql@18/bin}"
+if [ -z "${PG_BIN:-}" ]; then
+  PG_BIN=/opt/homebrew/opt/postgresql@18/bin
+  # Homebrew on Intel Macs installs under /usr/local.
+  [ -x "$PG_BIN/pg_ctl" ] || [ ! -x /usr/local/opt/postgresql@18/bin/pg_ctl ] || PG_BIN=/usr/local/opt/postgresql@18/bin
+fi
 PGDATA_DIR="${NDR_PGDATA:-$ROOT/local/pgdata}"
 PG_PORT="${NDR_PGPORT:-5433}"
 PG_USER=ndr
