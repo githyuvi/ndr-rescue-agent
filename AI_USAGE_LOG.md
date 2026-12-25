@@ -799,3 +799,35 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** Human reported the review done ("review done")
 - **Approval:** Pending
+
+---
+
+## ACT-028: API docs in development
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Testing | Documentation
+
+### Human Direction
+
+- Asked how to see Swagger-style API docs, then asked to enable them for `APP_ENV=development`
+
+### AI Execution
+
+- `/docs` and `/openapi.json` served in development only, with endpoints grouped by tag; `server.sh` prints the link; unit test, README and ARCHITECTURE updated
+
+### AI Decisions / Recommendations
+
+- `create_app` keeps the docs off unless asked; ReDoc stays off
+- Flagged that `APP_ENV` defaults to `development` and the Docker files do not set it
+
+### Human Decisions
+
+- Enable the API docs when `APP_ENV=development`
+- Group the endpoints by area in the docs
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending

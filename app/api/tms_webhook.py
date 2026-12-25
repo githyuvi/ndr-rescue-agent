@@ -41,7 +41,7 @@ async def _codes(request: Request) -> dict[str, str]:
 
 
 def tms_webhook_router(db: Database, recorder: Recorder) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(tags=["TMS webhook"])
 
     @router.post("/api/tms/webhook", status_code=202)
     async def tms_webhook(request: Request) -> Response:

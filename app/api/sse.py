@@ -242,7 +242,7 @@ def sse_response(stream: EventStream, key: str | None, last_event_id: str | None
 
 
 def stream_router(hubs: SseHubs, require_ops: Callable[[Request], Awaitable[Any]]) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(tags=["Ops stream"])
 
     @router.get("/api/stream", dependencies=[Depends(require_ops)])
     async def stream(request: Request) -> StreamingResponse:

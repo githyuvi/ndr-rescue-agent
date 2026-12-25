@@ -21,7 +21,7 @@ def _view(row: BrandRow) -> BrandConfigView:
 
 
 def brands_router(*, db: Database, brands: BrandService, auth: OpsAuth) -> APIRouter:
-    router = APIRouter(prefix="/api/brands", dependencies=[Depends(check_origin)])
+    router = APIRouter(prefix="/api/brands", tags=["Brands"], dependencies=[Depends(check_origin)])
     repo = BrandRepo()
     signed_in = Annotated[OpsUser, Depends(auth.require_ops)]
 

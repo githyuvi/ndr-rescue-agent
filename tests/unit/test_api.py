@@ -71,3 +71,12 @@ async def test_with_the_flag_off_the_paths_are_a_plain_404() -> None:
             assert response.status_code == 404
             assert response.json() == {"detail": "Not Found"}
         assert (await http.get("/healthz")).json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(("api_docs", "status"), [(True, 200), (False, 404)])
+async def test_api_docs_are_served_only_when_asked(api_docs, status) -> None:
+    app = create_app(None, eval_service=None, api_docs=api_docs)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        for path in ("/docs", "/openapi.json"):
+            assert (await http.get(path)).status_code == status
