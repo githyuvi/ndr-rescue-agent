@@ -771,3 +771,31 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - AI added `--fresh-db`, `--fresh-packages` and `--fresh-env`, with tests and README
 - AI decisions: confirm before deleting; keep `PII_ENCRYPTION_KEY` when the database is kept; packages means project packages, not system tools
 
+## ACT-027: Print app links from server.sh
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+- **Activity Type:** Implementation | Documentation
+
+### Human Direction
+
+- Asked for links to the customer chat, ops console and API from `scripts/server.sh start`
+
+### AI Execution
+
+- `server.sh` prints the three addresses on `start`, `restart` and `status` while the web process runs; README updated
+
+### AI Decisions / Recommendations
+
+- Read host and port from the app settings so `.env` is honoured
+- The API line shows the `/api` base and `/healthz`; the API docs pages stay disabled
+
+### Human Decisions
+
+- TBD
+
+### Human Review
+
+- **Reviewed:** Human reported the review done ("review done")
+- **Approval:** Pending

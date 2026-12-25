@@ -64,6 +64,18 @@ status_one() {
   else echo "$name: stopped"; fi
 }
 
+print_links() {
+  # Addresses come from the app's own settings, so WEB_HOST and WEB_PORT in .env are honoured.
+  local base
+  base="$("$PYTHON" -c 'from app.config import load_settings
+s = load_settings()
+host = "127.0.0.1" if s.web_host == "0.0.0.0" else s.web_host
+print(f"http://{host}:{s.web_port}")' 2>/dev/null)" || return 0
+  printf '\n  Customer chat  %s/chat\n' "$base"
+  printf '  Ops console    %s/console\n' "$base"
+  printf '  API            %s/api  (health: %s/healthz)\n' "$base" "$base"
+}
+
 action="${1:-}"
 target="${2:-all}"
 case "$target" in
@@ -87,6 +99,7 @@ case "$action" in
       [ "$action" = restart ] && stop_one "$name"
       start_one "$name" || failed=1
     done
+    if pid_of web >/dev/null; then print_links; fi
     ;;
   stop)
     for name in $names; do stop_one "$name"; done
@@ -101,6 +114,7 @@ case "$action" in
     if cluster_exists && cluster_running; then echo "postgres: running on port $PG_PORT"
     else echo "postgres: stopped"; fi
     for name in $names; do status_one "$name"; done
+    if pid_of web >/dev/null; then print_links; fi
     ;;
   *) usage ;;
 esac
