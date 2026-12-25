@@ -102,6 +102,8 @@ The script stops the app and asks you to confirm before deleting. With `--fresh-
 scripts/server.sh start
 ```
 
+`start`, `restart` and `status` print the customer chat, ops console and API addresses while the web process is running.
+
 ### Open it in your browser
 
 | Page | Address | Sign in with |
@@ -241,3 +243,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-24 | Claude Code / Sonnet 5.6 | Rewrite README setup as numbered steps (ACT-024) | Human asked for simpler steps; AI rewrote; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
