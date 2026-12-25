@@ -341,6 +341,17 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hindi | पहले जिसकी पुष्टि हुई थी, वही रहेगा। इस चैट में उसे बदला नहीं जा सकता। मदद के लिए {ops_contact} पर संपर्क करें। | |
 | Tamil | முன்பு உறுதிப்படுத்தப்பட்டது அப்படியே இருக்கும். இந்த உரையாடலில் அதை மாற்ற முடியாது. உதவிக்கு {ops_contact} என்ற எண்ணைத் தொடர்பு கொள்ளுங்கள். | |
 
+### `rto_override`
+
+Sent when an RTO from the TMS side overrides a re-attempt the customer asked for (SD-53).
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Your order is being returned to the seller; for help contact {ops_contact}. | |
+| Hinglish | Aapka order seller ko wapas bheja ja raha hai; madad ke liye {ops_contact} par contact kijiye. | |
+| Hindi | आपका ऑर्डर विक्रेता को वापस भेजा जा रहा है; मदद के लिए {ops_contact} पर संपर्क करें। | |
+| Tamil | உங்கள் ஆர்டர் விற்பனையாளருக்குத் திருப்பி அனுப்பப்படுகிறது; உதவிக்கு {ops_contact} என்ற எண்ணைத் தொடர்பு கொள்ளுங்கள். | |
+
 ### `fallback_safe`
 
 | Language | Text | OK? |

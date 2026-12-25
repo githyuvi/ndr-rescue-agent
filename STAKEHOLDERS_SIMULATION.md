@@ -60,6 +60,10 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-50 | Demo logins on the live deployment | Project owner | Decided |
 | SD-51 | Stress-test intensity: no spend cap, no load ceiling | Project owner | Decided |
 | SD-52 | The stress-test lead is also black-box | Project owner | Decided |
+| SD-53 | Desk RTO while a re-attempt is pending; telling the customer about an RTO from the TMS | Ops Head | Decided |
+| SD-54 | What the agent still does after a re-attempt is booked | Ops Head | Decided |
+| SD-55 | Marking an NDR as done when we close its conversation | Ops Head | Decided |
+| SD-56 | No lockout on the ops login | Project owner | Decided |
 
 ---
 
@@ -510,3 +514,40 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (b).
 - **Decision (stakeholder reply):** (b): the lead knows nothing of the internal working either; it learns the system only from API responses at runtime. Run `/stress-test` from a fresh session so the lead starts with no repo context (2026-12-25).
 - **Applied in:** `.claude/skills/stress-test/SKILL.md` (lead works only from `/healthz`, `/readyz`, `/openapi.json` if served, and observed responses; the whole team's tools and a PreToolUse guard keep them off the codebase).
+
+### SD-53: Desk RTO while a re-attempt is pending; telling the customer about an RTO from the TMS
+- **Date:** 2026-12-26. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** (a) A customer has confirmed a re-attempt and the write is still queued (the TMS was down). May a desk user send the parcel back (RTO) in the meantime? (b) When an RTO from the TMS side overrides the re-attempt the customer asked for, what is the customer told?
+- **Context and evidence:** The ledger checks the after-RTO rule again just before each send (SD-19), so a queued re-attempt is rejected with `AFTER_RTO` once an RTO is known. Until now the ledger allowed a desk RTO at any time, and the rejected re-attempt either closed the conversation silently (at request time) or handed it over with no word about the return. The customer was last told "we're confirming your booking".
+- **Options:** (a) allow any desk RTO; block desk RTO while a re-attempt is pending; block desk RTO after a booking as well. (b) silence; one message naming the return and the ops contact.
+- **Recommendation:** Block a desk RTO while a re-attempt is pending or booked, and send the customer one message when an RTO from the TMS side overrides a booking.
+- **Decision (stakeholder reply):** (a) Block a desk RTO while a re-attempt write is pending. Once the re-attempt is booked, a desk RTO is allowed. (b) When an RTO from the TMS side overrides a booking, send the customer one message: "Your order is being returned to the seller; for help contact {brand ops contact}." Approved by the project owner (2026-12-26).
+- **Applied in:** `app/writeback/ledger.py` (rule L6, refusal `REATTEMPT_PENDING`, desk writes only); `app/conversation/decide.py` (`rto_override` when a re-attempt is rejected or refused with `AFTER_RTO`); `app/outbound/templates/*.yaml` and `docs/wording-review.md` (`rto_override`); LLD 08 §3.1, LLD 05 §3.9 and §4, LLD 10 §2; HLD §3.4; ARCHITECTURE.md §12.
+- **Limit:** Shipment status is read only when we make a write. An RTO from the TMS side that comes after a re-attempt was already booked is not seen, so no message is sent for it.
+
+### SD-54: What the agent still does after a re-attempt is booked
+- **Date:** 2026-12-26. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** After a re-attempt is booked, which customer requests does the agent still handle itself?
+- **Context and evidence:** After a booking the conversation closes with `rescued_reattempt`. A change, cancel or new date already got `booking_stands` and went to ops (SD-13, SD-24), but a request to pay online got no reply at all.
+- **Options:** (a) the agent still makes a prepaid switch, everything else goes to ops; (b) the agent still makes an address update and a prepaid switch; (c) everything goes to ops.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a). After a re-attempt, only the prepaid switch is still handled by the agent. Address changes and everything else go to ops (2026-12-26).
+- **Applied in:** `app/conversation/decide.py` (`_after_booking`, `_prepaid_after_booking`): the switch is confirmed back before it is written, and the conversation keeps `rescued_reattempt` throughout; a switch that does not go through goes to ops. LLD 05 §3.7 and §3.9; HLD §3.3 interrupt 6; ARCHITECTURE.md §4.4.
+
+### SD-55: Marking an NDR as done when we close its conversation
+- **Date:** 2026-12-26. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** When we close a conversation (address fixed, prepaid switched, opted out, resolved by ops), should its NDR be marked closed on our side? (Open question ingestion-2.)
+- **Context and evidence:** A confirmed re-attempt or RTO already marks the NDR closed. Other closings left the NDR `open` until the TMS closed it, and the closure check skips NDRs whose conversation is closed. Setting `tms_status = closed` ourselves would break the count check, which compares the TMS feed's total with our open count.
+- **Options:** (a) set `tms_status = closed`; (b) keep `tms_status` as a mirror of the TMS and set our own flag `handled_by_us`.
+- **Recommendation:** (b).
+- **Decision (stakeholder reply):** (b). Leave `tms_status` as a mirror of the TMS. Set `handled_by_us` whenever we close the conversation. Count "open NDRs" on the dashboard as open and not handled by us (2026-12-26).
+- **Applied in:** `app/conversation/turn_service.py` (`_apply`: every close but `closed_in_tms` sets `handled_by_us`); LLD 01 §2, LLD 03 §3.5, LLD 05 §3.5, LLD 10 §3.6; HLD §4.4; ARCHITECTURE.md §5. The metrics page shows "Open NDRs now, not handled by us" (`open_ndrs` in `GET /api/metrics`, `app/db/repos/metrics.py`): `tms_status = 'open' AND NOT handled_by_us`, counted now rather than over the window.
+
+### SD-56: No lockout on the ops login
+- **Date:** 2026-12-26. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should failed ops logins lock the user out? (Open question api-1: behind a proxy, the lockout keyed on username and peer IP applies per username, so anyone could lock a user out.)
+- **Context and evidence:** The ops login refused a user for 15 minutes after 5 failures. The hackathon does not cover login security, and chat sign-in already has no attempt limit (SD-45).
+- **Options:** (a) keep the lockout; (b) trust a forwarded client address; (c) no lockout.
+- **Recommendation:** Asked by the project owner.
+- **Decision (stakeholder reply):** (c). No login lockout and no other login security added; this is a hackathon (2026-12-26).
+- **Applied in:** `app/api/auth.py` (failure counter and `TOO_MANY_ATTEMPTS` removed); LLD 10 §2 and §3.1; HLD §5; README.

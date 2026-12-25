@@ -90,7 +90,7 @@ The eval bodies are exactly as the hackathon fixes them (Req §10.2). FastAPI's 
 
 | Method and path | Auth | Success | Errors |
 |---|---|---|---|
-| `POST /api/auth/login` | — | 204 and cookie | 401 `BAD_CREDENTIALS`, 429 `TOO_MANY_ATTEMPTS`, 403 `BAD_ORIGIN` |
+| `POST /api/auth/login` | — | 204 and cookie | 401 `BAD_CREDENTIALS`, 403 `BAD_ORIGIN`. No lockout (SD-56). |
 | `POST /api/auth/logout` | ops | 204 | — |
 | `GET /api/auth/me` | ops | `OpsUser` | 401 `UNAUTHENTICATED` |
 | `GET /api/conversations` | ops | `ConversationPage` (filters §3.8; `limit` 1–100, default 50) | 400 `BAD_CURSOR` |
@@ -99,7 +99,7 @@ The eval bodies are exactly as the hackathon fixes them (Req §10.2). FastAPI's 
 | `POST /api/conversations/{id}/takeover` | ops, `If-Match` | 200 `ModeView` | 409 `TAKEN_BY_OTHER`, `VERSION_CONFLICT`; 428 `IF_MATCH_REQUIRED`; 400 `BAD_REQUEST` (If-Match not a number) |
 | `POST /api/conversations/{id}/handback` | assigned, or ops lead (SD-24) | 200 `ModeView` | 403 `NOT_ASSIGNED` |
 | `POST /api/conversations/{id}/messages` | assigned | 201 `MessageView` | 403 `NOT_ASSIGNED`; 409 `OPTED_OUT`, `MESSAGE_BLOCKED`; 422 `GUARDRAIL_BLOCKED` (with `term`) |
-| `POST /api/conversations/{id}/actions` | assigned, or ops lead | 202 `WriteAccepted` | 403 `NOT_ASSIGNED`; 422 `VALIDATION_FAILED`; 409 `LEDGER_REFUSED` (`ALREADY_BOOKED`, `AFTER_RTO`, `DUPLICATE`, or already opted out), `CONVERSATION_BUSY`; 404 |
+| `POST /api/conversations/{id}/actions` | assigned, or ops lead | 202 `WriteAccepted` | 403 `NOT_ASSIGNED`; 422 `VALIDATION_FAILED`; 409 `LEDGER_REFUSED` (`ALREADY_BOOKED`, `AFTER_RTO`, `DUPLICATE`, `REATTEMPT_PENDING` for an RTO while a re-attempt is pending (SD-53), or already opted out), `CONVERSATION_BUSY`; 404 |
 | `POST /api/conversations/{id}/ops-resolved` | ops | 200 | 404 |
 | `GET /api/metrics` | ops | metrics (`from`, `to`, `brand?`, `channel?`) | 400 `BAD_RANGE` |
 | `GET /api/alerts` | ops | `[AlertView]` | — |
@@ -137,19 +137,15 @@ When `EVAL_HOOKS_ENABLED` is false, the eval router is **not mounted at all**, s
 ### 3.1 Ops login and sessions
 
 ```text
-login(username, password, client ip):
-  key = (lower(username), client ip); drop failures older than 15 min
-  if 5 failures for key in 15 min: 429 TOO_MANY_ATTEMPTS
-  count this attempt first, so parallel guesses cannot all slip under the limit
+login(username, password):                     # failed attempts are not limited (SD-56)
   user = users.by_username(username)
   ok = argon2id verify(user.password_hash if user else DUMMY_HASH, password), in a thread   # same time for unknown users
   if not ok or no user or user.disabled: 401 BAD_CREDENTIALS
-  clear the failures for key
   token = token_urlsafe(32); ops_session.insert(sha256(token), user.id, expires = now + 12 h)
   set cookie; 204
 ```
 
-The failure counter is in process memory, which is fine with one web process (T18). It is keyed on the username and the peer IP; no proxy header is trusted. Behind a proxy every request has the proxy's IP, so the limit becomes per username (README §10, api-1). Demo ops accounts are created by `cli seed-demo-users`, which upserts five desk users (`demo_desk` … `demo_desk5`) and one ops lead (`demo_lead`) in every environment, production included (SD-50). Their usernames and fake passwords are listed in the README as demo-only (CLAUDE.md §1).
+Failed logins are not counted and never lock anyone out: login security is out of scope for the hackathon (SD-56). Demo ops accounts are created by `cli seed-demo-users`, which upserts five desk users (`demo_desk` … `demo_desk5`) and one ops lead (`demo_lead`) in every environment, production included (SD-50). Their usernames and fake passwords are listed in the README as demo-only (CLAUDE.md §1).
 
 ### 3.2 Customer sign-in (SD-16, SD-45)
 
@@ -234,6 +230,7 @@ All metrics come from our own tables (Arch §5.2), with a 5 s cache per `(from, 
 | `time_to_first_contact.new_ndrs` | over `ndr_event.is_new` with first contact: `p50` and `p90` of `first_contact_at − attempted_at` (`percentile_cont`), and `within_30_min_pct` (SD-06). On the web chat this includes the time until the customer opens the chat (SD-16, SD-44). |
 | `time_to_first_contact.backlog` | `p50` of the same, for `not is_new` |
 | `time_to_resolve` | `p50` and `p90` of `resolved_at − first_contact_at` over resolved conversations; `from_failed_attempt_p50` uses `resolved_at − attempted_at` (SD-23) |
+| `open_ndrs` | NDRs with `tms_status = 'open'` and not `handled_by_us`, **now**: not limited to the window. Filtered by brand, and by channel through any of the NDR's conversations (SD-55) |
 | `cost` | `currency: "USD"`; `total`, `rescued_cost`, `non_rescued_cost`, `avg_cost_per_attempt` (`total / attempted`) and `effective_cost_per_rescue` (`total / rescued`), each a `{low, high}` range of the sums of `cost_record.cost_usd_low` and `cost_usd_high` (LLM calls only), rounded to 8 places; each null while any call in the window is unpriced, or when its divisor is 0. `target_per_rescue` is 0.111 (₹10 at 90 ₹/USD), and `target_met` is true only if the upper limit is within the target × rescued (SD-49). |
 
 The response is `{window: {from, to}, brand, channel, …the fields above…, by_channel: {webchat: {...}, eval: {...}}}`.
@@ -354,7 +351,7 @@ A 401 from any API call sends the user to the right login: `/chat` for the chat,
 | Customer opens another customer's thread | Ownership check | 404 `THREAD_NOT_FOUND` | — |
 | Phone number in a bad format | `chat_login` | 422 `BAD_PHONE` | Re-enter it |
 | Cross-site console request | Origin check | 403 `BAD_ORIGIN` | — |
-| Brute force on ops login | Failure counter | 429 `TOO_MANY_ATTEMPTS` for 15 min | — |
+| Brute force on ops login | Not limited (SD-56, hackathon only) | Every attempt gets 401 `BAD_CREDENTIALS` | Accepted risk |
 | Stale `If-Match` | Takeover SQL | 409 `VERSION_CONFLICT`. The client refetches. | One extra click |
 | SSE client too slow | Queue full | `resync` and disconnect | A brief reload |
 | Database unavailable | `DatabaseUnavailable` | 503 `DB_UNAVAILABLE`; `/readyz` 503 | Console and chat unavailable |

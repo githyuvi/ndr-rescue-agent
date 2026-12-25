@@ -39,13 +39,13 @@ class Tms:
 
 class Cache:
     def __init__(self) -> None:
-        self.rows: dict[str, PincodeHit] = {}
+        self.rows: dict[tuple[str, str], PincodeHit] = {}
 
-    async def get(self, tx, pincode):
-        return self.rows.get(pincode)
+    async def get(self, tx, tenant_ref, pincode):
+        return self.rows.get((tenant_ref, pincode))
 
-    async def put(self, tx, pincode, valid, serviceable):
-        self.rows[pincode] = PincodeHit(pincode, valid, serviceable)
+    async def put(self, tx, tenant_ref, pincode, valid, serviceable):
+        self.rows[(tenant_ref, pincode)] = PincodeHit(pincode, valid, serviceable)
 
 
 class Db:
@@ -56,8 +56,10 @@ class Db:
 
 @pytest.fixture
 def run(clock):
-    async def call(raw, tms, cache):
-        return await check_pincode(raw, tms=tms, cache=cache, db=Db(), deadline=Deadline.after(clock, 5))
+    async def call(raw, tms, cache, tenant_ref="t-own"):
+        return await check_pincode(
+            raw, tenant_ref=tenant_ref, tms=tms, cache=cache, db=Db(), deadline=Deadline.after(clock, 5)
+        )
 
     return call
 
@@ -85,6 +87,15 @@ async def test_answers_are_mapped_and_cached(run, answer, expected):
     assert await run("४११ ०२१", tms, cache) == expected
     assert await run("411021", tms, cache) == expected
     assert tms.calls == ["411021"]
+
+
+async def test_the_cache_is_per_tenant(run):  # domain-1: serviceability may differ between keys
+    cache = Cache()
+    assert await run("411021", Tms((True, True)), cache, tenant_ref="t-a") == Serviceable("411021")
+    other = Tms((True, False))
+    assert await run("411021", other, cache, tenant_ref="t-b") == NotServiceable("411021")
+    assert other.calls == ["411021"]
+    assert await run("411021", Tms(), cache, tenant_ref="t-a") == Serviceable("411021")
 
 
 @pytest.mark.parametrize(

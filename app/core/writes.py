@@ -9,7 +9,7 @@ from typing import Literal
 
 from app.core.enums import Action, WriteStatus
 
-RefusalReason = Literal["ALREADY_BOOKED", "AFTER_RTO", "DUPLICATE", "NOT_ALLOWED"]
+RefusalReason = Literal["ALREADY_BOOKED", "AFTER_RTO", "DUPLICATE", "NOT_ALLOWED", "REATTEMPT_PENDING"]
 
 
 @dataclass(frozen=True)

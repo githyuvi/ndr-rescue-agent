@@ -7,7 +7,7 @@ Implements HLD §2.6 (write lifecycle), §3.4 (F4: ledger rules L1–L5, executi
 The result types live in `app/core/writes.py`, so that the pure decision code can read them without importing write-back.
 
 ```python
-RefusalReason = Literal["ALREADY_BOOKED","AFTER_RTO","DUPLICATE","NOT_ALLOWED"]
+RefusalReason = Literal["ALREADY_BOOKED","AFTER_RTO","DUPLICATE","NOT_ALLOWED","REATTEMPT_PENDING"]
 
 @dataclass(frozen=True)
 class WriteHandle:
@@ -98,11 +98,14 @@ request(tx, conv, action, payload, source, user_id):
            inserted: timeline WRITE_REQUESTED {write_id, action, source, payload_hash}; return WriteHandle
   return Refused("DUPLICATE") (after timeline WRITE_REFUSED)
 
-ledger.evaluate(rows, ndr_id, action, h, shipment_status):
+ledger.evaluate(rows, ndr_id, action, h, shipment_status, source):
   # L3: after RTO, only opt-out (SD-19, SD-20)
   if action != OPT_OUT and (shipment_status == 'RTO_CONFIRMED'
                             or any row action = RTO with status in (confirmed, reconciled)):
       return Refused("AFTER_RTO")
+  # L6: no desk RTO while a re-attempt of the shipment is pending or sent; a booked one allows it (SD-53)
+  if action == RTO and source == 'human' and any row action = REATTEMPT with status in (pending, sent):
+      return Refused("REATTEMPT_PENDING")
   same = rows for this NDR and action with status in (pending, sent, confirmed, reconciled)
   # L2: a booked re-attempt is final (SD-13, SD-24)
   if action == REATTEMPT and some row of same is confirmed or reconciled:
@@ -170,7 +173,7 @@ The endpoint per action: `reattempt` → `reattempt`, `address` → `update_addr
 - Lock the shipment (the same lock order as `request`). Set the final status, `settled_at`, `reject_code`, `replayed`, and clear `next_retry_at`. If the row was already final, return its stored result and do nothing else.
 - Timeline `WRITE_CONFIRMED` (or `WRITE_REPLAYED` when replayed), `WRITE_RECONCILED`, `WRITE_REJECTED` or `WRITE_FAILED`, with `{write_id, action, code?}`.
 - `shipment.last_status` from the response snapshot, when there is one. The reconciler also stores the status it reads.
-- An applied (confirmed or reconciled) `reattempt` or `rto` marks the NDR closed (03 §3.8). An applied `reattempt`, `address` or `payment_mode` sets `handled_by_us = true` (SD-10).
+- An applied (confirmed or reconciled) `reattempt` or `rto` marks the NDR closed (03 §3.8). An applied `reattempt`, `address` or `payment_mode` sets `handled_by_us = true` (SD-10); closing the conversation sets it too (SD-55).
 - The alert named by the caller (`tms_write_client_error`, `writes_failed`), and `tms_validation_mismatch` for a `BAD_DATE` or `BAD_SLOT` rejection, because our own checks had accepted the date.
 - `NOTIFY write.updated` with the status.
 - For a write on our own key: enqueue `write_settled` (dedupe `write_settled:<write_id>`), due now for a background write, or 90 s later for an inline one. An inline caller applies its own result well within that, and the job (which finds the conversation no longer `WRITING`) does nothing; if the caller died, the job applies the result (05 §3.10).
