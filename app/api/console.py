@@ -566,7 +566,7 @@ def console_router(
     router = APIRouter(prefix="/api", dependencies=[Depends(check_origin), Depends(auth.require_ops)])
     signed_in = Annotated[OpsUser, Depends(auth.require_ops)]
 
-    @router.get("/conversations")
+    @router.get("/conversations", tags=["Conversations"])
     async def conversations(
         state: State | None = None,
         outcome: Outcome | None = None,
@@ -597,11 +597,11 @@ def console_router(
         )
         return await service.list_conversations(where, cursor, limit)
 
-    @router.get("/conversations/{conversation_id}")
+    @router.get("/conversations/{conversation_id}", tags=["Conversations"])
     async def conversation(conversation_id: str) -> ConversationDetail:
         return await service.detail(conversation_id)
 
-    @router.get("/shipments/{awb}/timeline")
+    @router.get("/shipments/{awb}/timeline", tags=["Shipments"])
     async def timeline(
         awb: str,
         cursor: str | None = None,
@@ -609,11 +609,11 @@ def console_router(
     ) -> TimelinePage:
         return await service.timeline(awb, cursor, limit)
 
-    @router.get("/alerts")
+    @router.get("/alerts", tags=["Alerts"])
     async def alerts() -> list[AlertView]:
         return await service.alerts()
 
-    @router.post("/conversations/{conversation_id}/takeover")
+    @router.post("/conversations/{conversation_id}/takeover", tags=["Conversations"])
     async def takeover(
         conversation_id: str,
         user: signed_in,
@@ -621,21 +621,21 @@ def console_router(
     ) -> ModeView:
         return await service.takeover(conversation_id, user, parse_if_match(if_match))
 
-    @router.post("/conversations/{conversation_id}/handback")
+    @router.post("/conversations/{conversation_id}/handback", tags=["Conversations"])
     async def handback(conversation_id: str, user: signed_in) -> ModeView:
         return await service.handback(conversation_id, user)
 
-    @router.post("/conversations/{conversation_id}/messages", status_code=201)
+    @router.post("/conversations/{conversation_id}/messages", tags=["Conversations"], status_code=201)
     async def message(conversation_id: str, body: DeskMessage, user: signed_in) -> MessageView:
         return await service.send_message(conversation_id, user, body.text)
 
-    @router.post("/conversations/{conversation_id}/actions", status_code=202)
+    @router.post("/conversations/{conversation_id}/actions", tags=["Conversations"], status_code=202)
     async def action(
         conversation_id: str, body: DeskActionRequest, user: signed_in
     ) -> WriteAccepted:
         return await service.action(conversation_id, user, body)
 
-    @router.post("/conversations/{conversation_id}/ops-resolved")
+    @router.post("/conversations/{conversation_id}/ops-resolved", tags=["Conversations"])
     async def ops_resolved(
         conversation_id: str, body: OpsResolvedRequest, user: signed_in
     ) -> Response:

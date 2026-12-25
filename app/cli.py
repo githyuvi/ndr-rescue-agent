@@ -36,17 +36,16 @@ async def _seed_brands() -> None:
     print(f"brands: added {added}" if added else "brands: up to date")
 
 
-# Demo-only logins, published in the README. They are never created in production.
+# Demo-only logins, published in the README. The hackathon needs them in production too (SD-50).
+DESK_USERNAMES = ("demo_desk", "demo_desk2", "demo_desk3", "demo_desk4", "demo_desk5")
 DEMO_USERS = (
-    ("demo_desk", "demo-desk-only-not-secret", "desk"),
+    *((username, "demo-desk-only-not-secret", "desk") for username in DESK_USERNAMES),
     ("demo_lead", "demo-lead-only-not-secret", "ops_lead"),
 )
 
 
 async def _seed_demo_users() -> None:
     settings = load_settings()
-    if settings.app_env == "production":
-        raise ConfigError("seed-demo-users does not run when APP_ENV is production")
     db = await Database.connect(settings.require("database_url"))
     try:
         async with db.tx() as tx:

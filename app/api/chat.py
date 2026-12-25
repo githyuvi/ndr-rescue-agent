@@ -179,7 +179,7 @@ def chat_router(
 ) -> APIRouter:
     """Cross-site requests are stopped by the SameSite=Strict cookie: no origin check here (§3.3)."""
     service = ChatService(db, settings, crypto, clock, inbound)
-    router = APIRouter(prefix="/api/chat")
+    router = APIRouter(prefix="/api/chat", tags=["Chat"])
     cookie = {"httponly": True, "secure": True, "samesite": "strict", "path": "/"}
 
     async def customer(request: Request) -> CustomerSessionRow:

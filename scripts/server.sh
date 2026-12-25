@@ -66,14 +66,16 @@ status_one() {
 
 print_links() {
   # Addresses come from the app's own settings, so WEB_HOST and WEB_PORT in .env are honoured.
-  local base
+  local base env
   base="$("$PYTHON" -c 'from app.config import load_settings
 s = load_settings()
 host = "127.0.0.1" if s.web_host == "0.0.0.0" else s.web_host
-print(f"http://{host}:{s.web_port}")' 2>/dev/null)" || return 0
+print(f"http://{host}:{s.web_port}", s.app_env)' 2>/dev/null)" || return 0
+  read -r base env <<<"$base"
   printf '\n  Customer chat  %s/chat\n' "$base"
   printf '  Ops console    %s/console\n' "$base"
   printf '  API            %s/api  (health: %s/healthz)\n' "$base" "$base"
+  if [ "$env" = development ]; then printf '  API docs       %s/docs\n' "$base"; fi
 }
 
 action="${1:-}"

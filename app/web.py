@@ -107,7 +107,12 @@ def build(
             inbound=inbound,
             rules=rules,
         )
-    app = create_app(db, eval_service=service, frontend_dist=settings.frontend_dist)
+    app = create_app(
+        db,
+        eval_service=service,
+        frontend_dist=settings.frontend_dist,
+        api_docs=settings.app_env == "development",
+    )
     auth = OpsAuth(db, clock)
     hubs = SseHubs(db)
     for router in (

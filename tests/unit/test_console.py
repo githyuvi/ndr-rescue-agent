@@ -11,8 +11,7 @@ from app.api.auth import OpsAuth, auth_router, hash_password, password_matches
 from app.api.brands import brands_router
 from app.api.console import BadCursor, IfMatchRequired, decode_cursor, encode_cursor, parse_if_match
 from app.api.errors import BadRequest, add_error_handlers
-from app.cli import DEMO_USERS, _seed_demo_users
-from app.core.errors import ConfigError
+from app.cli import DEMO_USERS
 from app.db.repos.access import UserRow
 
 PASSWORD = "demo-only-unit-password"
@@ -159,10 +158,5 @@ def test_if_match() -> None:
 def test_demo_passwords_hash_with_argon2id() -> None:
     assert HASH.startswith("$argon2id$") and password_matches(HASH, PASSWORD)
     assert not password_matches("not-a-hash", PASSWORD)
-    assert [(u[0], u[2]) for u in DEMO_USERS] == [("demo_desk", "desk"), ("demo_lead", "ops_lead")]
-
-
-async def test_demo_users_are_refused_in_production(monkeypatch) -> None:
-    monkeypatch.setenv("APP_ENV", "production")
-    with pytest.raises(ConfigError):
-        await _seed_demo_users()
+    assert [u[2] for u in DEMO_USERS] == ["desk"] * 5 + ["ops_lead"]
+    assert len({u[0] for u in DEMO_USERS}) == 6

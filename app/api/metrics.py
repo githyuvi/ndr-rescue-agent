@@ -162,7 +162,7 @@ class MetricsService:
 
 def metrics_router(db: Database, clock: Clock, require_ops: RequireOps) -> APIRouter:
     service = MetricsService(db, clock)
-    router = APIRouter(dependencies=[Depends(require_ops)])
+    router = APIRouter(tags=["Metrics"], dependencies=[Depends(require_ops)])
 
     @router.get("/api/metrics")
     async def metrics(
