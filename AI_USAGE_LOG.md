@@ -749,6 +749,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - `setup.sh` now checks and installs prerequisites and asks for unset keys (`env_setup.py --ask`); Intel Mac PostgreSQL path added to `common.sh`
 - Rewrote README Setup with the two paths, removed the Docker note, added a unit test
+- Artifacts: PR #15
 
 ### AI Decisions / Recommendations
 
