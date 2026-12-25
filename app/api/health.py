@@ -10,7 +10,7 @@ from app.db.repos.ops import HeartbeatRepo
 
 
 def health_router(db: Database) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(tags=["Health"])
 
     @router.get("/healthz")
     async def healthz() -> dict[str, str]:

@@ -282,9 +282,10 @@ flowchart LR
 - **PII:** masked before LLM calls and logs (§5.3). Sensitive fields encrypted at rest. Phone numbers looked up by hash.
 - **Opt-out:** a permanent suppression list checked by the outbound gate on every message, whether from the agent, a reminder or a human. It is enforced in code, not in the prompt. It takes effect at once, even if the TMS opt-out write fails and is still being retried.
 - **No false promises:** prompt rules, templates that cannot make promises, and an output guardrail on every LLM-shaped reply (refund, discount and free-delivery terms in all four languages). When it trips, a safe template goes out instead.
-- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts are fake and labelled demo-only in the README. An ops lead can also release another user's takeover and edit brand config (SD-24).  Customers sign in to the web chat with their phone number only (SD-16, hackathon only).
+- **Access:** the ops console requires login, with two roles (desk, ops lead). Demo accounts (five desk, one ops lead) are fake, labelled demo-only in the README, and seeded in production too for the hackathon (SD-50). An ops lead can also release another user's takeover and edit brand config (SD-24).  Customers sign in to the web chat with their phone number only (SD-16, hackathon only).
 - **Who can see a chat:** whoever signs in with the customer's phone number. Nothing is sent to any phone, so the earlier allow-list of demo numbers is no longer needed (SD-28 no longer applies).
 - **Eval hooks:** off unless the env flag is on. When on, they act only on the caller's own sandbox tenant through the key the caller supplies.
+- **API docs:** `/docs` and `/openapi.json` are served only when `APP_ENV=development` (the default). Deployments must set `production`.
 - **Transport:** HTTPS everywhere, handled by the hosting platform.
 
 ---

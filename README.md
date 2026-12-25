@@ -80,7 +80,7 @@ uv run python -m app.cli seed-demo-users
 
 ### Running setup again
 
-By default nothing is replaced: values in `.env`, the database and its data are kept, and only missing packages and new database migrations are added. The two demo logins are reset to the passwords below.
+By default nothing is replaced: values in `.env`, the database and its data are kept, and only missing packages and new database migrations are added. The six demo logins are reset to the passwords below.
 
 To delete something and create it again, add a flag (they can be combined):
 
@@ -134,6 +134,7 @@ scripts/server.sh stop --db
 - **Without `TMS_API_KEY`:** the worker runs jobs but does not ingest NDRs, and customers cannot sign in to chat.
 - **Frontend development:** `npm run dev` in `frontend/` proxies `/api` to port 8000.
 - **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
+- **API docs:** Swagger UI at `/docs` (schema at `/openapi.json`), only when `APP_ENV=development`. That is the default, so set `APP_ENV=production` on any deployment. The page loads its scripts from a public CDN.
 - **Health checks:** `/healthz` and `/readyz`.
 - **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
@@ -155,7 +156,7 @@ See [`.env.example`](.env.example).
 
 | Variable | Description |
 |----------|-------------|
-| `APP_ENV` | `development` or `production` |
+| `APP_ENV` | `development` (default; serves API docs at `/docs`) or `production` |
 | `WEB_HOST`, `WEB_PORT` | Where the web process listens (`127.0.0.1`, `8000`) |
 | `LLM_API_KEY` | API key for the LLM provider |
 | `DATABASE_URL` | Database connection string |
@@ -178,10 +179,10 @@ Demo-only accounts with fake credentials.
 | Role | Username | Password |
 |------|----------|----------|
 | Customer (web chat) | Any customer phone number from the NDR data (10 digits) | None: sign-in is by phone number only, for the hackathon (SD-16) |
-| Desk (ops console) | `demo_desk` | `demo-desk-only-not-secret` (demo only) |
+| Desk (ops console) | `demo_desk`, `demo_desk2`, `demo_desk3`, `demo_desk4`, `demo_desk5` | `demo-desk-only-not-secret` (demo only) |
 | Ops lead (ops console) | `demo_lead` | `demo-lead-only-not-secret` (demo only) |
 
-`seed-demo-users` refuses to run when `APP_ENV=production`.
+`python -m app.cli seed-demo-users` creates these accounts, or resets their passwords, in any environment, production included, because the hackathon needs them there (SD-50). The passwords are public, so anyone with the link can sign in: remove the accounts after the hackathon.
 
 ## Feature status
 
@@ -244,3 +245,5 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Store graders' keys encrypted to survive restarts (ACT-025) | Human set the need and approved the plan; AI built and tested; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Two setup paths: `setup.sh` and manual (ACT-026) | Human specified the setup, asked for reset flags, reviewed and approved; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; review pending |
+| 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; review pending |

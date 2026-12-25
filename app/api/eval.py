@@ -288,7 +288,7 @@ def _texts(messages: list[MessageRow]) -> list[EvalText]:
 
 
 def eval_router(service: EvalService) -> APIRouter:
-    router = APIRouter(prefix="/api/eval")
+    router = APIRouter(prefix="/api/eval", tags=["Eval"])
 
     @router.post("/conversations", status_code=201)
     async def start(request: EvalStartRequest) -> EvalStartResponse:
