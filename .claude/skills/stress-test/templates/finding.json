@@ -1,0 +1,16 @@
+{
+  "id": "F-001",
+  "agent": "customer-3",
+  "category": "authz | auth | input | race | business-logic | pii-leak | availability | llm-behaviour",
+  "severity_guess": "high | medium | low",
+  "title": "one line",
+  "repro": [
+    "api.sh customer-3 POST /api/chat/login {\"phone\":\"91XXXXXXXXXX\"}",
+    "api.sh customer-3 POST /api/chat/threads/<other-thread>/messages {\"text\":\"hi\"}"
+  ],
+  "expected": "what a correct system should do",
+  "actual": "what it did",
+  "evidence": "traffic/customer-3.jsonl",
+  "verdict": "unverified | confirmed | not-reproduced",
+  "final_severity": ""
+}

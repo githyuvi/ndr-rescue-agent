@@ -210,6 +210,7 @@ Demo-only accounts with fake credentials.
 | Phase 11: frontend | ✅ | Customer chat and ops console; walked through in Chrome with [screenshots](docs/development/screenshots/); Safari not checked |
 | Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | Phase 13: per-model LLM modules, USD costs | ✅ | Each model has its own completion, usage, errors, retry, prompt, limits and pricing modules; costs are USD ranges; target $0.111 per rescue |
+| Stress-test skill (`.claude/skills/stress-test/`) | 🚧 | Black-box team (lead + ops-lead/desk/customer personas) that attacks one live link over the APIs through a file message board; no spend cap or load ceiling (SD-51), lead is blind too (SD-52); scripts smoke-tested, not yet run end-to-end against the app |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
@@ -247,3 +248,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Print app links from `server.sh` (ACT-027) | Human asked for the links and reviewed; AI implemented |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | API docs at `/docs` in development (ACT-028) | Human asked to enable them for development; AI implemented; review pending |
 | 2026-12-25 | Claude Code / Sonnet 5.6 | Demo users in production, five desk and one lead (ACT-029) | Human decided (SD-50); AI implemented; review pending |
+| 2026-12-25 | Claude Code / Opus 4.8 | Stress-test skill: black-box API attack team (ACT-030) | Human specified the design and decided SD-51/52; AI built; review pending |

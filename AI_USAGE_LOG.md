@@ -862,3 +862,37 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** Pending
+
+## ACT-030: Stress-test skill (black-box API attack team)
+
+- **Date:** 2026-12-25
+- **Tool:** Claude Code
+- **Model:** Opus 4.8
+
+- **Activity Type:** Design | Implementation
+
+### Human Direction
+
+- Design a stress-test system that takes one live link and tries to break it: a reasoning-model lead directing three cheap subagent personas (ops lead, ops desk, customer), coordinating through a shared message board, acting as users over the APIs only, knowing nothing of the code
+- Customer phone numbers are discovered on the fly; each new unique number is a new customer
+- No spend cap and no load ceiling (SD-51); the lead is black-box too (SD-52)
+
+### AI Execution
+
+- Built `.claude/skills/stress-test/`: `SKILL.md` (lead playbook: preflight, waves, authz matrix, coordinated races, compile), `bin/api.sh` (sole egress; per-agent cookie jar, Origin header, traffic log, single-target + kill-switch invariants, no throttle), `bin/board.sh` (file-per-message board: post/read/wait), `bin/guard.sh` (PreToolUse backstop keeping personas in the run dir, off git/grep/agent), and templates
+- Added three agent briefs in `.claude/agents/` (Haiku, capped turns, tools limited to Bash/Read/Write)
+- Gitignored `.stress-test/`; recorded SD-51 and SD-52; smoke-tested board and guard on macOS
+
+### AI Decisions / Recommendations
+
+- Kept two non-throttle guardrails despite "no caps": one authorized target and a hard kill switch, since they bound what is tested and let the owner stop a run
+- Recommended running the skill from a fresh session so the lead starts with no repo context
+
+### Human Decisions
+
+- No spend cap, no load ceiling (SD-51); lead is black-box like an outsider (SD-52)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** Pending

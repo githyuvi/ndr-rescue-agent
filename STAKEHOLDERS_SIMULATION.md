@@ -489,3 +489,21 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** None recorded before the decision. Note the risk of (a): anyone who reads the README can sign in to the console, including as ops lead.
 - **Decision (stakeholder reply):** Demo users are needed for the hackathon, in production too: five desk users and one ops lead (2026-12-25).
 - **Applied in:** `app/cli.py`, README test logins, ARCHITECTURE.md, LLD 10.
+
+### SD-51: Stress-test intensity — no spend cap, no load ceiling
+- **Date:** 2026-12-25. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should the stress-test team (`/stress-test` skill) run under an LLM-spend cap and a team-wide request ceiling?
+- **Context and evidence:** The team drives the live system through its HTTP APIs as real users would. Caps keep spend and load predictable, but a real stranger trying to break the deployed system respects no cap.
+- **Options:** (a) spend cap + rps ceiling; (b) no cap, no ceiling.
+- **Recommendation:** None binding; the owner chose on principle.
+- **Decision (stakeholder reply):** (b): no LLM-spend cap and no request ceiling. A real attacker would not care about caps, so the test must not either (2026-12-25). The single-target allowlist and the hard kill switch remain, because they bound which system is tested and let the owner stop a run, not how hard it is driven.
+- **Applied in:** `.claude/skills/stress-test/` (`bin/api.sh` has no per-agent or team rate limit and no spend cap; it still refuses any host but the run's target and refuses all calls once the run is stopped).
+
+### SD-52: The stress-test lead is also black-box
+- **Date:** 2026-12-25. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should the lead agent that directs the stress test know the internals (code, schema, docs), or be as blind as the subagents?
+- **Context and evidence:** An outsider attacking the deployed link knows nothing of the internal working. A lead with repo knowledge would probe unlike a real stranger and would bias the findings toward known weak spots.
+- **Options:** (a) lead reads the repo and directs from it; (b) lead is blind too, like an outsider.
+- **Recommendation:** (b).
+- **Decision (stakeholder reply):** (b): the lead knows nothing of the internal working either; it learns the system only from API responses at runtime. Run `/stress-test` from a fresh session so the lead starts with no repo context (2026-12-25).
+- **Applied in:** `.claude/skills/stress-test/SKILL.md` (lead works only from `/healthz`, `/readyz`, `/openapi.json` if served, and observed responses; the whole team's tools and a PreToolUse guard keep them off the codebase).
