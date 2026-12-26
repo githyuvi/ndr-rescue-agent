@@ -1,6 +1,6 @@
 # LLD 09: Customer channels, reply composer, guardrail and outbound gate
 
-Implements the reply composer, outbound gate and channel adapters of ARCHITECTURE.md §3, invariant I3 (only the gate calls a channel) and T19 (at-least-once delivery). Decisions applied: SD-16 (a WhatsApp-style **web chat**, no WhatsApp), SD-23 (first contact), SD-24 (desk guardrail), SD-30 (a script per language) and SD-32 (the STOP confirmation during a takeover). Code: `app/channels/` (`port.py`, `registry.py`, `inbound.py`, `webchat/`, `eval/`), `app/outbound/` (`composer.py`, `guardrail.py`, `gate.py`, `templates/`, `promise_terms.yaml`), `app/core/channels.py`, `app/core/replies.py`.
+Implements the reply composer, outbound gate and channel adapters of ARCHITECTURE.md §3, invariant I3 (only the gate calls a channel) and T19 (at-least-once delivery). Decisions applied: SD-16 (a WhatsApp-style **web chat**, no WhatsApp), SD-23 (first contact), SD-24 (desk guardrail), SD-30 (a script per language), SD-32 (the STOP confirmation during a takeover) and SD-59 to SD-62 (the general question, the off-topic close and the wrong-number notice). Code: `app/channels/` (`port.py`, `registry.py`, `inbound.py`, `webchat/`, `eval/`), `app/outbound/` (`composer.py`, `guardrail.py`, `gate.py`, `templates/`, `promise_terms.yaml`), `app/core/channels.py`, `app/core/replies.py`.
 
 **What the channel is now.** Customers use a WhatsApp-style web chat in the same frontend as the ops console (10 §3.12). A customer signs in by typing their phone number. There is no password and no verification: security is ignored on purpose, for the hackathon (SD-16). The agent never sends anything to a phone. It posts messages into the customer's **chat inbox**, and the customer's browser picks them up live over SSE.
 
@@ -74,11 +74,12 @@ On the web chat the customer chooses the thread they write in, so an inbound mes
 
 ### 1.3 Templates and composed messages
 
-`TemplateRef(key, values)` and `ReplySpec(parts, kind)` are in `app/core/replies.py` (05 §1.4). `values` hold data, not text: the composer writes dates, slots and codes in the reply language. `brand`, `item` and `ops_contact` come from the compose context.
+`TemplateRef(key, values)` and `ReplySpec(parts, kind)` are in `app/core/replies.py` (05 §1.4). `values` hold data, not text: the composer writes dates, slots, codes, items and the payment in the reply language. `brand`, `item` and `ops_contact` come from the compose context.
 
 ```python
 # app/outbound/composer.py
 TONES = ("neutral", "warm", "formal")
+MAX_ITEMS = 3; MAX_ITEM_CHARS = 60; MAX_ADDRESS_CHARS = 200     # in opener.general; the TMS sets no limit
 TEMPLATE_PARAMS: dict[str, tuple[str, ...]]   # every key the code may ask for, with its slots (below)
 
 @dataclass(frozen=True)
@@ -103,20 +104,23 @@ class Catalogue:
 
 The STOP confirmation is a `system` message, so that the gate also lets it through during a takeover (SD-32).
 
-**Template catalogue.** One file per language: `app/outbound/templates/{en,hinglish,hi,ta}.yaml`, each with `templates` and `words` (weekday and month names, and the tables `slot`, `greeting`, `day_reason`, `pincode_reason`, `missing`, `fix`). The start-up check makes sure every key in `TEMPLATE_PARAMS` exists in all 4 files with exactly its slots, every word table is complete, and every text (slots removed) is in its language's own script by the rule of 06 §3.1: English and Hinglish in Latin script, Hindi in Devanagari, Tamil in Tamil script (SD-30).
+**Template catalogue.** One file per language: `app/outbound/templates/{en,hinglish,hi,ta}.yaml`, each with `templates` and `words` (weekday and month names, and the tables `slot`, `greeting`, `day_reason`, `pincode_reason`, `missing`, `fix`, `payment`, `items`). The start-up check makes sure every key in `TEMPLATE_PARAMS` exists in all 4 files with exactly its slots, every word table is complete, and every text (slots removed) is in its language's own script by the rule of 06 §3.1: English and Hinglish in Latin script, Hindi in Devanagari, Tamil in Tamil script (SD-30).
 
 | Group | Keys | Slots |
 |---|---|---|
 | Business-started | `opener.<5 reason codes>`, `opener.reschedule`, `reminder` | greeting, brand, item |
-| Questions | `ask_day`, `ask_slot`, `ask_day_invalid`, `ask_address`, `ask_address_missing`, `offer_prepaid`, `offer_reattempt`, `offer_address`, `ask_refusal_reason`, `refusal_options` | `day_reason`, `dates`; `missing`; `options` |
+| General opener | `opener.general` (SD-59) | greeting, brand, `awb`, `items`, `address`, `payment` |
+| Questions | `ask_day`, `ask_slot`, `ask_day_invalid`, `ask_address`, `ask_address_missing`, `offer_prepaid`, `offer_reattempt`, `offer_address`, `ask_refusal_reason`, `refusal_options`, `ask_order`, `ask_what_wrong`, `ask_whose` | `day_reason`, `dates`; `missing`; `options` |
 | Validation | `bad_pincode`, `pincode_not_serviceable`, `pincode_check_retry` | `pincode_reason` |
 | Confirm-backs | `confirm_reattempt`, `confirm_address`, `confirm_prepaid`, `confirm_cancel` | `date`, `slot`; `address` |
 | Results | `booking_confirmed`, `address_updated`, `prepaid_switched`, `rto_confirmed`, `write_pending_notice` | `date`, `slot` |
-| Interrupt prefixes | `decline_discount`, `steer_back`, `clarify`, `ask_text_only` | — |
-| Closings | `stop_confirm`, `abuse_close`, `handover_notice`, `booking_stands`, `rto_override` (SD-53) | `ops_contact` (not `stop_confirm`) |
+| Interrupt prefixes | `decline_discount`, `steer_back`, `no_clear_reason`, `clarify`, `ask_text_only` | — |
+| Closings | `stop_confirm`, `abuse_close`, `off_topic_close` (SD-61), `handover_notice`, `wrong_number_notice` (SD-62), `booking_stands`, `rto_override` (SD-53) | `ops_contact` (not `stop_confirm` and `wrong_number_notice`) |
 | System | `fallback_safe` | — |
 
-`opener.reschedule` is used when the brand does not allow the reason's own fix (05 §3.1). Tone changes only the greeting (`Hello!`, `Hi there!`, `Dear customer,` in English): one wording per template to review. No template may promise a refund, discount, free delivery or waiver [Req], or a time for a call. Tests enforce this (§6). No outside approval is needed, because there are no Meta templates (SD-29).
+`opener.reschedule` is used when the brand does not allow the reason's own fix (05 §3.1). `opener.general` is used when nobody could tell why the delivery failed (SD-59): it states no cause, and shows the order number, items, address and payment on separate lines. It may reach a stranger, so the caller passes the address without the house number (`address_hint`, 07 §3.2). `wrong_number_notice` goes to a stranger too: it thanks them and promises no contact.
+
+Tone changes only the greeting (`Hello!`, `Hi there!`, `Dear customer,` in English): one wording per template to review. No template may promise a refund, discount, free delivery or waiver [Req], or a time for a call. Tests enforce this (§6). No outside approval is needed, because there are no Meta templates (SD-29).
 
 ## 2. Method signatures
 
@@ -184,7 +188,11 @@ compose(spec, language, tone, ctx):
                  greeting, slot, day_reason, pincode_reason → the language's word table
                  date → "Sat, 26 Dec" in the language's names; dates → joined with "; "
                  missing → joined with ", "; options → one "• <fix>" line each
-                 address → format_address(proposal, language) (07 §3.2)
+                 address → format_address(proposal, language) (07 §3.2); a string is cut to 200 characters
+                 items (name, qty) → "Kurta × 1, Socks × 2": at most 3, names cut to 60 characters,
+                       then the language's "+2 more"; "—" when there are none
+                 payment (mode, amount) → COD: the word for cash on delivery, and ", ₹399" when the
+                       amount is known; any other mode: the word for online payment
       parts.append(template.format_map(values))       # a missing value or unknown key raises: a bug
   body = "\n\n".join(parts)
   g = guardrail.check(body, language, reviewed_template = True, max_chars = ctx.max_text_chars)
@@ -257,7 +265,7 @@ The gate is the only module that calls a provider's `send` (an import rule, READ
 
 **Inbound.** The chat API (10 §3.5) calls `InboundRouter.accept` (§3.5). Replies come back through the job, the gate and SSE, normally in a few seconds (Arch §9.1).
 
-**What the customer sees.** Every web chat conversation of their contact on our own TMS tenant, in any state, newest first (by the last visible message, or the conversation's creation when nothing is visible yet), one thread per order (brand and item), each with an unread count. Inside a thread: messages with `direction = in`, and outbound messages whose delivery is `sent`, `delivered` or `read`. Messages that are `queued`, `blocked` or `failed` are never shown. Eval conversations belong to the graders' tenants and don't appear in the web chat.
+**What the customer sees.** The web chat conversations of their contact on our own TMS tenant, in any state, newest first (by the last visible message, or the conversation's creation when nothing is visible yet), one thread per order (brand and item), each with an unread count. A conversation that ended or went to the desk before we wrote anything, such as one with a reason the customer can't fix (SD-60), is not listed: an empty thread would look as if an answer were coming. It appears once the desk writes in it. The customer can write in every thread they see, closed ones included. Inside a thread: messages with `direction = in`, and outbound messages whose delivery is `sent`, `delivered` or `read`. Messages that are `queued`, `blocked` or `failed` are never shown. Eval conversations belong to the graders' tenants and don't appear in the web chat.
 
 ### 3.5 Inbound
 
@@ -303,7 +311,7 @@ Nothing in the conversation engine, the composer or the gate changes.
 | Database down during send | Exception | Message stays `queued`. The stale-message sweep gives it a `send_message` job (04 §3.5). | A delayed reply |
 | Provider error | `ChannelError` | Retryable: `Deferred`, retried by `send_message`; after 3 dead rounds the message is `failed` (04 §3.5). Otherwise `failed` at once. | A delayed reply, or the desk sees a failed message |
 | A client message id reused in another thread | Dedupe hit with another conversation | 400 `BAD_REQUEST` | The client sends a new id |
-| Customer writes to a closed thread | State `CLOSED` | Stored. Only STOP, or a change request after a rescue, has an effect (05 §3.7, D11). | Usually no reply |
+| Customer writes to a closed thread | State `CLOSED` | Stored, and handled as a turn. STOP, a change request after a rescue (05 §3.7, D11) and, after an off-topic close, a message about the delivery (SD-63) have an effect. | Otherwise no reply |
 | Guardrail blocks an agent template | Composer | `fallback_safe` text, timeline `GUARDRAIL_TRIPPED`, alert `guardrail_template_block` | The customer gets a safe generic message |
 | Guardrail blocks a desk message | Guardrail in the console API (10 §3.4) | 422 `GUARDRAIL_BLOCKED` with the term; nothing is stored | The desk user rephrases |
 | A template, word or slot is missing or in the wrong script; the promise list is missing | Start-up check (`ConfigError`) | Start-up fails | Deploy fails visibly |
@@ -328,11 +336,11 @@ Nothing in the conversation engine, the composer or the gate changes.
 - A retryable send error is retried by the send job; the sweep gives a forgotten message a job.
 
 **Composer and guardrail** (`tests/unit/test_templates.py`)
-- Every template renders in every language; each language is in its own script; every reason renders; values are written in the reply language; tone changes the greeting and parts are joined; every reason code has an opener; the STOP confirmation row is a `system` message.
+- Every template renders in every language; each language is in its own script; every reason renders; values are written in the reply language, items and payment included; the general opener is one fact a line and still goes out with very long values; tone changes the greeting and parts are joined; every reason code has an opener; the STOP confirmation row is a `system` message.
 - A missing value is a bug; a blocked template falls back.
-- No template contains a promise, or promises a time for a call; desk promises are blocked in each language; ordinary desk text passes; placeholders and length.
+- No template contains a promise, or promises a time for a call; the wrong-number notice promises no contact; desk promises are blocked in each language; ordinary desk text passes; placeholders and length.
 - The words a confirm-back asks for are understood by the yes and no lexicons.
 - Start-up fails on a bad catalogue or without a language file; the wording review list is complete.
 
 **Web chat** (`tests/integration/test_chat_api.py`, 10 §6)
-- The thread from opener to reply and read; blocked and queued messages stay hidden; one customer cannot reach another's thread; events reach only the owning customer.
+- The thread from opener to reply and read; blocked and queued messages stay hidden; a conversation handed over without a message is not a thread; a customer can write in a closed thread; one customer cannot reach another's thread; events reach only the owning customer.

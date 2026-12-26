@@ -13,9 +13,11 @@ from typing import Any
 from app.conversation.flows import FIRST_QUESTION, FIX_FLOW, OFFER, OUTCOME, RESCUED
 from app.conversation.types import (
     MAX_TRIES,
+    OFF_TOPIC,
     Abuse,
     AddressGiven,
     AddressOk,
+    AskWhy,
     CallbackRequest,
     Cancel,
     CancelProposal,
@@ -26,12 +28,14 @@ from app.conversation.types import (
     NonText,
     Observation,
     OffTopic,
+    OtherRequest,
     PrepaidAccept,
     PrepaidDecline,
     PrepaidProposal,
     Question,
     Reason,
     ReattemptProposal,
+    Redeliver,
     Schedule,
     SettledWrite,
     Sig,
@@ -39,6 +43,7 @@ from app.conversation.types import (
     TurnContext,
     Unclear,
     WriteRequest,
+    WrongNumber,
     Yes,
 )
 from app.core.enums import (
@@ -47,11 +52,12 @@ from app.core.enums import (
     Flow,
     HandoverReason,
     Outcome,
+    ReasonCode,
     Slot,
     State,
     TimelineType,
 )
-from app.core.records import ConversationChanges, StopPlan, TimelineSpec
+from app.core.records import ConversationChanges, ConversationRow, StopPlan, TimelineSpec
 from app.core.replies import ReplyKind, ReplySpec, TemplateRef
 from app.core.writes import Confirmed, Failed, Pending, Reconciled, RefusalReason, Rejected, WriteResult
 from app.domain.address import AddressProposal
@@ -72,6 +78,7 @@ from app.understanding.schema import Intent
 from app.understanding.schema import RefusalReason as Why
 
 MIN_CONFIDENCE = 0.5
+MAX_OFF_TOPIC = 3  # in a row (SD-61)
 
 
 class NoTransition(Exception):
@@ -132,6 +139,12 @@ def classify(obs: Observation) -> Sig:
             return Discount()
         case Intent.CHANGE_BOOKING:
             return ChangeBooking()
+        case Intent.WRONG_NUMBER:
+            return WrongNumber()
+        case Intent.ASK_WHY:
+            return AskWhy()
+        case Intent.OTHER_REQUEST:
+            return OtherRequest()
         case Intent.OFF_TOPIC:
             return OffTopic()
         case Intent.CONFIRM_YES:
@@ -140,7 +153,7 @@ def classify(obs: Observation) -> Sig:
             return No()
         case Intent.SCHEDULE:
             day, slot = _said_when(obs)
-            return Schedule(day, slot) if day or slot else Unclear()
+            return Schedule(day, slot) if day or slot else Redeliver()
         case Intent.ACCEPT_PREPAID:
             return PrepaidAccept()
         case Intent.DECLINE_PREPAID:
@@ -151,6 +164,20 @@ def classify(obs: Observation) -> Sig:
 
 
 # ---------------------------------------------------------------------------------------- the builder
+
+
+_WITH_CONTACT = ("abuse_close", "off_topic_close", "handover_notice", "booking_stands", "rto_override")
+
+
+def left_with_ops(conv: ConversationRow) -> bool:
+    """SD-63: handed over for a reason that only ops can settle, so the agent never speaks again.
+
+    A wrong number stays wrong whatever the desk does next. A parcel that could not be delivered at
+    all becomes an ordinary order again once the desk has closed the conversation with a booking.
+    """
+    if conv.outcome_reason == HandoverReason.WRONG_NUMBER.value:
+        return True
+    return conv.outcome_reason == HandoverReason.NOT_FIXABLE.value and conv.state is not State.CLOSED
 
 
 class _Turn:
@@ -182,7 +209,7 @@ class _Turn:
         self.timeline.append(TimelineSpec(type, details or None))
 
     def say(self, key: str, **values: Any) -> None:
-        if key in ("abuse_close", "handover_notice", "booking_stands", "rto_override"):
+        if key in _WITH_CONTACT:
             values.setdefault("ops_contact", self.ctx.brand.ops_contact)
         self.parts.append(TemplateRef(key, values))
 
@@ -241,12 +268,27 @@ class _Turn:
             case Question.REASON:
                 self.say("ask_refusal_reason")
             case Question.OPTIONS:
-                self.say("refusal_options", options=self._options())
+                self.say("refusal_options", options=(*self.fixes(), "cancel"))
+            case Question.ORDER:
+                self.say("ask_order")
+            case Question.WHAT_WRONG:
+                self.say("ask_what_wrong")
+            case Question.WHOSE:
+                self.say("ask_whose")
             case Question.CONFIRM:
                 self._confirm_template()
 
-    def _options(self) -> tuple[str, ...]:
-        return (*(f for f in ("reattempt", "address", "prepaid") if self.allowed(f)), "cancel")
+    def can_prepay(self) -> bool:
+        return self.allowed("prepaid") and self.ctx.ndr.payment_mode == "COD"
+
+    def fixes(self) -> tuple[str, ...]:
+        """What this order and its brand allow."""
+        possible = {
+            "reattempt": self.allowed("reattempt"),
+            "address": self.allowed("address"),
+            "prepaid": self.can_prepay(),
+        }
+        return tuple(fix for fix, allowed in possible.items() if allowed)
 
     def _confirm_template(self) -> None:
         match self.draft.proposal:
@@ -278,6 +320,15 @@ class _Turn:
         self.handover(HandoverReason.TRIES_EXHAUSTED)
         return True
 
+    def ask_current(self, prefix: str) -> None:
+        """Ask again without counting a try."""
+        question = self.current_question()
+        self.say(prefix)
+        if question is Question.CONFIRM:
+            self._confirm_template()
+        else:
+            self.ask(question)
+
     def ask_again(self, *prefix: str) -> None:
         question = self.current_question()
         for key in prefix:
@@ -293,21 +344,26 @@ class _Turn:
     # --- ending ---
 
     def handover(self, reason: HandoverReason) -> None:
+        conv = self.ctx.conv
         self.set(
             state=State.HANDED_OVER,
             outcome=Outcome.HANDED_OVER,
-            outcome_reason=reason.value,
+            # a desk write that failed must not let the agent back in (SD-63)
+            outcome_reason=conv.outcome_reason if left_with_ops(conv) else reason.value,
             needs_ops=True,
             needs_ops_reason=reason.value,
         )
         self.event(TimelineType.HANDED_OVER, reason=reason.value)
-        if reason is HandoverReason.NO_REPLY:
+        if reason in (HandoverReason.NO_REPLY, HandoverReason.NOT_FIXABLE):
             return
         self.kind = "handover"
-        if reason is HandoverReason.CHANGE_REQUEST:
-            self.say("booking_stands")
-        else:
-            self.say("handover_notice")
+        match reason:
+            case HandoverReason.CHANGE_REQUEST:
+                self.say("booking_stands")
+            case HandoverReason.WRONG_NUMBER:
+                self.say("wrong_number_notice")
+            case _:
+                self.say("handover_notice")
 
     def close(self, outcome: Outcome, *, reason: str | None = None) -> None:
         self.set(state=State.CLOSED, outcome=outcome, resolved_at=self.ctx.now)
@@ -343,7 +399,7 @@ class _Turn:
         candidates = ["reattempt"]
         if ndr.payment_mode == "COD":
             candidates.append("prepaid")
-        if ndr.reason_code.value == "ADDRESS_ISSUE":
+        if ndr.reason_code in (ReasonCode.ADDRESS_ISSUE, None):  # unknown: it may be the address
             candidates.append("address")
         for fix in candidates:
             if self.allowed(fix) and fix not in self.declined:
@@ -359,6 +415,14 @@ class _Turn:
 # ------------------------------------------------------------------------------------------- decide
 
 
+def not_fixable_decision(ctx: TurnContext) -> Decision:
+    """First contact for a reason the customer cannot fix: straight to ops, without a message (SD-60)."""
+    t = _Turn(ctx)
+    t.switch(Flow.GENERAL)  # no flow of a fix fits
+    t.handover(HandoverReason.NOT_FIXABLE)
+    return t.done()
+
+
 def stop_decision(ctx: TurnContext) -> Decision:
     """STOP opts out, confirms once, and writes nothing else (SD-41)."""
     conv = ctx.conv
@@ -368,7 +432,13 @@ def stop_decision(ctx: TurnContext) -> Decision:
     t = _Turn(ctx)
     pending = [a for a in Action if a is not Action.OPT_OUT and ctx.writes.active(a)]
     awaiting = [ctx.writes.by_action[a].id for a in pending]
-    t.set(state=State.STOPPING, stop_plan=StopPlan(created_at=ctx.now, awaiting=awaiting))
+    if ctx.superseded:
+        # Only one conversation of an NDR can be active, so this one cannot run the STOP plan. We stop
+        # writing to the contact at once, and the desk makes the TMS opt-out.
+        t.set(outcome=Outcome.OPTED_OUT)
+        t.needs_ops("stop_opt_out_failed")
+    else:
+        t.set(state=State.STOPPING, stop_plan=StopPlan(created_at=ctx.now, awaiting=awaiting))
     t.update(proposal=None)
     t.suppress = True
     t.kind = "stop_confirm"
@@ -384,6 +454,8 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
         return stop_decision(ctx)
     if state is State.NEW:  # nothing has been said to the customer yet
         return Decision()
+    if left_with_ops(ctx.conv):
+        return _flag_abuse(ctx).done() if isinstance(sig, Abuse) else Decision()
     if isinstance(sig, Abuse):
         return _abuse(ctx)
     if isinstance(sig, CallbackRequest):
@@ -393,6 +465,8 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
     if state is State.STOPPING:
         return Decision()
     t = _Turn(ctx)
+    if not isinstance(sig, OffTopic):
+        t.tries.pop(OFF_TOPIC, None)  # only messages in a row count
     if state is State.WRITING:
         t.say("write_pending_notice")
         return t.done()
@@ -403,13 +477,28 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
         _resume(t)
     elif state in (State.OPENED, State.REMINDED):
         t.set(state=State.COLLECTING)
+    _handle(t, sig, obs)
+    return t.done()
 
+
+def _handle(t: _Turn, sig: Sig, obs: Observation) -> None:
+    """The interrupts, then the flow. The conversation is open."""
     match sig:
+        case WrongNumber():
+            t.handover(HandoverReason.WRONG_NUMBER)
+        case OtherRequest():
+            t.handover(HandoverReason.OTHER_REQUEST)
+        case AskWhy():
+            _ask_why(t, obs)
         case Cancel(not_ordered=not_ordered):
             if t.state is State.CONFIRMING and isinstance(t.draft.proposal, CancelProposal):
                 t.ask_again()
+            elif not_ordered:
+                _not_ordered(t)
+            elif t.current_question() is Question.WHOSE:  # a stranger must not cancel it (SD-62)
+                t.ask_again("clarify")
             else:
-                t.confirm_cancel(not_ordered)
+                t.confirm_cancel(not_ordered=False)
         case Discount():
             day, slot = _said_when(obs)
             if day or slot:
@@ -418,9 +507,9 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
             else:
                 _decline_discount(t)
         case OffTopic():
-            t.ask_again("steer_back")
+            _off_topic(t)
         case NonText():
-            _ask_current(t, "ask_text_only")
+            t.ask_current("ask_text_only")
         case ChangeBooking():
             day, slot = _said_when(obs)
             if day or slot:
@@ -429,33 +518,91 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
                 t.ask_again("clarify")
         case Unclear():
             t.ask_again("clarify")
+        case Redeliver() if t.flow is not Flow.GENERAL:  # it answers no question of the other flows
+            t.ask_again("clarify")
         case _:
             _FLOWS[t.flow](t, sig, obs)
-    return t.done()
+
+
+def _off_topic(t: _Turn) -> None:
+    """SD-61: steer back twice, then close. It costs no try of the question."""
+    t.tries[OFF_TOPIC] = t.tries.get(OFF_TOPIC, 0) + 1
+    if t.tries[OFF_TOPIC] < MAX_OFF_TOPIC:
+        t.ask_current("steer_back")
+        return
+    t.say("off_topic_close")
+    t.update(proposal=None)
+    t.set(needs_ops=False, needs_ops_reason=None)
+    t.close(Outcome.OFF_TOPIC_CLOSED)
+
+
+def _ask_why(t: _Turn, obs: Observation) -> None:
+    """SD-62: when we do not know the cause, say so, and offer a new delivery. Never invent one."""
+    unknown = t.ctx.ndr.reason_code is None
+    day, slot = _said_when(obs)
+    if day or slot:
+        if unknown:
+            t.say("no_clear_reason")
+        _FLOWS[t.flow](t, Schedule(day, slot), obs)
+    elif not unknown:
+        t.ask_again("clarify")
+    elif t.flow is Flow.RESCHEDULE:
+        t.ask_again("no_clear_reason")
+    elif t.allowed("reattempt"):
+        t.say("no_clear_reason")
+        t.switch(Flow.RESCHEDULE)
+        t.ask(Question.DAY, "offer_reattempt")
+    else:
+        t.say("no_clear_reason")
+        if t.flow is not Flow.GENERAL:
+            t.switch(Flow.GENERAL)
+        _ask_options(t)
+
+
+def _not_ordered(t: _Turn) -> None:
+    """SD-04. While the reason is unknown the opener may have reached a stranger, who must not cancel
+    somebody's order, so first ask which it is (SD-62)."""
+    asked = t.flow is Flow.CANCEL or t.current_question() is Question.WHOSE
+    if t.state is State.CONFIRMING and t.draft.proposal == CancelProposal(cause="not_ordered"):
+        t.ask_again()
+    elif t.ctx.ndr.reason_code is None and not asked:
+        t.switch(Flow.GENERAL)
+        t.ask(Question.WHOSE)
+    else:
+        t.confirm_cancel(not_ordered=True)
+
+
+def _ask_options(t: _Turn) -> None:
+    """The same list again counts a try, so that it is not repeated for ever."""
+    if t.current_question() is Question.OPTIONS:
+        t.ask_again()
+    elif t.flow is Flow.GENERAL and not t.fixes():  # do not push the customer to cancel
+        t.handover(HandoverReason.NO_ALLOWED_ACTION)
+    else:
+        t.ask(Question.OPTIONS)
+
+
+_OPEN_QUESTIONS = (
+    Question.ACCEPTANCE,
+    Question.REASON,
+    Question.OPTIONS,
+    Question.ORDER,
+    Question.WHAT_WRONG,
+)
 
 
 def _decline_discount(t: _Turn) -> None:
     """Refuse, and offer a re-attempt or a return (requirements §3). A day question already offers the
-    re-attempt; where the question was about payment or the reason, the options replace it."""
+    re-attempt; where the question was about payment, the reason or the order, the options replace it."""
     question = t.current_question()
-    if question not in (Question.ACCEPTANCE, Question.REASON, Question.OPTIONS):
+    if question not in _OPEN_QUESTIONS:
         t.ask_again("decline_discount")
         return
     t.say("decline_discount")
     if not t.count_try(question):
-        fixes = (("reattempt", t.allowed("reattempt")), ("prepaid", _can_prepay(t)))
+        fixes = (("reattempt", t.allowed("reattempt")), ("prepaid", t.can_prepay()))
         options = (*(name for name, open_ in fixes if open_), "cancel")
         t.ask(Question.OPTIONS, "refusal_options", options=options)
-
-
-def _ask_current(t: _Turn, prefix: str) -> None:
-    """Ask again without counting a try."""
-    question = t.current_question()
-    t.say(prefix)
-    if question is Question.CONFIRM:
-        t._confirm_template()
-    else:
-        t.ask(question)
 
 
 def _resume(t: _Turn) -> None:
@@ -466,10 +613,27 @@ def _resume(t: _Turn) -> None:
     t.event(TimelineType.CONVERSATION_RESUMED)
 
 
-def _abuse(ctx: TurnContext) -> Decision:
+def _reopen(t: _Turn) -> None:
+    """SD-63: after an off-topic close. The proposal went with the close, and so did its question."""
+    t.tries = {}
+    t.set(state=State.COLLECTING, outcome=None, outcome_reason=None, resolved_at=None)
+    if t.flow is Flow.CANCEL:
+        t.switch(Flow.GENERAL if t.ctx.ndr.reason_code is None else Flow.REFUSAL)
+        t.update(question=Question.OPTIONS)
+    elif t.draft.question is Question.CONFIRM:
+        t.update(question=FIRST_QUESTION[t.flow])
+    t.event(TimelineType.CONVERSATION_RESUMED)
+
+
+def _flag_abuse(ctx: TurnContext) -> _Turn:
     t = _Turn(ctx)
     t.set(abuse_flag=True)
     t.event(TimelineType.ABUSE_FLAGGED)
+    return t
+
+
+def _abuse(ctx: TurnContext) -> Decision:
+    t = _flag_abuse(ctx)
     match ctx.conv.state:
         case State.CLOSED | State.STOPPING:  # SD-13: the outcome stays; STOP must finish
             return t.done()
@@ -493,6 +657,9 @@ def _callback(ctx: TurnContext) -> Decision:
         case State.CLOSED:
             if ctx.conv.outcome in RESCUED:
                 t.needs_ops(reason.value)
+            elif can_reopen(ctx):
+                _reopen(t)
+                t.handover(reason)
         case State.WRITING:
             t.needs_ops(reason.value)
             t.say("write_pending_notice")
@@ -504,8 +671,32 @@ def _callback(ctx: TurnContext) -> Decision:
     return t.done()
 
 
+def can_reopen(ctx: TurnContext) -> bool:
+    """SD-63. Not when the NDR is over at the TMS or another conversation has taken it on."""
+    conv = ctx.conv
+    off_topic = conv.state is State.CLOSED and conv.outcome is Outcome.OFF_TOPIC_CLOSED
+    return off_topic and not ctx.superseded and not ctx.ndr.closed_in_tms
+
+
+def _after_off_topic(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
+    """SD-63: a message about the delivery reopens the conversation. Anything else gets no answer."""
+    day, slot = _said_when(obs)
+    if isinstance(sig, (Yes, No)) and (day or slot):
+        sig = Schedule(day, slot)
+    silent = isinstance(sig, (OffTopic, Unclear, NonText, Yes, No))
+    if silent or (isinstance(sig, Discount) and not (day or slot)) or not can_reopen(ctx):
+        return Decision()
+    t = _Turn(ctx)
+    _reopen(t)
+    _handle(t, sig, obs)
+    return t.done()
+
+
 def _closed(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
-    """D11: after a rescue, a change request is told the booking stands. Otherwise silence."""
+    """D11: after a rescue, a change request is told the booking stands. After an off-topic close the
+    conversation can go on. Otherwise silence."""
+    if ctx.conv.outcome is Outcome.OFF_TOPIC_CLOSED:
+        return _after_off_topic(ctx, obs, sig)
     if ctx.conv.outcome not in RESCUED:
         return Decision()
     if ctx.conv.outcome is Outcome.RESCUED_REATTEMPT:
@@ -538,7 +729,7 @@ def _after_booking(ctx: TurnContext, sig: Sig) -> Decision:
     match sig:
         case Yes() if offered:
             t.write(Action.PAYMENT_MODE, {"mode": "prepaid"})
-        case PrepaidAccept() if _can_prepay(t) and not _prepaid_done(ctx):
+        case PrepaidAccept() if t.can_prepay() and not _prepaid_done(ctx):
             t.update(proposal=PrepaidProposal(), question=Question.CONFIRM)
             t.say("confirm_prepaid")
             t.event(TimelineType.CONFIRM_REQUESTED, kind="prepaid")
@@ -563,7 +754,7 @@ def _other(t: _Turn, sig: Sig) -> None:
         case Schedule() if t.flow is not Flow.RESCHEDULE and t.allowed("reattempt"):
             t.switch(Flow.RESCHEDULE)
             _reschedule(t, sig, None)
-        case PrepaidAccept() | Reason(reason=Why.NO_CASH) if t.flow is not Flow.PREPAID and _can_prepay(t):
+        case PrepaidAccept() | Reason(reason=Why.NO_CASH) if t.flow is not Flow.PREPAID and t.can_prepay():
             t.switch(Flow.PREPAID)
             if isinstance(sig, PrepaidAccept):
                 t.propose(PrepaidProposal())
@@ -573,13 +764,9 @@ def _other(t: _Turn, sig: Sig) -> None:
             t.switch(Flow.ADDRESS)
             t.ask(Question.ADDRESS)
         case Reason(reason=Why.NOT_ORDERED):
-            t.confirm_cancel(not_ordered=True)
+            _not_ordered(t)
         case _:
             t.ask_again("clarify")
-
-
-def _can_prepay(t: _Turn) -> bool:
-    return t.allowed("prepaid") and t.ctx.ndr.payment_mode == "COD"
 
 
 def _reschedule(t: _Turn, sig: Sig, obs: Observation | None) -> None:
@@ -729,7 +916,7 @@ def _address_given(t: _Turn, obs: Observation, confirming: bool) -> None:
 
 
 def _prepaid(t: _Turn, sig: Sig, obs: Observation) -> None:
-    if not _can_prepay(t):
+    if not t.can_prepay():
         t.fallback("prepaid")
         return
     confirming = t.state is State.CONFIRMING and isinstance(t.draft.proposal, PrepaidProposal)
@@ -748,7 +935,7 @@ def _prepaid(t: _Turn, sig: Sig, obs: Observation) -> None:
 def _refusal(t: _Turn, sig: Sig, obs: Observation) -> None:
     match sig:
         case Reason(reason=Why.NOT_ORDERED):
-            t.confirm_cancel(not_ordered=True)
+            _not_ordered(t)
         case Schedule() if t.allowed("reattempt"):
             t.switch(Flow.RESCHEDULE)
             _reschedule(t, sig, obs)
@@ -762,19 +949,40 @@ def _refusal(t: _Turn, sig: Sig, obs: Observation) -> None:
         case Reason(reason=Why.ADDRESS_WRONG) if t.allowed("address"):
             t.switch(Flow.ADDRESS)
             t.ask(Question.ADDRESS)
-        case Reason(reason=Why.NO_CASH) if _can_prepay(t):
+        case Reason(reason=Why.NO_CASH) if t.can_prepay():
             t.switch(Flow.PREPAID)
             t.ask(Question.ACCEPTANCE)
         case Reason(reason=Why.NO_CASH) if t.allowed("reattempt"):
             t.switch(Flow.RESCHEDULE)
             t.ask(Question.DAY)
         case Reason():
-            t.ask(Question.OPTIONS)
-        case PrepaidAccept() if _can_prepay(t):
+            _ask_options(t)
+        case PrepaidAccept() if t.can_prepay():
             t.switch(Flow.PREPAID)
             t.propose(PrepaidProposal())
         case _:
             t.ask_again("clarify")
+
+
+def _general(t: _Turn, sig: Sig, obs: Observation) -> None:
+    """SD-59: the reason is unknown, so what the customer wants picks the flow. Nothing is confirmed or
+    written here."""
+    asked_order = t.current_question() is Question.ORDER
+    day, slot = _said_when(obs)
+    if isinstance(sig, Yes) and asked_order and (day or slot):  # "yes, come tomorrow evening"
+        sig = Schedule(day, slot)
+    match sig:
+        case Yes() if asked_order:
+            _ask_options(t)
+        case No() if asked_order:
+            t.ask(Question.WHAT_WRONG)
+        case Schedule() | Redeliver() if not t.allowed("reattempt"):
+            t.handover(HandoverReason.NO_ALLOWED_ACTION)
+        case Redeliver():
+            t.switch(Flow.RESCHEDULE)
+            t.ask(Question.DAY)
+        case _:
+            _refusal(t, sig, obs)
 
 
 def _cancel(t: _Turn, sig: Sig, obs: Observation) -> None:
@@ -795,6 +1003,7 @@ _FLOWS = {
     Flow.PREPAID: _prepaid,
     Flow.REFUSAL: _refusal,
     Flow.CANCEL: _cancel,
+    Flow.GENERAL: _general,
 }
 
 
@@ -924,10 +1133,13 @@ def _prepaid_after_booking(t: _Turn, result: WriteResult, human: bool, live: boo
 
 __all__ = [
     "NoTransition",
+    "can_reopen",
     "classify",
     "decide",
     "decide_after_write",
     "decide_refused",
+    "left_with_ops",
     "map_clock",
+    "not_fixable_decision",
     "stop_decision",
 ]

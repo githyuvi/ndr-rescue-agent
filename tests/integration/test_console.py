@@ -158,6 +158,35 @@ async def test_list_detail_cursor_and_timeline(world, console) -> None:
     assert (await desk.get("/api/alerts")).json() == []
 
 
+async def test_an_unfamiliar_reason_is_shown_raw_and_as_understood(world, console) -> None:  # SD-58
+    cid = await world.webchat("AWB1")
+    desk = await console("desk1")
+    [known] = (await desk.get("/api/conversations")).json()["items"]
+    assert (known["reason_code"], known["understood_reason"]) == ("CUSTOMER_NOT_REACHABLE", None)
+
+    raw, remark = "<b>??</b> " + "zz" * 2000, "Phone switched off, no answer at door"
+    for reading in ("CUSTOMER_NOT_REACHABLE", "NOT_FIXABLE", "UNKNOWN"):
+        async with world.db.tx() as tx:
+            await tx.execute("UPDATE ndr_event SET reason_code = $1, courier_remark = $2", raw, remark)
+            await tx.execute("UPDATE conversation SET understood_reason = $1", reading)
+        [summary] = (await desk.get("/api/conversations")).json()["items"]
+        detail = (await desk.get(f"/api/conversations/{cid}")).json()
+        for view in (summary, detail):
+            assert (view["reason_code"], view["understood_reason"]) == (raw, reading)
+        assert detail["ndr"]["courier_remark"] == remark
+
+
+async def test_conversations_are_filtered_by_the_off_topic_outcome(world, console) -> None:
+    cid = await world.webchat("AWB1")
+    desk = await console("desk1")
+    where = {"outcome": "off_topic_closed"}
+    assert (await desk.get("/api/conversations", params=where)).json()["items"] == []
+    async with world.db.tx() as tx:
+        await tx.execute("UPDATE conversation SET state = 'CLOSED', outcome = 'off_topic_closed'")
+    [found] = (await desk.get("/api/conversations", params=where)).json()["items"]
+    assert (found["id"], found["outcome"]) == (cid, "off_topic_closed")
+
+
 async def test_takeover_blocks_the_agent_and_the_desk_replies(world, console, users) -> None:
     cid = await world.webchat("AWB1")
     desk, other, lead = await console("desk1"), await console("desk2"), await console("lead")

@@ -24,7 +24,8 @@ class ThreadRow(BaseModel):
 
 class ChatRepo:
     async def threads(self, tx: Tx, tenant_ref: str, phone_hash: bytes) -> list[ThreadRow]:
-        """Newest first. A conversation with nothing visible yet is listed too."""
+        """Newest first. A conversation with nothing visible yet is listed too, unless it ended or went to
+        the desk before we wrote (SD-60): an empty thread would look as if an answer were coming."""
         records = await tx.fetch(
             "SELECT c.id, n.brand, coalesce(n.items->0->>'name', '') AS item, c.state <> 'CLOSED' AS open, "
             "last.text AS last_text, last.created_at AS last_at, "
@@ -37,6 +38,7 @@ class ChatRepo:
             "AND (m.direction = 'in' OR m.delivery IN ('sent','delivered','read')) "
             "ORDER BY m.created_at DESC, m.id DESC LIMIT 1) last ON true "
             "WHERE k.tenant_ref = $1 AND k.phone_hash = $2 AND c.channel = 'webchat' "
+            "AND (last.created_at IS NOT NULL OR c.opened_at IS NOT NULL OR c.state = 'NEW') "
             "ORDER BY coalesce(last.created_at, c.created_at) DESC, c.id DESC",
             tenant_ref,
             phone_hash,

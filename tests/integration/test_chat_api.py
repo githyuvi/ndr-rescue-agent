@@ -201,6 +201,48 @@ async def test_blocked_and_queued_messages_stay_hidden(world) -> None:
         assert (await MessageRepo().get(tx, blocked)).delivery == "blocked"
 
 
+async def test_a_conversation_handed_over_without_a_message_is_not_a_thread(world) -> None:
+    """SD-60: a lost parcel goes to ops and nothing is said, so the customer has no empty chat. When the
+    desk writes to them, the thread appears."""
+    cid = await world.conversation("9000000001")
+
+    async def threads() -> list[dict]:
+        return (await http.get("/api/chat/threads")).json()
+
+    async with world.client() as http:
+        await sign_in(http, "9000000001")
+        for state in ("HANDED_OVER", "CLOSED"):  # and still not after the desk has resolved it
+            async with world.db.tx() as tx:
+                await tx.execute("UPDATE conversation SET state = $2 WHERE id = $1", cid, state)
+            assert await threads() == []
+        await world.post(cid, "Your parcel was lost. We are sorry.", "human")
+        assert [t["last_text"] for t in await threads()] == ["Your parcel was lost. We are sorry."]
+
+
+async def test_a_customer_can_write_in_a_closed_thread(world) -> None:
+    """A chat closed as off-topic opens again when the customer writes about the delivery (SD-62)."""
+    cid = await world.conversation("9000000001")
+    await world.post(cid, "I can only help with this delivery, so I am closing this chat now.")
+    async with world.db.tx() as tx:
+        await tx.execute(
+            "UPDATE conversation SET state = 'CLOSED', outcome = 'off_topic_closed', opened_at = now() "
+            "WHERE id = $1",
+            cid,
+        )
+    async with world.client() as http:
+        await sign_in(http, "9000000001")
+        [thread] = (await http.get("/api/chat/threads")).json()
+        assert (thread["id"], thread["open"]) == (cid, False)
+        body = {"client_message_id": str(uuid4()), "text": "please deliver tomorrow"}
+        sent = await http.post(f"/api/chat/threads/{cid}/messages", json=body)
+        assert sent.status_code == 202
+        items = (await http.get(f"/api/chat/threads/{cid}/messages")).json()["items"]
+        assert [m["mine"] for m in items] == [False, True]
+    async with world.db.tx() as tx:
+        jobs = await tx.fetch("SELECT kind FROM job WHERE message_id = $1", sent.json()["message_id"])
+    assert [j["kind"] for j in jobs] == ["process_inbound"]
+
+
 async def test_one_customer_cannot_reach_anothers_thread(world) -> None:
     mine = await world.conversation("9000000001")
     theirs = await world.conversation("9000000002")
@@ -481,6 +523,7 @@ async def test_every_figure_equals_the_hand_computed_value(world) -> None:
         "rto": 1,
         "opted_out": 0,
         "abuse_closed": 0,
+        "off_topic_closed": 0,
         "closed_in_tms": 0,
         "handed_over": {"no_reply": 1},
     }
@@ -508,6 +551,15 @@ async def test_every_figure_equals_the_hand_computed_value(world) -> None:
     assert m["by_channel"]["webchat"]["attempted"] == 5
     assert m["by_channel"]["eval"]["attempted"] == 1
     assert m["by_channel"]["eval"]["rescued"] == 1
+
+
+async def test_an_off_topic_close_is_resolved_and_not_rescued(world) -> None:  # SD-62
+    await seed(world, contact_after=10, resolved_after=20, outcome="off_topic_closed", replied=True)
+    await seed(world, opened=None, outcome="handed_over", reason="not_fixable")  # nothing was sent
+    m = await fetch(world.app)
+    assert (m["attempted"], m["resolved"], m["rescued"]) == (1, 1, 0)
+    assert m["by_outcome"]["off_topic_closed"] == 1 and m["by_outcome"]["handed_over"] == {}
+    assert m["time_to_resolve"]["p50"] == 1200.0
 
 
 async def test_open_ndrs_are_counted_now_and_leave_out_the_handled(world) -> None:  # SD-55

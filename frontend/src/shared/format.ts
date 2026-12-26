@@ -1,4 +1,4 @@
-import type { UsdRange } from "./types";
+import { REASON_CODES, type UsdRange } from "./types";
 
 const zone = "Asia/Kolkata";
 const timeFormat = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: zone });
@@ -46,10 +46,29 @@ export function formatUsd(range: UsdRange | null): string {
 export const formatFraction = (value: number | null) => (value === null ? "—" : `${(value * 100).toFixed(1)}%`);
 export const formatPercent = (value: number | null) => (value === null ? "—" : `${value.toFixed(1)}%`);
 
-/** ``CUSTOMER_REFUSED`` or ``rescued_address`` as words. */
+/** ``CUSTOMER_REFUSED`` or ``rescued_address`` as words. Text without any words comes back as it is. */
 export function humanise(value: string): string {
-  const words = value.replace(/[_.]+/g, " ").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  const words = value.replace(/[\s_.]+/g, " ").trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
+}
+
+export function shorten(value: string, limit: number): string {
+  const chars = [...value]; // not value.slice: that can cut an emoji in half
+  return chars.length <= limit ? value : `${chars.slice(0, limit - 1).join("")}…`;
+}
+
+/** A reason code of ours as words. Any other text stays exactly as the TMS sent it (SD-58). */
+export function reasonName(code: string): string {
+  if ((REASON_CODES as readonly string[]).includes(code)) return humanise(code);
+  return code.trim() ? code : "(no code)";
+}
+
+/** What the agent made of a reason code that is not one of ours. Empty when it did not have to. */
+export function reasonReading(understood: string | null): string {
+  if (understood === null) return "";
+  if (understood === "UNKNOWN") return "not understood";
+  if (understood === "NOT_FIXABLE") return "customer can't fix it";
+  return `read as ${humanise(understood).toLowerCase()}`;
 }
 
 export function formatValue(value: unknown): string {

@@ -49,8 +49,13 @@ PINCODE = "411037"
 NEW_ADDRESS = "Flat 9, Bluepeacock Towers, near Marigold Fountain, Pune 560103"
 CANARIES = (
     "zorawar", "canaryson", PHONE, "91234 56780", "91234-56780", EVAL_PHONE,
-    "quillfeather", "bluepeacock", "marigold", PINCODE, "560103",
+    "quillfeather", "bluepeacock", "marigold", PINCODE, "560103", "wrenx",
 )  # fmt: skip
+# A reason code nobody knows opens with the general question, which shows the address (SD-59). The
+# short part is one that the masker would leave alone if it did not know the shown address.
+GENERAL_LINE1 = "77, Wrenx, Quillfeather Canary Marg"
+GENERAL_REASON = f"zz9 {NAME}"
+GENERAL_REMARK = f"{NAME} not at Quillfeather Canary Marg {PINCODE}, rang 92345-67801"
 
 
 def leaks(text: str) -> list[str]:
@@ -67,10 +72,16 @@ class SpyProvider:
 
     def __init__(self) -> None:
         self.prompts: list[str] = []
+        self.reasons: list[dict] = []
 
     async def complete_json(self, *, system, user, schema, timeout_s) -> ProviderResult:
         self.prompts += [system, user]
-        message = json.loads(user)["message"].lower()
+        asked = json.loads(user)
+        if "message" not in asked:
+            self.reasons.append(asked)
+            answer = {"reading": "UNKNOWN", "confidence": 0.9}
+            return ProviderResult(json.dumps(answer), self.model, 10, 5, 0, 1, None)
+        message = asked["message"].lower()
         if "outage" in message:
             raise ProviderError("misconfigured")
         if "garbled" in message:  # an unusable answer that quotes the request
@@ -105,16 +116,28 @@ async def stack(db: Database, logs):
     fake = FakeTms(clock)
     await fake.start()
     now = clock.now().isoformat()
-    for key, phone, shipments in ((OWN, PHONE, ("LIVE1",)), (GRADER, EVAL_PHONE, ("EVAL1", "EVAL2"))):
+    ours, graders = (OWN, PHONE, ("LIVE1",)), (GRADER, EVAL_PHONE, ("EVAL1", "EVAL2", "EVAL3"))
+    for key, phone, shipments in (ours, graders):
         tenant = fake.add_tenant(key, shipments=0)
         for awb in shipments:
             reason = "ADDRESS_ISSUE" if awb == "EVAL2" else "CUSTOMER_NOT_REACHABLE"
             tenant.add(awb, now, reason, name=NAME, phone=phone)
-            address = {"line1": LINE1, "city": "Pune", "pincode": PINCODE}
+            line1 = GENERAL_LINE1 if awb == "EVAL3" else LINE1
+            address = {"line1": line1, "city": "Pune", "pincode": PINCODE}
             tenant.ndrs[awb]["address"] = dict(address)
             tenant.shipments[awb]["address"] = dict(address)
     await seed_brands(db)
     async with db.tx() as tx:
+        # Stores the reason of one NDR as the TMS might send it: any text.
+        await tx.execute(
+            "CREATE FUNCTION raw_reason() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+            f"NEW.reason_code := '{GENERAL_REASON}'; NEW.courier_remark := '{GENERAL_REMARK}'; "
+            "RETURN NEW; END $$"
+        )
+        await tx.execute(
+            "CREATE TRIGGER raw_reason BEFORE INSERT ON ndr_event FOR EACH ROW "
+            "WHEN (NEW.awb = 'EVAL3') EXECUTE FUNCTION raw_reason()"
+        )
         await UserRepo().upsert(tx, "lead", hash_password(PASSWORD), "ops_lead")
     settings = Settings(
         tms_api_key=SecretStr(OWN),
@@ -231,7 +254,8 @@ async def live_path(stack, sse: list) -> str:
 
 
 async def eval_path(stack) -> list[str]:
-    """Both grader conversations: a re-attempt with a rejected write, and an address change."""
+    """The grader conversations: the general question, a re-attempt with a rejected write, and an
+    address change."""
     ids = []
     async with httpx.AsyncClient(base_url=stack.base, timeout=60) as http:
 
@@ -243,6 +267,10 @@ async def eval_path(stack) -> list[str]:
 
         async def say(cid: str, text: str) -> None:
             ok(await http.post(f"/api/eval/conversations/{cid}/messages", json={"text": text}))
+
+        general = await start("EVAL3")
+        await say(general, "is Wrenx, Quillfeather Canary Marg, Pune 411037 on the way?")
+        await say(general, f"yes, come {bookable_day(1)} evening")
 
         first = await start("EVAL1")
         await say(first, f"outage! my name is {NAME} and my number is {EVAL_PHONE}")
@@ -273,10 +301,9 @@ async def stored_plaintext(db: Database) -> list[str]:
             found = await tx.fetch(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL")
             values += [CRYPTO.open(r[0]) for r in found]
         values += [r[0] for r in await tx.fetch("SELECT text FROM message WHERE text IS NOT NULL")]
-        values += [
-            r[0]
-            for r in await tx.fetch("SELECT courier_remark FROM ndr_event WHERE courier_remark IS NOT NULL")
-        ]
+        values += [r[0] for r in await tx.fetch("SELECT content::text FROM message")]
+        for remark, code in await tx.fetch("SELECT courier_remark, reason_code FROM ndr_event"):
+            values += [value for value in (remark, code) if value is not None]
     return values
 
 
@@ -287,8 +314,15 @@ async def test_no_seeded_pii_leaves_the_database_and_the_purge_removes_it(stack,
 
     # positive controls: the run really carried the canaries, and reached every channel checked below
     raw = "\n".join(await stored_plaintext(stack.db)).lower()
-    for canary in ("zorawar", PHONE, "quillfeather", "bluepeacock", "marigold", PINCODE, "560103"):
+    for canary in ("zorawar", PHONE, "quillfeather", "bluepeacock", "marigold", PINCODE, "560103", "wrenx"):
         assert canary.lower() in raw, canary
+    async with stack.db.tx() as tx:
+        opener = await tx.fetchval(
+            "SELECT text FROM message WHERE conversation_id = $1 AND kind = 'opener'", evals[0]
+        )
+    assert "Wrenx, Quillfeather Canary Marg, Pune 411037" in opener
+    [reason] = stack.provider.reasons
+    assert "zz9" in reason["reason_code"] and "[phone number]" in reason["courier_remark"]
     prompts = "\n".join(stack.provider.prompts)
     assert "[customer name]" in prompts and "[phone number]" in prompts and "[address]" in prompts
     timeline = await rows(stack.db, "timeline_event")
@@ -328,7 +362,7 @@ async def purge_and_check(stack, conversation_ids, monkeypatch, capsys) -> None:
     assert (nothing.conversations, nothing.messages, nothing.contacts, nothing.ndrs) == (0, 0, 0, 0)
 
     dry = await purger.run(future)
-    assert dry.messages and dry.writes and dry.ndrs == 3 and dry.contacts == 2
+    assert dry.messages and dry.writes and dry.ndrs == 4 and dry.contacts == 2
     assert sorted(await stored_plaintext(db)) == sorted(everything)  # a dry run changes nothing
 
     # the command: a dry run unless --apply, against the database of the settings it loads
@@ -355,6 +389,8 @@ async def purge_and_check(stack, conversation_ids, monkeypatch, capsys) -> None:
     left = await stored_plaintext(db)
     assert leaks("\n".join(left)) == []
     assert PURGED in left
+    # what a reason says stays readable, also one of our own codes
+    assert {"CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE"} < set(left) and any("zz9" in v for v in left)
     assert await rows(db, "timeline_event") == timeline
     again = await purger.run(future, apply=True)
     assert (again.messages, again.drafts, again.writes, again.ndrs, again.contacts) == (0, 0, 0, 0, 0)

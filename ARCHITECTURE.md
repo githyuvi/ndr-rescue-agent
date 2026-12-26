@@ -22,7 +22,7 @@ The system watches the Dellivery TMS for failed delivery attempts (NDRs). It con
 
 | Principle | What it means | Why |
 |---|---|---|
-| **Code decides, the LLM interprets** | A state machine owns what to ask, when to confirm, when to write and when to stop. The LLM only turns a masked message into a checked intent. | Confirm-before-write, STOP and no-promise rules must hold every time, and must be testable. Fewer LLM calls keep the cost down. |
+| **Code decides, the LLM interprets** | A state machine owns what to ask, when to confirm, when to write and when to stop. The LLM only turns a masked message into a checked intent, and an unfamiliar reason code into one from a fixed list. | Confirm-before-write, STOP and no-promise rules must hold every time, and must be testable. Fewer LLM calls keep the cost down. |
 | **Rules live in code, not only in prompts** | Dates, pincodes, opt-out, promises and PII masking are code paths the LLM cannot get around. | Requirements §4. |
 | **Every TMS write is durable and idempotent** | A write is recorded first, sent with a stable key, retried, and checked against shipment state when the result is unclear. | The TMS returns random 5xx errors and loses responses to writes that succeeded. |
 | **Polling is the source of truth** | The webhook only triggers an earlier poll. | The webhook drops events. |
@@ -153,8 +153,12 @@ Import rules, database constraints and tests enforce them ([LLD README](docs/lld
 
 1. The poller reads new NDRs (§6.1). Each is stored once, with a first-contact deadline 30 minutes after the failed attempt.
 2. In the same transaction it gets a conversation and a first-contact job. New NDRs go first, then the backlog, each in deadline order (SD-06).
-3. The worker posts the opener for the reason code into the customer's chat inbox, in the preferred language, or in English when that is unknown (SD-14, SD-15). This needs no TMS request, because the NDR already holds what the opener needs. A contact who has opted out gets no message.
-4. First contact counts when the customer's chat screen receives the opener (SD-23). Nothing prompts the customer to open the chat (SD-16), so this time depends on them too.
+3. The worker decides how to open. The TMS accepts any text as a reason code, so a code we don't know is read by the LLM together with the courier remark, both masked (SD-58):
+   - One of our reasons: that reason's flow.
+   - A reason the customer can't fix, such as a lost parcel: straight to the desk, without a message (SD-60).
+   - Nothing clear, or the LLM fails: the general question (SD-59). First contact does not wait for the LLM to recover.
+4. The worker posts the opener into the customer's chat inbox, in the preferred language, or in English when that is unknown (SD-14, SD-15, SD-58). This needs no TMS request, because the NDR already holds what the opener needs. A contact who has opted out gets no message.
+5. First contact counts when the customer's chat screen receives the opener (SD-23). Nothing prompts the customer to open the chat (SD-16), so this time depends on them too.
 
 ### 4.2 Customer turn to confirmed write-back
 
@@ -229,6 +233,7 @@ stateDiagram-v2
   [*] --> NEW: NDR stored, or eval start
   NEW --> OPENED: opener posted
   NEW --> CLOSED: contact already opted out
+  NEW --> HANDED_OVER: the customer can't fix the reason
   OPENED --> COLLECTING: reply
   OPENED --> CONFIRMING: reply, all details valid
   OPENED --> REMINDED: no reply
@@ -249,14 +254,15 @@ stateDiagram-v2
   HANDED_OVER --> CLOSED: desk marks it resolved
   CLOSED --> WRITING: prepaid switch after a booking (SD-54)
   CLOSED --> STOPPING: STOP after closing
+  CLOSED --> COLLECTING: about the delivery, after an off-topic close
   OPENED --> STOPPING: STOP
   STOPPING --> CLOSED: opt-out settled
   CLOSED --> [*]
 ```
 
-To keep the diagram readable, moves that apply to every open state are drawn once or left out: STOP leads to `STOPPING`, abuse and an NDR closed in the TMS lead to `CLOSED`, and a callback request leads to `HANDED_OVER`. The exception is `WRITING`, where a write the customer confirmed is settled first.
+To keep the diagram readable, moves that apply to every open state are drawn once or left out: STOP leads to `STOPPING`, abuse, a third off-topic message in a row and an NDR closed in the TMS lead to `CLOSED`, and a callback request, a wrong number or a request the agent has no action for leads to `HANDED_OVER`. The exception is `WRITING`, where a write the customer confirmed is settled first.
 
-**Flows.** Each reason code starts one flow. A customer can move to another allowed fix.
+**Flows.** Each reason starts one flow. A customer can move to another allowed fix.
 
 | Flow | Starts for | Collects | TMS write | Outcome |
 |---|---|---|---|---|
@@ -265,8 +271,11 @@ To keep the diagram readable, moves that apply to every open state are drawn onc
 | **Prepaid** | `COD_NOT_READY` | acceptance | payment mode (SD-10) | `rescued_prepaid` |
 | **Refusal** | `CUSTOMER_REFUSED` | the reason, then the fix that fits | that fix, or RTO | that fix's, or `rto` |
 | **Cancel** | "not ordered", or any flow heading to RTO | an explicit yes (SD-04) | RTO | `rto` |
+| **General** | A reason nobody could tell (SD-59) | whether the order is theirs and correct, then what they want | that fix, or RTO | that fix's, or `rto` |
 
 Every flow confirms back before it writes. A declined fix leads to the other allowed fixes, with cancellation last. After 3 failed tries on one question the desk takes over (SD-22).
+
+The general opener may reach a stranger, because the phone number can be wrong. It therefore shows the address without the house number, and in this flow "not my order" is never taken as a cancellation at once: the agent first asks whether the number is wrong or the order was never placed (SD-62).
 
 **Interrupts**, checked before the flow. The first match wins:
 
@@ -275,10 +284,15 @@ Every flow confirms back before it writes. A declined fix leads to the other all
 | **STOP** | Code, LLM as backup | Suppress the contact at once, confirm once, write the opt-out. Works in every state, also during a takeover (SD-32). |
 | **Abuse** | Code, LLM as backup | Close politely, no write. After a booking or during a write, only flag it (SD-42). |
 | **Callback request** | Code, LLM as backup | Hand over to the desk. Not an opt-out (SD-34). |
+| **Wrong number** | LLM | Hand over to the desk, no write (SD-62). |
+| **Other request about this delivery** | LLM | Hand over to the desk (SD-60). |
 | **Cancel, "not ordered"** | LLM, or code in the address flow | Confirm the cancellation, then RTO (SD-04). |
 | **Discount or refund ask** | LLM, or code in the address flow | Decline, then offer the allowed options. |
 | **Change after a booking** | LLM | The booking stands and the desk is told (SD-13). A prepaid switch is still made, confirmed first (SD-54). |
-| **Off-topic** | LLM | Steer back and ask the question again. |
+| **"Why was it not delivered?"** | LLM | If the reason is unknown, say so and offer a new delivery day. Never invent a reason (SD-62). |
+| **Off-topic** | LLM | Steer back and ask the question again. The third in a row closes the chat politely, with the ops contact (SD-61). |
+
+**Writing again.** After a hand-over the agent resumes when the customer replies (SD-22). There are three exceptions (SD-63): a reason the customer can't fix and a wrong number stay with the desk, and an off-topic close is reopened only by a message about the delivery.
 
 **Timers.** One reminder after the opener, then a handover to the desk; the waits are configurable (SD-12). A reply does not cancel a timer: the timer checks its condition when it fires and does nothing if it no longer holds.
 
@@ -305,7 +319,7 @@ Columns, constraints and indexes are in [LLD 01](docs/lld/01-data-model.md).
 | **NDR event** | tenant, ndr_id, awb, brand, reason code, attempt time, deadline, new or backlog, TMS status, handled by us | `TMS status` mirrors the TMS. `Handled by us` is set when we close its conversation (SD-55). |
 | **Shipment** | awb, last known TMS status | A new failure is a new NDR and a separate case (SD-07). |
 | **Customer contact** | phone and name (encrypted), phone hash, preferred language, opted out | Opt-out applies to the contact, not one shipment (Q8). |
-| **Conversation** | NDR, channel, state, mode, language, assigned desk user, lease, tries, needs-ops reason, outcome | At most one active per NDR. |
+| **Conversation** | NDR, channel, state, mode, language, assigned desk user, lease, tries, understood reason, needs-ops reason, outcome | At most one active per NDR. `Understood reason` is what the LLM made of an unfamiliar reason code; the raw code stays on the NDR event. |
 | **Message** | conversation, direction, author, kind, text, delivery status | |
 | **Write action** | conversation, action, payload (encrypted), idempotency key, source, status | The outbox and the ledger of §4.3. |
 | **Timeline event** | awb, type, source, time, masked details | Append-only. |
@@ -356,8 +370,9 @@ flowchart LR
 | Data | Database | Logs and timeline | LLM prompt | Console | Customer chat |
 |---|---|---|---|---|---|
 | Phone, name | Encrypted, with a keyed hash of the phone for lookup | Never | Placeholder | Yes (A5) | No |
-| Address, pincode | Encrypted | Never | Placeholder; nothing at all is sent while an address is being collected | Yes | Only in the confirm-back of their own address |
+| Address, pincode | Encrypted | Never | Placeholder; nothing at all is sent while an address is being collected | Yes | In the confirm-back of their own address, and without the house number in the general opener (SD-59) |
 | Message text | Plain text, access-controlled | Never | Masked | Yes | Their own |
+| Courier remark | Plain text, access-controlled | Never | Masked, and only for an unfamiliar reason code | Yes | No |
 | Graders' TMS keys | Encrypted, for a limited time | Never | Never | No | No |
 
 - While an address is being collected, code parses the reply and the confirm-back catches mistakes. This follows the legal rule on addresses (SD-05), at the cost of a less flexible parser (T25).
@@ -421,7 +436,7 @@ flowchart LR
 | A process restarts or crashes | All state is in PostgreSQL. Timers, pending writes and unsent messages resume, and a recovery sweep picks up whatever a crash left half done. |
 | A turn crashes while holding the lease | The lease runs out after 60 s and the conversation is picked up again. |
 | The agent and a desk user act at once | One turn at a time per conversation. A takeover does not wait for a turn, and the gate blocks the agent from that moment. |
-| LLM error or invalid output | One retry, then a clarifying question. No write is ever made on unvalidated data. |
+| LLM error or invalid output | One retry, then a clarifying question, or the general question at first contact. No write is ever made on unvalidated data. |
 | The worker stops | The web process sees the missing heartbeat and raises an alert on the console. |
 | The customer's browser is offline | Messages wait in the chat inbox. |
 
@@ -528,6 +543,7 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | T8 | Late retries | Read the shipment first after 30 minutes | Retry blindly | How long the TMS keeps a key is unknown (H6). |
 | T29 | Customer channel | A provider-neutral port with declared capabilities | Call the chat code directly | Another provider can be added without touching the engine or the gate. One more layer. |
 | T30 | Model integration | One module per model, prices included (DEV-031) | One port switched by configuration | Prices, limits and errors differ by model. A price change needs a release. |
+| T31 | Reading an unfamiliar reason code | Exact match in code, then one LLM call that must pick from a fixed list | A synonym table; LLM for every NDR | The TMS accepts any text, so a table is never complete. Known codes stay free and work without the LLM. In doubt it answers "unknown", because a wrong guess would state a false cause to the customer. |
 | T11 | Live updates | PostgreSQL notifications with ids only, then SSE | Polling; Redis; WebSockets | No new service and no PII in events. |
 | T17 | No-reply waits | Chosen per conversation | One switch per environment | Graders and pilot customers can share a deployment. |
 | T18 | Eval traffic | One web process; the grader's key stored encrypted | Key in memory only; shared counts | Restarts are expected during grading. Graders' keys are in the database and its backups. |

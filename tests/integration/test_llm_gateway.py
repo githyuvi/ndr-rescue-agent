@@ -7,7 +7,7 @@ from app.config import Settings
 from app.core.clock import SystemClock
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
-from app.core.enums import Flow
+from app.core.enums import Flow, ReasonReading
 from app.core.ids import new_ulid
 from app.core.records import ConversationRef, NewConversation, NewNdr, Sealed
 from app.db.repos.contacts import ContactRepo
@@ -18,7 +18,7 @@ from app.llm.types import ProviderError, ProviderResult
 from app.recorder.recorder import Recorder
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, Masker
-from app.understanding.schema import GatewayError, Intent, UnderstandInput
+from app.understanding.schema import GatewayError, Intent, ReasonInput, UnderstandInput
 
 CRYPTO = Crypto(Settings(_env_file=None, pii_encryption_key="A" * 43 + "=").pii_encryption_key)
 TENANT = "abcd1234"
@@ -108,6 +108,26 @@ async def test_cost_and_timeline_rows_for_each_call(db):
 
     stored = json.dumps([dict(r) for r in [*costs, *events]], default=str)
     assert "Asha" not in stored and "9876500001" not in stored
+
+
+async def test_cost_and_timeline_rows_of_an_unfamiliar_reason(db):
+    ref = await seed_conversation(db)
+    clock = SystemClock()
+    answer = json.dumps({"reading": "NOT_FIXABLE", "confidence": 0.9})
+    gateway = LlmGateway(ScriptedProvider(answer), Recorder(), db, clock, Settings(_env_file=None))
+    known = KnownPII(("Asha",), "9876500001", "12 MG Road", "Pune", "411001")
+    code, remark = (Masker().mask(t, known)[0] for t in ("PARCEL_DAMAGED", "Asha, 9876500001: box torn"))
+    out = await gateway.read_reason(
+        ReasonInput(code=code, remark=remark), conversation=ref, deadline=Deadline.after(clock, 20)
+    )
+    assert out is ReasonReading.NOT_FIXABLE
+
+    costs = await rows(db, "SELECT component, cost_usd_low FROM cost_record")
+    assert [tuple(c) for c in costs] == [("llm", Decimal("0.00027000"))]
+    events = await rows(db, "SELECT type, details FROM timeline_event ORDER BY id")
+    assert [e["type"] for e in events] == ["LLM_CALL", "REASON_READ"]
+    assert events[0]["details"]["prompt"] == "read_reason_v1"
+    assert events[1]["details"] == {"reading": "NOT_FIXABLE", "confidence": 0.9}
 
 
 async def test_misconfigured_alert_is_raised_then_cleared(db):

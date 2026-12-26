@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from app.conversation.types import Draft, Question
 from app.core.enums import Action, Flow, Language, Outcome, ReasonCode
 from app.domain.brands import BrandConfig
+from app.domain.reasons import read_language
 
 FIRST_QUESTION: dict[Flow, Question] = {
     Flow.RESCHEDULE: Question.DAY,
@@ -12,6 +13,7 @@ FIRST_QUESTION: dict[Flow, Question] = {
     Flow.PREPAID: Question.ACCEPTANCE,
     Flow.REFUSAL: Question.REASON,
     Flow.CANCEL: Question.CONFIRM,
+    Flow.GENERAL: Question.ORDER,
 }
 
 OUTCOME: dict[Action, Outcome] = {
@@ -33,11 +35,14 @@ OFFER: dict[str, str] = {
 _REFUSAL_HINTS = {"customer says not ordered": "not_ordered", "refused at door": "refused_at_door"}
 
 
-def initial_flow(reason: ReasonCode, remark: str | None, brand: BrandConfig) -> tuple[Flow, Draft]:
-    """The flow of the NDR reason. A brand that does not allow its fix gets a re-attempt instead."""
+def initial_flow(reason: ReasonCode | None, remark: str | None, brand: BrandConfig) -> tuple[Flow, Draft]:
+    """The flow of the NDR reason, or the general one when the reason is unknown (SD-59).
+    A brand that does not allow the reason's fix gets a re-attempt instead."""
     allowed = brand.allowed_actions
     hint = None
     match reason:
+        case None:
+            flow = Flow.GENERAL
         case ReasonCode.ADDRESS_ISSUE:
             flow = Flow.ADDRESS if "address" in allowed else Flow.RESCHEDULE
         case ReasonCode.COD_NOT_READY:
@@ -57,14 +62,16 @@ _REASON_FLOW = {
 }
 
 
-def opener_key(flow: Flow, reason: ReasonCode) -> str:
+def opener_key(flow: Flow, reason: ReasonCode | None) -> str:
     """The reason's own opener, or the plain reschedule one when the brand does not allow its fix."""
+    if reason is None:
+        return "opener.general"
     if flow is Flow.RESCHEDULE and reason in _REASON_FLOW:
         return "opener.reschedule"
     return f"opener.{reason.value}"
 
 
 def opener_language(preferred: str | None, brand_languages: Sequence[Language]) -> Language:
-    """SD-15, SD-25, SD-30. Hinglish is never chosen here: the NDR data has no such value."""
-    wanted = {"hi": Language.HI, "ta": Language.TA}.get(preferred or "", Language.EN)
+    """SD-15, SD-25, SD-30, SD-58. ``preferred`` is the TMS value as sent: any text, or nothing."""
+    wanted = read_language(preferred) or Language.EN
     return wanted if wanted in brand_languages else brand_languages[0]

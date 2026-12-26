@@ -12,8 +12,17 @@ from datetime import date
 from typing import Any, ClassVar, Literal, Protocol
 
 from app.config import Settings
-from app.conversation.decide import classify, decide, decide_after_write, decide_refused, stop_decision
-from app.conversation.flows import RESCUED, initial_flow, opener_key, opener_language
+from app.conversation.decide import (
+    can_reopen,
+    classify,
+    decide,
+    decide_after_write,
+    decide_refused,
+    left_with_ops,
+    not_fixable_decision,
+    stop_decision,
+)
+from app.conversation.flows import FIRST_QUESTION, RESCUED, initial_flow, opener_key, opener_language
 from app.conversation.lease import ConversationNotFound, LeaseManager
 from app.conversation.types import (
     ContactFacts,
@@ -42,6 +51,7 @@ from app.core.enums import (
     Outcome,
     Priority,
     ReasonCode,
+    ReasonReading,
     Slot,
     Source,
     State,
@@ -56,6 +66,7 @@ from app.core.records import (
     ConversationRow,
     LeaseGrant,
     MessageRow,
+    NdrRow,
     NewJob,
     Sealed,
     StopPlan,
@@ -81,11 +92,12 @@ from app.db.repos.messages import MessageRepo
 from app.db.repos.ops import PincodeCacheRepo
 from app.db.repos.shipments import NdrRepo
 from app.db.tx import Tx
-from app.domain.address import parse_address
+from app.domain.address import address_hint, parse_address
 from app.domain.brands import BrandService
 from app.domain.dates import RTO_REASON, validate_concrete
 from app.domain.dates import Rejected as DateRejected
 from app.domain.pincode import Serviceable, check_pincode, pincode_format
+from app.domain.reasons import known_reason
 from app.jobs.queue import JobQueue
 from app.outbound.composer import ComposeContext, ReplyComposer, record_guardrail_trip
 from app.outbound.gate import OutboundGate
@@ -96,7 +108,7 @@ from app.understanding import rules as rule_types
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, MaskedText, Masker
 from app.understanding.rules import Rules, derive_language
-from app.understanding.schema import GatewayError, Understanding, UnderstandInput
+from app.understanding.schema import GatewayError, ReasonInput, Understanding, UnderstandInput
 from app.understanding.script import detect_script
 from app.writeback import reads
 from app.writeback.executor import WriteBack
@@ -117,10 +129,14 @@ _EXPECTING: dict[Question, tuple[str, ...]] = {
     Question.REASON: ("reason",),
     Question.OPTIONS: ("reason",),
     Question.CONFIRM: ("yes_no",),
+    Question.ORDER: ("yes_no",),
+    Question.WHAT_WRONG: ("reason",),
+    Question.WHOSE: ("whose_order",),
 }
 _LLM_FLOW = {Flow.RESCHEDULE: "reschedule", Flow.PREPAID: "prepaid", Flow.REFUSAL: "refusal",
              Flow.CANCEL: "cancel"}  # fmt: skip
 _LLM_STATE = (State.OPENED, State.REMINDED, State.COLLECTING, State.CONFIRMING, State.CLOSED)
+_REOPENED = (State.COLLECTING, State.CONFIRMING, State.HANDED_OVER)
 
 
 class NotAssigned(AppError):
@@ -193,10 +209,17 @@ class TurnService:
     # ----------------------------------------------------------------------------------- entry points
 
     async def start(self, conversation_id: str, *, deadline: Deadline) -> TurnResult:
-        """First contact: sends the opener. Does nothing unless the conversation is NEW."""
+        """First contact: sends the opener, or leaves a reason that the customer cannot fix to ops.
+        Does nothing unless the conversation is NEW."""
         done = _Sent()
         async with self.leases.hold(conversation_id) as lease:
             ctx = await self._load(conversation_id)
+            reading = None
+            if self._may_open(ctx) and ctx.ndr.reason_code is None:
+                reading = await self._read_reason(ctx, deadline)
+                # That took seconds: a STOP on another shipment or a takeover may have come in.
+                ctx = await self._load(conversation_id)
+                ctx = replace(ctx, ndr=replace(ctx.ndr, reason_code=reading.reason))
             conv = ctx.conv
             if conv.state is not State.NEW or conv.mode is not Mode.AGENT:
                 return await self._result(conversation_id, done)
@@ -211,8 +234,8 @@ class TurnService:
                     timeline=(TimelineSpec(TimelineType.CONVERSATION_CLOSED, {"outcome": "opted_out"}),),
                 )
                 await self._apply(lease, ctx, closed, done=done)
-            elif self._gate.capabilities(conv.channel).can_initiate:
-                await self._open(lease, ctx, done)
+            elif self._may_open(ctx):
+                await self._open(lease, ctx, reading, done)
             return await self._result(conversation_id, done)
 
     async def handle_inbound(
@@ -358,18 +381,66 @@ class TurnService:
 
     # ------------------------------------------------------------------------------------- the turn
 
-    async def _open(self, lease: LeaseGrant, ctx: TurnContext, done: _Sent) -> None:
-        flow, draft = initial_flow(ctx.ndr.reason_code, ctx.ndr.courier_remark, ctx.brand)
-        language = opener_language(ctx.contact.preferred_language, ctx.brand.languages)
-        decision = Decision(
-            changes=ConversationChanges(
-                state=State.OPENED, flow=flow, opened_at=ctx.now, language=language
-            ),
-            draft=draft,
-            replies=(ReplySpec((TemplateRef(opener_key(flow, ctx.ndr.reason_code)),), "opener"),),
-            jobs=(self._timer_job(ctx.conv, JobKind.REMINDER, ctx),),
-            timeline=(TimelineSpec(TimelineType.CONVERSATION_OPENED, {"flow": flow.value}),),
+    def _may_open(self, ctx: TurnContext) -> bool:
+        conv = ctx.conv
+        return (
+            conv.state is State.NEW
+            and conv.mode is Mode.AGENT
+            and not ctx.contact.opted_out
+            and self._gate.capabilities(conv.channel).can_initiate
         )
+
+    async def _read_reason(self, ctx: TurnContext, deadline: Deadline) -> ReasonReading:
+        """What a reason code that is not one of ours means (SD-58). UNKNOWN when the model cannot
+        tell or does not answer: first contact does not wait for it."""
+        ndr, known = await self._known_pii(ctx)
+        remark = ndr.courier_remark or ""
+        if not ndr.reason_code.strip() and not remark.strip():
+            return ReasonReading.UNKNOWN
+        inp = ReasonInput(
+            code=self._masker.mask(ndr.reason_code, known)[0],
+            remark=self._masker.mask(remark, known)[0] if remark.strip() else None,
+        )
+        reading = await self._gateway.read_reason(
+            inp, conversation=self._ref(ctx), deadline=self._capped(deadline, LLM_BUDGET_S)
+        )
+        if not isinstance(reading, ReasonReading):  # a GatewayError
+            return ReasonReading.UNKNOWN
+        if reading is ReasonReading.COD_NOT_READY and ctx.ndr.payment_mode != "COD":
+            return ReasonReading.UNKNOWN  # no cash was due, so its opener would be false (SD-64)
+        return reading
+
+    async def _open(
+        self, lease: LeaseGrant, ctx: TurnContext, reading: ReasonReading | None, done: _Sent
+    ) -> None:
+        """``reading``: what the model made of the reason code, or None for one of our own codes."""
+        ndr = ctx.ndr
+        if reading is ReasonReading.NOT_FIXABLE:
+            decision = not_fixable_decision(ctx)
+        else:
+            flow, draft = initial_flow(ndr.reason_code, ndr.courier_remark, ctx.brand)
+            order = {
+                "awb": ndr.awb,
+                "items": ndr.items,
+                "address": ndr.address_hint,
+                "payment": (ndr.payment_mode, ndr.cod_amount),
+            }
+            opener = TemplateRef(opener_key(flow, ndr.reason_code), order if flow is Flow.GENERAL else {})
+            decision = Decision(
+                changes=ConversationChanges(
+                    state=State.OPENED,
+                    flow=flow,
+                    opened_at=ctx.now,
+                    language=opener_language(ctx.contact.preferred_language, ctx.brand.languages),
+                ),
+                draft=draft,
+                replies=(ReplySpec((opener,), "opener"),),
+                jobs=(self._timer_job(ctx.conv, JobKind.REMINDER, ctx),),
+                timeline=(TimelineSpec(TimelineType.CONVERSATION_OPENED, {"flow": flow.value}),),
+            )
+        if reading is not None:
+            changes = decision.changes.model_copy(update={"understood_reason": reading})
+            decision = replace(decision, changes=changes)
         await self._apply(lease, ctx, decision, done=done)
 
     async def _turn(
@@ -458,6 +529,8 @@ class TurnService:
             earlier = [await reads.get_write(tx, write_id) for write_id in plan.awaiting]
         lost = any(w.status in (WriteStatus.REJECTED, WriteStatus.FAILED) for w in earlier)
         reason = "stop_opt_out_failed" if failed else "stop_write_failed" if lost else None
+        if reason is None and conv.needs_ops and left_with_ops(conv):
+            reason = conv.needs_ops_reason  # the parcel is still theirs to sort out (SD-64)
         changes: dict[str, Any] = {
             "state": State.CLOSED,
             "outcome": Outcome.OPTED_OUT,
@@ -479,9 +552,12 @@ class TurnService:
         text = message.text or ""
         if not text.strip():
             return Observation(now=ctx.now, language=conv.language or Language.EN, non_text=True)
-        # SD-54: a prepaid switch offered after a booking is confirmed while the conversation stays closed
+        # A plain yes or no is also read by the rules when a prepaid switch was offered after a booking,
+        # which is confirmed while the conversation stays closed (SD-54), and when the general opener
+        # asked whether the order is right (SD-59).
         offered = conv.state is State.CLOSED and ctx.draft.proposal is not None
-        rule_state = State.CONFIRMING if offered else conv.state
+        yes_no = offered or _question(ctx) is Question.ORDER
+        rule_state = State.CONFIRMING if yes_no else conv.state
         rule = self._rules.check(text, state=rule_state, flow=conv.flow, language=conv.language)
         understanding: Understanding | None = None
         failed = False
@@ -490,7 +566,7 @@ class TurnService:
         llm_allowed = (
             conv.flow is not Flow.ADDRESS  # address text never reaches the LLM
             and conv.state not in (State.NEW, State.STOPPING)
-            and (conv.state is not State.CLOSED or conv.outcome in RESCUED)
+            and (conv.state is not State.CLOSED or conv.outcome in RESCUED or can_reopen(ctx))
         )
         if isinstance(rule, rule_types.NeedsLLM) and llm_allowed:
             understanding, failed = await self._understand(ctx, message, deadline)
@@ -520,12 +596,41 @@ class TurnService:
         self, ctx: TurnContext, message: MessageRow, deadline: Deadline
     ) -> tuple[Understanding | None, bool]:
         conv = ctx.conv
+        _, known = await self._known_pii(ctx)
+        async with self._db.tx() as tx:
+            recent = await self._messages.recent_visible(tx, conv.id, 5)
+        masked, _ = self._masker.mask(message.text or "", known)
+        turns = tuple(
+            (
+                "customer" if m.direction == "in" else "agent",
+                self._masker.mask_outbound(m.text, known)
+                if m.author == "agent"
+                else self._masker.mask(m.text, known)[0],
+            )
+            for m in recent
+            if m.id != message.id and m.text
+        )[-4:]
+        # CLOSED tells the model that a booking is done, which is not so after an off-topic close.
+        open_ = conv.state not in _LLM_STATE or can_reopen(ctx)
+        inp = UnderstandInput(
+            message=masked,
+            recent_turns=turns,
+            flow=_LLM_FLOW.get(conv.flow, "generic"),
+            state=State.COLLECTING.value if open_ else conv.state.value,
+            expecting=_EXPECTING.get(_question(ctx), ()),
+            language_hint=conv.language,
+        )
+        result = await self._gateway.understand(
+            inp, conversation=self._ref(ctx), deadline=self._capped(deadline, LLM_BUDGET_S)
+        )
+        return (None, True) if isinstance(result, GatewayError) else (result, False)
+
+    async def _known_pii(self, ctx: TurnContext) -> tuple[NdrRow, KnownPII]:
         async with self._db.tx() as tx:
             contact = await self._contacts.get(tx, ctx.contact.id)
-            ndr = await self._ndrs.get(tx, conv.tenant_ref, conv.ndr_id)
-            recent = await self._messages.recent_visible(tx, conv.id, 5)
+            ndr = await self._ndrs.get(tx, ctx.conv.tenant_ref, ctx.conv.ndr_id)
         address = json.loads(ndr.address.reveal(self._crypto))
-        known = KnownPII(
+        return ndr, KnownPII(
             name_tokens=tuple(contact.name.reveal(self._crypto).split()),
             phone=contact.phone.reveal(self._crypto),
             line1=address.get("line1") or "",
@@ -533,26 +638,8 @@ class TurnService:
             pincode=address.get("pincode") or "",
             draft_landmark=ctx.draft.address.landmark,
             draft_line1=ctx.draft.address.line1,
+            shown_address=ctx.ndr.address_hint,
         )
-        masked, _ = self._masker.mask(message.text or "", known)
-        turns = tuple(
-            ("customer" if m.direction == "in" else "agent", self._masker.mask(m.text, known)[0])
-            for m in recent
-            if m.id != message.id and m.text
-        )[-4:]
-        question = Question.CONFIRM if ctx.draft.proposal is not None else ctx.draft.question
-        inp = UnderstandInput(
-            message=masked,
-            recent_turns=turns,
-            flow=_LLM_FLOW.get(conv.flow, "generic"),
-            state=conv.state.value if conv.state in _LLM_STATE else State.COLLECTING.value,
-            expecting=_EXPECTING.get(question, ()),
-            language_hint=conv.language,
-        )
-        result = await self._gateway.understand(
-            inp, conversation=self._ref(ctx), deadline=self._capped(deadline, LLM_BUDGET_S)
-        )
-        return (None, True) if isinstance(result, GatewayError) else (result, False)
 
     async def _check_pincode(self, conv: ConversationRow, pincode: str, deadline: Deadline):
         tms = self._tms.for_eval(conv.id) if conv.channel == "eval" else self._tms.own()
@@ -598,6 +685,8 @@ class TurnService:
             if changes.get("state") is State.CLOSED and changes.get("outcome") is not Outcome.CLOSED_IN_TMS:
                 # SD-55: we are done with this NDR; tms_status still mirrors the TMS
                 await self._ndrs.set_handled_by_us(tx, conv.tenant_ref, conv.ndr_id)
+            elif conv.outcome is Outcome.OFF_TOPIC_CLOSED and changes.get("state") in _REOPENED:
+                await self._ndrs.set_handled_by_us(tx, conv.tenant_ref, conv.ndr_id, False)
             if decision.suppress_contact:
                 await self._contacts.set_opted_out(tx, ctx.contact.id)
             reply_language = changes.get("language") or conv.language or Language.EN
@@ -680,6 +769,9 @@ class TurnService:
             contact = await self._contacts.get(tx, ndr.contact_id)
             opted_out = await self._contacts.get_fresh_opt_out(tx, ndr.contact_id)
             writes = await reads.list_writes(tx, conversation_id)
+            superseded = conv.state is State.CLOSED and (
+                await self._conversations.get_active_for_ndr(tx, conv.tenant_ref, conv.ndr_id) is not None
+            )
         brand = await self._brands.get(ndr.brand)
         draft, unreadable = Draft(), False
         if conv.draft is not None:
@@ -701,11 +793,17 @@ class TurnService:
                 ndr_id=ndr.ndr_id,
                 awb=ndr.awb,
                 brand=ndr.brand,
-                reason_code=ReasonCode(ndr.reason_code),
+                reason_code=_reason(ndr.reason_code, conv.understood_reason),
                 courier_remark=ndr.courier_remark,
                 payment_mode=ndr.payment_mode,
                 city=address.get("city") or "",
                 item=str(ndr.items[0].get("name") or "order") if ndr.items else "order",
+                items=tuple((str(i.get("name") or "order"), i.get("qty") or 1) for i in ndr.items),
+                address_hint=address_hint(
+                    address.get("line1") or "", address.get("city") or "", address.get("pincode") or ""
+                ),
+                cod_amount=ndr.cod_amount,
+                closed_in_tms=ndr.tms_status == "closed",
             ),
             contact=ContactFacts(
                 id=contact.id, opted_out=opted_out, preferred_language=contact.preferred_language
@@ -714,6 +812,7 @@ class TurnService:
             draft=draft,
             writes=WritesSummary({w.action: w for w in writes}),  # oldest first: the latest wins
             now=self._clock.now(),
+            superseded=superseded,
         )
 
     async def _result(self, conversation_id: str, done: _Sent) -> TurnResult:
@@ -802,6 +901,18 @@ class TurnService:
 
     def _capped(self, deadline: Deadline, seconds: float) -> Deadline:
         return Deadline.after(self._clock, deadline.cap(seconds))
+
+
+def _reason(code: str, understood: ReasonReading | None) -> ReasonCode | None:
+    """The TMS stores any text as the reason code (SD-58). None: not one of ours, and not understood."""
+    return known_reason(code) or (understood.reason if understood else None)
+
+
+def _question(ctx: TurnContext) -> Question:
+    """What the customer was asked last."""
+    if ctx.draft.proposal is not None:
+        return Question.CONFIRM
+    return ctx.draft.question or FIRST_QUESTION[ctx.conv.flow]
 
 
 def _stored(write: WriteRow) -> WriteResult | None:

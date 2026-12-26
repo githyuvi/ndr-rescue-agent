@@ -16,6 +16,22 @@ class ReasonCode(StrEnum):
     CUSTOMER_REFUSED = "CUSTOMER_REFUSED"
 
 
+class ReasonReading(StrEnum):
+    """What an unfamiliar reason code and its courier remark mean (SD-58)."""
+
+    CUSTOMER_NOT_REACHABLE = "CUSTOMER_NOT_REACHABLE"
+    FUTURE_DELIVERY_REQUESTED = "FUTURE_DELIVERY_REQUESTED"
+    ADDRESS_ISSUE = "ADDRESS_ISSUE"
+    COD_NOT_READY = "COD_NOT_READY"
+    CUSTOMER_REFUSED = "CUSTOMER_REFUSED"
+    NOT_FIXABLE = "NOT_FIXABLE"  # understood, but the customer cannot fix it, e.g. a lost parcel (SD-60)
+    UNKNOWN = "UNKNOWN"  # nothing understood: the customer is asked (SD-59)
+
+    @property
+    def reason(self) -> ReasonCode | None:
+        return ReasonCode(self.value) if self.value in ReasonCode else None
+
+
 class Language(StrEnum):
     EN = "en"
     HINGLISH = "hinglish"
@@ -55,6 +71,7 @@ class Flow(StrEnum):
     PREPAID = "prepaid"
     REFUSAL = "refusal"
     CANCEL = "cancel"
+    GENERAL = "general"  # the reason is unknown (SD-59)
 
 
 class Outcome(StrEnum):
@@ -64,6 +81,7 @@ class Outcome(StrEnum):
     RTO = "rto"
     OPTED_OUT = "opted_out"
     ABUSE_CLOSED = "abuse_closed"
+    OFF_TOPIC_CLOSED = "off_topic_closed"  # SD-61
     CLOSED_IN_TMS = "closed_in_tms"
     HANDED_OVER = "handed_over"
 
@@ -75,6 +93,9 @@ class HandoverReason(StrEnum):
     CHANGE_REQUEST = "change_request"
     CALLBACK_REQUEST = "callback_request"  # SD-34
     NO_ALLOWED_ACTION = "no_allowed_action"
+    NOT_FIXABLE = "not_fixable"  # the customer cannot fix the reason (SD-60)
+    WRONG_NUMBER = "wrong_number"  # SD-62
+    OTHER_REQUEST = "other_request"  # about this delivery, but the agent has no action for it (SD-60)
 
 
 class Action(StrEnum):
@@ -127,6 +148,7 @@ class TimelineType(StrEnum):
     MESSAGE_DELIVERY = "MESSAGE_DELIVERY"
     MESSAGE_BLOCKED = "MESSAGE_BLOCKED"
     LLM_CALL = "LLM_CALL"
+    REASON_READ = "REASON_READ"
     INTENT = "INTENT"
     VALIDATION_FAILED = "VALIDATION_FAILED"
     CONFIRM_REQUESTED = "CONFIRM_REQUESTED"

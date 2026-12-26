@@ -11,7 +11,8 @@ from app.llm.completion.deepseek_chat import DeepSeekChat
 from app.llm.errors.deepseek import DeepSeekErrors
 from app.llm.limits.deepseek_flash import DEEPSEEK_FLASH_LIMITS
 from app.llm.pricing.deepseek_flash import DEEPSEEK_FLASH_PRICING
-from app.llm.prompts.understand_v1 import UnderstandV1
+from app.llm.prompts.read_reason_v1 import ReadReasonV1
+from app.llm.prompts.understand_v2 import UnderstandV2
 from app.llm.retry.one_retry import OneRetry
 from app.llm.usage.deepseek import DeepSeekUsage
 
@@ -22,7 +23,8 @@ DEEPSEEK_FLASH = ModelSpec(
     usage=DeepSeekUsage(),
     errors=DeepSeekErrors(),
     retry=OneRetry(call_timeout_s=8.0),
-    prompt=UnderstandV1(),
+    prompt=UnderstandV2(),
+    reason_prompt=ReadReasonV1(),
     limits=DEEPSEEK_FLASH_LIMITS,
     pricing=DEEPSEEK_FLASH_PRICING,
 )
