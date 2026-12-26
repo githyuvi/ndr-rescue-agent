@@ -71,7 +71,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-61 | Customers who keep going off-topic | NDR Desk Lead | Decided |
 | SD-62 | "Not my order", an unknown cause, and the off-topic metric | Ops Head | Decided |
 | SD-63 | When the agent should not simply resume a chat | Ops Head | Decided |
-| SD-64 | Details that came up while building SD-58 to SD-63 | Ops Head | Proposed |
+| SD-64 | Details that came up while building SD-58 to SD-63 | Ops Head | Decided |
 
 ---
 
@@ -634,7 +634,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md`; `app/conversation/`.
 
 ### SD-64: Details that came up while building SD-58 to SD-63
-- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Four cases were not covered by the decisions. Is the behaviour as built right?
   1. A code or remark that says bad weather, a vehicle breakdown, a strike or an area we don't serve counts as "the customer can't fix it", like a lost parcel: straight to ops, no message.
   2. The model reads an unfamiliar code as "cash not ready", but the order is already paid online: the agent asks the general question instead.
@@ -643,5 +643,5 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Context and evidence:** (1) After bad weather or a breakdown a new delivery day could work, so the customer could be asked for one. (3) After an opt-out the TMS refuses a re-attempt for that shipment, so ops can't book one there, even when a stranger wrote the STOP.
 - **Options:** (a) accept all four as built; (b) accept 2, 3 and 4, and offer a new delivery day for weather and breakdowns; (c) accept 1, 2 and 4, and leave the TMS opt-out to ops when the number was wrong; (d) both changes.
 - **Recommendation:** (a). It follows SD-60 and SD-41 literally.
-- **Decision (stakeholder reply):** TBD.
-- **Applied in:** built as described: `app/llm/prompts/read_reason_v1.md`, `app/conversation/turn_service.py`, `app/conversation/decide.py`.
+- **Decision (stakeholder reply):** (a), all four as built.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `docs/lld/05-conversation-engine.md`; `app/llm/prompts/read_reason_v1.md`, `app/conversation/turn_service.py`, `app/conversation/decide.py`.

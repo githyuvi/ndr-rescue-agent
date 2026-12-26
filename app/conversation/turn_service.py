@@ -407,7 +407,7 @@ class TurnService:
         if not isinstance(reading, ReasonReading):  # a GatewayError
             return ReasonReading.UNKNOWN
         if reading is ReasonReading.COD_NOT_READY and ctx.ndr.payment_mode != "COD":
-            return ReasonReading.UNKNOWN  # no cash was due, so its opener would be false
+            return ReasonReading.UNKNOWN  # no cash was due, so its opener would be false (SD-64)
         return reading
 
     async def _open(
@@ -530,7 +530,7 @@ class TurnService:
         lost = any(w.status in (WriteStatus.REJECTED, WriteStatus.FAILED) for w in earlier)
         reason = "stop_opt_out_failed" if failed else "stop_write_failed" if lost else None
         if reason is None and conv.needs_ops and left_with_ops(conv):
-            reason = conv.needs_ops_reason  # the parcel is still theirs to sort out (SD-60, SD-62)
+            reason = conv.needs_ops_reason  # the parcel is still theirs to sort out (SD-64)
         changes: dict[str, Any] = {
             "state": State.CLOSED,
             "outcome": Outcome.OPTED_OUT,
