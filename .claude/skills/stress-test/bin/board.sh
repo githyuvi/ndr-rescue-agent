@@ -17,6 +17,21 @@ RUN_DIR="${STRESS_RUN_DIR:?set STRESS_RUN_DIR to the run folder}"
 BOARD="$RUN_DIR/board"; mkdir -p "$BOARD"
 cmd="${1:?post|read|wait}"; shift
 
+usage_post() {
+  echo "board.sh post: $1" >&2
+  echo "usage: board.sh post <from> <to> <type> [ref] --text \"message\"" >&2
+  echo "       board.sh post <from> <to> <type> [ref] < body.json" >&2
+  exit 2
+}
+
+# Read the body from stdin, but give up if nothing arrives, so a post with no body
+# fails instead of waiting forever.
+read_stdin() {
+  python3 -c 'import select,shutil,sys
+if sys.stdin.isatty() or not select.select([sys.stdin], [], [], 5)[0]: sys.exit(1)
+shutil.copyfileobj(sys.stdin.buffer, sys.stdout.buffer)'
+}
+
 json_escape() { python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))'; }
 
 case "$cmd" in
@@ -27,10 +42,15 @@ case "$cmd" in
     # placeholder for "no ref" and is consumed.
     if [ "${1-}" = "" ] && [ "$#" -gt 0 ]; then shift; fi
     if [ "${1-}" != "" ] && [ "${1-}" != "--text" ]; then ref="$1"; shift; fi
+    # A message passed as a plain argument lands here as the ref.
+    case "$ref" in *[!A-Za-z0-9._-]*) usage_post "the message needs --text or stdin";; esac
     if [ "${1-}" = "--text" ]; then
-      shift; body="$(printf '%s' "${1-}" | json_escape)"
+      [ "$#" -eq 2 ] || usage_post "--text takes exactly one quoted message"
+      body="$(printf '%s' "$2" | json_escape)"
     else
-      raw="$(cat)"; [ -n "$raw" ] || raw='{}'; body="$raw"
+      [ "$#" -eq 0 ] || usage_post "unexpected argument: $1"
+      raw="$(read_stdin)" || usage_post "no message: nothing arrived on stdin"
+      [ -n "$raw" ] || raw='{}'; body="$raw"
     fi
     ns="$(python3 -c 'import time;print(time.time_ns())')"
     f="$BOARD/${ns}-${from}-${type}.json"

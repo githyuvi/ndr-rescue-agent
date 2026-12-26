@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # api.sh — the ONLY way the stress-test team reaches the target system.
 #
-# Usage:  api.sh <agent-id> <METHOD> <path> [json-body]
+# Usage:  api.sh <agent-id> <METHOD> <path> [json-body] [if-match]
 #   agent-id : lead | ops-lead | desk-1 | customer-3 | ...  (used for cookie jar + traffic log)
 #   METHOD   : GET POST PUT DELETE PATCH
 #   path     : must start with "/"  (e.g. /api/chat/login)
-#   json-body: optional raw JSON string sent as the request body
+#   json-body: optional raw JSON string sent as the request body ("" for none)
+#   if-match : optional version number, sent as the If-Match header (e.g. takeover)
 #
 # Every request and response is appended to traffic/<agent-id>.jsonl as evidence.
 # Invariants that hold whatever a model does (SD-51):
@@ -18,7 +19,7 @@ RUN_DIR="${STRESS_RUN_DIR:?set STRESS_RUN_DIR to the run folder}"
 RUN_JSON="$RUN_DIR/run.json"
 [ -f "$RUN_JSON" ] || { echo '{"error":"no run.json"}' >&2; exit 2; }
 
-agent="${1:?agent-id}"; method="${2:?METHOD}"; path="${3:?path}"; body="${4-}"
+agent="${1:?agent-id}"; method="${2:?METHOD}"; path="${3:?path}"; body="${4-}"; if_match="${5-}"
 
 case "$path" in /*) ;; *) echo '{"error":"path must start with /"}' >&2; exit 2;; esac
 
@@ -50,6 +51,10 @@ curl_args=(-sS -o "$tmp_body" -D "$tmp_hdr" -X "$method"
   --max-time 30)
 if [ -n "$body" ]; then
   curl_args+=(-H "Content-Type: application/json" --data-raw "$body")
+fi
+
+if [ -n "$if_match" ]; then
+  curl_args+=(-H "If-Match: ${if_match//[$'\r\n']/}")
 fi
 
 start="$(date +%s.%N)"

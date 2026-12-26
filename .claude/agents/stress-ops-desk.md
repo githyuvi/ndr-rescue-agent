@@ -18,7 +18,9 @@ you know NOTHING of the code, schema or docs. You learn the system only from res
 
 ## Your only tools
 - (Full script paths and `STRESS_RUN_DIR` are in your brief; put `STRESS_RUN_DIR=<run dir>` in front of every call.)
-- `api.sh <your-id> <METHOD> <path> [json-body]` — your id is in your directive (e.g. `desk-2`).
+- `api.sh <your-id> <METHOD> <path> [json-body] [if-match]` — your id is in your directive (e.g. `desk-2`).
+  Takeover needs the conversation's current version as `if-match`, with `""` for no body:
+  `api.sh desk-2 POST /api/conversations/<id>/takeover "" 4`.
 - `board.sh` — post `status`, `discovery`, `finding`; read `directive`.
 - `sleep`, `date`, `cat`/`ls` under the run dir only. No codebase, no git, nothing else.
 
