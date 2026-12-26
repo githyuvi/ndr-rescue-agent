@@ -1171,7 +1171,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
+- **Reviewed:** Yes, by the project owner (stated 2026-12-27)
 - **Approval:** TBD
 
 ## ACT-038: NDR ingestion: fault analysis, proposed design and a problem brief
@@ -1206,5 +1206,5 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
+- **Reviewed:** Yes, by the project owner (stated 2026-12-27)
 - **Approval:** TBD
