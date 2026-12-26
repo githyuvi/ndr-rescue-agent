@@ -62,12 +62,14 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 - **RTO by the desk**: not while a re-attempt is still being written; allowed once it is booked. If an RTO from the TMS side overrides a re-attempt the customer asked for, the customer gets one message with the ops contact (SD-53).
 - **A new failure on the same shipment** is a separate case (SD-07).
 - **Fallbacks** (SD-22): if the customer declines the main fix, offer the other allowed fixes, with cancellation last. After 3 failed tries on the same question, hand over to ops. If the customer replies after a hand-over, the agent picks up again unless a desk user has taken over. The ops contact comes from brand config.
+- **Unfamiliar reason**: the TMS can send a reason code we don't know. If the code and the courier remark mean the same as a known reason, take that path; if the code is gibberish, use the remark only (SD-58). If neither helps, tell the customer the order is undelivered, show the AWB, items, address (no house number until they confirm the order) and payment mode, ask whether this is their order, and work out what they want (SD-59). If it is not their order, ask whether the number is wrong or they never ordered. If they ask why it was not delivered, say we have no clear reason, never invent one, and offer to reschedule (SD-62).
+- **Off-topic**: steer back to the delivery twice. On the third off-topic message in a row, close politely and offer the ops contact (SD-61). If the customer then writes about the delivery, carry on; otherwise stay silent (SD-63).
 - **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
 - **STOP**: call the opt-out endpoint and never message the customer again. If a booking the customer confirmed is still being made, it is sent first (SD-46). A STOP on another shipment of the same customer is recorded in the TMS too, with no second confirmation (SD-43).
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
 - **COD not ready**: switch to prepaid. The TMS sends the payment link. **Never offer discounts** (a past 10% offer was billed back to Dellivery).
 - **No customer phone numbers or addresses to third-party AI/LLMs** (legal). Prompts carry placeholders instead, e.g. "Here is the customer's phone number [phone number] and address: [address]". The same applies to other sensitive personal data (SD-05).
-- **Opening language**: the preferred language in its own script, and English when none is given (SD-15, SD-30). Never guessed from the pincode (SD-14).
+- **Opening language**: the preferred language in its own script, and English when none is given or it is not one of our four languages (SD-15, SD-30, SD-58). Never guessed from the pincode (SD-14).
 - Language mix:
   - North: Hinglish in Roman script.
   - Tamil Nadu: Tamil.
@@ -83,7 +85,7 @@ The client wants cost per rescued shipment but did not define how to compute it.
 | **Re-attempt success** | A booked re-attempt, an address update or a prepaid switch counts as a success (SD-02). Rate = successes ÷ attempted shipments (SD-03) |
 | **Attempted shipment** | Any shipment where the agent started a conversation, whatever the outcome |
 | **First contact** | The opener is delivered: the customer's web chat screen receives it, or the eval hook returns it (SD-23) |
-| **Resolved** | The conversation reached a final outcome: rescued, RTO, opted out, abuse-closed, or closed in the TMS. Hand-overs to ops are reported separately as "escalated". Time to resolve runs from first contact, with "from failed attempt" reported alongside (SD-23) |
+| **Resolved** | The conversation reached a final outcome: rescued, RTO, opted out, abuse-closed, off-topic-closed, or closed in the TMS. Hand-overs to ops are reported separately as "escalated". Time to resolve runs from first contact, with "from failed attempt" reported alongside (SD-23, SD-62) |
 | **Rescued shipment cost** | Sum of agent cost (LLM, messaging, voice, other per-conversation cost) over rescued shipments |
 | **Non-rescued shipment cost** | Same cost sum over attempted shipments that were not rescued (RTO, opt-out, abuse, no reply, off-topic) |
 | **Total cost** | Rescued shipment cost + Non-rescued shipment cost |
@@ -104,7 +106,7 @@ Notes:
 |---|---|---|
 | **M1** | **Discovery note** at `docs/discovery.md`, max 2 pages | Users, today's process, success metrics (RTO rate, re-attempt success), scope and non-scope, risks |
 | **M2** | **TMS integration client** | Retries with backoff (5xx), rate limiting (30 req/min/key, honour 429 `Retry-After`), pagination (50/page), **idempotent write-backs** via `Idempotency-Key` (no double reschedules). Poll the feed; the webhook is optional because it drops events |
-| **M3** | **Conversation agent** | Starts the right conversation per failure reason. Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply, then hands to ops (SD-12). On refusal, asks why and gives options, and writes RTO only after the customer confirms the cancellation (SD-04). Closes politely on abuse |
+| **M3** | **Conversation agent** | Starts the right conversation per failure reason, or asks the customer when the reason can't be understood (SD-58, SD-59). Replies in the customer's language. Collects a structured outcome: new slot, corrected address with pincode check, landmark, switch to prepaid. **Confirms back** before writing. Sends **one reminder** if there's no reply, then hands to ops (SD-12). On refusal, asks why and gives options, and writes RTO only after the customer confirms the cancellation (SD-04). Closes politely on abuse and on repeated off-topic messages (SD-61). What it handles and what goes to ops is listed below (SD-60) |
 | **M4** | **Write-back and timeline** | Outcomes update the TMS: re-attempt scheduled, address updated, RTO confirmed. **Per-shipment timeline of every event** |
 | **M5** | **Ops console** | Live list with filters, conversation view, **human takeover**, metrics (contacted, resolved, rescued %, time to resolve, cost metrics from §2.1). Desk users can't change a booked slot, and the no-promise guardrail applies to their messages too. The ops lead can also release another user's takeover and edit brand config (SD-24) |
 | **M6** | **Safety** | PII masked in LLM prompts (as placeholders, SD-05) **and** logs. Never promises refunds or discounts. "STOP" opts the customer out |
@@ -123,6 +125,33 @@ Notes:
 | **B1** | Outbound **voice call** for customers who don't reply. *Future scope, kept open (SD-17)* |
 | **B2** | **Pincode serviceability check** (use `GET /v1/pincodes/{pincode}`). *In scope (SD-17)* |
 | **B3** | Replies in **Tamil or Hindi script** (native script, not just romanised). *In scope (SD-17)* |
+
+### What the agent handles, and what goes to ops (SD-60)
+
+In scope is what the agent can handle itself. Everything else goes to ops.
+
+| In scope: the agent handles it | Decision |
+|---|---|
+| Book a new delivery day and slot | §5 write rules |
+| Correct the address, with a pincode we serve | §2 client rules |
+| Switch a COD order to prepaid, also after a re-attempt is booked | SD-10, SD-54 |
+| Cancel and return the order, after the customer confirms | SD-04 |
+| Opt the customer out on STOP | SD-41 |
+| Ask the customer what went wrong when the reason is unknown | SD-58, SD-59 |
+| Decline a discount or refund, and offer a re-attempt or a return | §2 client rules |
+| Steer an off-topic chat back to the delivery; if that fails, close politely and offer the ops contact | SD-61 |
+| Close politely on abuse and offer the ops contact. After a booking, only flag it for the desk | SD-42 |
+
+| Out of scope: goes to ops | Decision |
+|---|---|
+| A reason the customer can't fix, such as a damaged or lost parcel. The agent does not message the customer, and the chat stays with ops | SD-60, SD-63 |
+| The phone number belongs to someone else. Nothing is written to the TMS, and the chat stays with ops | SD-62, SD-63 |
+| No progress: 3 failed tries on the same question | SD-22 |
+| No allowed fix is left | SD-22 |
+| No reply after the reminder | SD-12 |
+| "Call me instead" | SD-34 |
+| Any change after a booked re-attempt, except a prepaid switch | SD-13, SD-54 |
+| Any other request about this delivery that the agent has no action for | SD-60 |
 
 ### Out of scope (decided)
 
@@ -151,11 +180,14 @@ TMS NDR events (poll / webhook)
 | `COD_NOT_READY` | Offer prepaid switch (no discounts). After the switch the TMS handles the status; no re-attempt write (SD-10) | `POST /payment-mode {"mode":"prepaid"}` |
 | `CUSTOMER_REFUSED`, "not ordered" | Confirm the cancellation, then mark RTO (SD-04) | `POST /rto` |
 | `CUSTOMER_REFUSED`, "refused at door" | Ask why and give options; the last option is "Should we cancel the order?". RTO only after the customer confirms (SD-04) | The write that fits the fix, or `POST /rto` |
+| Unfamiliar code, same meaning as a reason above | That reason's flow (SD-58) | As for that reason |
+| Unfamiliar code, a reason the customer can't fix | Straight to ops (SD-60) | none |
+| Nothing understood from the code or the remark | Show the order, ask whether it is theirs, then work out what they want (SD-59) | The write that fits the fix, or none if handed to ops |
 | Any, customer says STOP | Confirm opt-out once, send nothing more. Opt-out only, even after a booking, address update or prepaid switch; STOP never returns the order (SD-41) | `POST /opt-out` |
 | Any, abuse | Close politely, offer ops contact. After a booking, flag only (SD-42) | no write-back |
 | Any, "call me instead" | Hand over to the desk (SD-34) | none |
 | Any, change asked for after a booked re-attempt | The booking stands and ops are told (SD-13). Only a prepaid switch is still made (SD-54) | `POST /payment-mode` for the switch, otherwise none |
-| Any, off-topic | Redirect to the delivery | none |
+| Any, off-topic | Redirect to the delivery; close politely on the third in a row (SD-61) | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
 | Any, no reply | One reminder after 12 hours, wait another 12 hours, then hand to ops (configurable; 5 minutes each in the eval setup, SD-12) | none (escalate) |
 | Any, after RTO | Nothing more is written to the shipment (SD-19). The only exception is the opt-out write (SD-20) | `POST /opt-out` only |

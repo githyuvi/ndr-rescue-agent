@@ -65,6 +65,13 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-55 | Marking an NDR as done when we close its conversation | Ops Head | Decided |
 | SD-56 | No lockout on the ops login | Project owner | Decided |
 | SD-57 | Eval hooks on the public environments | Project owner | Decided |
+| SD-58 | Unfamiliar reason code or language from the TMS | NDR Desk Lead | Decided |
+| SD-59 | The general question when the reason is unknown | NDR Desk Lead | Decided |
+| SD-60 | What the agent handles, and what goes to ops | Ops Head | Decided |
+| SD-61 | Customers who keep going off-topic | NDR Desk Lead | Decided |
+| SD-62 | "Not my order", an unknown cause, and the off-topic metric | Ops Head | Decided |
+| SD-63 | When the agent should not simply resume a chat | Ops Head | Decided |
+| SD-64 | Details that came up while building SD-58 to SD-63 | Ops Head | Proposed |
 
 ---
 
@@ -241,6 +248,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) offer the other allowed fixes that fit (for a declined prepaid offer, a re-attempt with COD in the date window), with cancellation always last (as SD-04); or hand over at once. (b) 2, 3 or 5 tries. (c) resume, or leave it to the desk. (d) one Dellivery NDR desk contact per brand in brand config, or one global contact.
 - **Recommendation:** (a) offer the other allowed fixes, cancel last; (b) 3 tries on the same question, then hand over with a "a team member will contact you" message; (c) resume if no desk user has taken the conversation over, because a late reply is the best chance of a rescue; (d) one contact per brand in brand config, with a clearly fake placeholder in the demo.
 - **Decision (stakeholder reply):** Recommendation accepted, all four parts: (a) offer the other allowed fixes, with cancellation last; (b) hand over after 3 failed tries on the same question; (c) resume after a late reply unless a desk user has taken over; (d) one ops contact per brand in brand config, with a clearly fake placeholder in the demo.
+- **Note (2026-12-27):** (c) was reviewed and kept. A rule that a chat never returns from ops to the agent was considered and dropped.
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md` §3.8.
 
 ### SD-23: When "first contact" and "resolved" happen
@@ -251,6 +259,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a) headline metric = opener delivered, because that is when the customer is actually reached (on Telegram, also report link issued). (b) resolved = rescued, RTO, opted out, abuse-closed or closed in the TMS, with hand-overs reported separately as "escalated" so they can't make the number look better; clock from first contact, with "from failed attempt" reported alongside.
 - **Decision (stakeholder reply):** Recommendation accepted, without the Telegram part (the channel is now WhatsApp, SD-16). (a) First contact = the opener is delivered: WhatsApp reports it `delivered`, or the eval hook returns it. There is no "link issued" metric. (b) As recommended.
 - **Note (2026-12-24, after SD-16 moved to a web chat):** the definition is unchanged. On the web chat, "delivered" means the customer's chat screen has received the opener. The eval hooks still count the opener as delivered when they return it.
+- **Note (2026-12-27):** a chat closed as off-topic also counts as resolved, as its own outcome (SD-62).
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1; `docs/lld/09-customer-channels.md` §3.4, `docs/lld/10-http-api.md` §3.6.
 
 ### SD-24: What desk users may do from the console
@@ -362,7 +371,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) keep as is; (b) record it as a delivery note; (c) send it to the desk.
 - **Recommendation:** (a). The TMS actions we use have no courier note, and the delivery can still be booked.
 - **Decision (stakeholder reply):** (a), as built: a "call me before you deliver" request is understood as part of the conversation and the delivery is still booked; no courier note is written, because the TMS actions we use have none. Accepted by the project owner as implemented (2026-12-25).
-- **Applied in:** `app/llm/prompts/understand_v1.md`, `app/conversation/decide.py`.
+- **Applied in:** `app/llm/prompts/understand_v2.md`, `app/conversation/decide.py`.
 
 ### SD-36: LLM prices in rupees
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -561,3 +570,78 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a), if graders use the production URL.
 - **Decision (stakeholder reply):** (b), on in both (2026-12-26). No reason was given.
 - **Applied in:** `EVAL_HOOKS_ENABLED=true` on both Railway environments; `DEPLOYMENT.md` §2.
+
+### SD-58: Unfamiliar reason code or language from the TMS
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** The TMS can send a `reason_code` or `preferred_language` that we don't know, including gibberish. Which path does the agent take, and in which language does it open?
+- **Context and evidence:** `POST /v1/sandbox/ndr` accepts any value for both. Of 15 test NDRs read on 2026-12-27, 11 had `CUSTOMER_UNAVAILABLE`, 1 had `gibberish`, and 5 had the language `python` or an empty one. All 15 carried the remark "Phone switched off, no answer at door", and the sandbox call has no field for the remark. As built, a stored NDR with an unknown reason is never contacted, while an unknown language already opens in English.
+- **Options:** (a) a general opener for every unfamiliar code; (b) straight to ops, without a message; (c) work out the meaning from the code and the courier remark, and ask the customer only when that gives nothing.
+- **Recommendation:** (a) at first. The project owner proposed (c).
+- **Decision (stakeholder reply):** (c).
+  - If the reason code and the courier remark together mean the same as a reason we know, take that reason's path. If the code is gibberish, look at the remark only.
+  - If neither tells us anything, open with the general question (SD-59).
+  - If the preferred language can be understood and is one of our four, use it. Otherwise open in English. This extends SD-15, and SD-30 for a TMS value that means Hinglish.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules, §3 M3 and outcome table; `ARCHITECTURE.md` §4.1; `docs/lld/05-conversation-engine.md`, `docs/lld/06-understanding-llm.md`; `app/domain/reasons.py`, `app/understanding/`, `app/conversation/`.
+
+### SD-59: The general question when the reason is unknown
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** When neither the code nor the remark tells us why the delivery failed (SD-58), what does the agent say first, and what happens next?
+- **Context and evidence:** The openers of the five known reasons state a cause, such as "the cash was not ready", which would be false here. The phone number on an order can be wrong, so the first message may reach a stranger.
+- **Options:** for the address in the first message: (a) the full address; (b) the address without the house or flat number until the customer confirms the order.
+- **Recommendation:** (b). The cost is that the customer can't spot a wrong house number in the first message.
+- **Decision (stakeholder reply):**
+  - Say that the order is undelivered, show the AWB, the items, the address and the payment mode, and ask whether this is the correct order.
+  - Then work out what the customer wants, and continue on the path that fits.
+  - STOP, abuse and the other rules apply as in every conversation.
+  - If the agent still can't make progress, hand over to ops (3 failed tries on the same question, SD-22).
+  - Address: (b).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3 outcome table; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md`, `docs/lld/09-customer-channels.md`; `app/conversation/`, `app/outbound/templates/`.
+
+### SD-60: What the agent handles, and what goes to ops
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** Where does the agent's work end? In particular, what happens when we understand the reason but the customer can't fix it, such as a damaged or lost parcel?
+- **Context and evidence:** The agent has five TMS writes: re-attempt, address, prepaid switch, RTO and opt-out. Asking for a new day on a lost parcel could book a delivery that can't happen.
+- **Options:** for a reason the customer can't fix: (a) straight to ops; (b) ask the general question (SD-59).
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), because the agent's scope is limited. In scope is what our agent can handle. Everything else goes to ops.
+- **Note:** the list in `PROJECT_REQUIREMENTS.md` §3 applies this rule to the earlier decisions. Off-topic messages and abuse are in scope, because the agent can handle them itself: it steers off-topic chats back to the delivery and then offers the ops contact (SD-61), and it closes politely on abuse with the ops contact (SD-42).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 ("What the agent handles, and what goes to ops"); `ARCHITECTURE.md` §4.1 and §4.4; `app/conversation/`.
+
+### SD-61: Customers who keep going off-topic
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** The agent is here to solve NDR problems. What does it do when the customer keeps writing about something else?
+- **Context and evidence:** As built, the third off-topic message hands the chat to ops with "a team member will contact you", and the count starts again when the customer writes back, so it never ends. 18 gold samples expect the agent to steer back to the delivery, so closing on the first off-topic message would fail them.
+- **Options:** (a) close politely on the third off-topic message in a row; (b) close, and flag the desk as well; (c) keep the hand-over to ops.
+- **Recommendation:** (a). Only customers who are trying to answer but are unclear go to ops.
+- **Decision (stakeholder reply):** (a). The agent steers back to the delivery, tries, and then offers the ops contact.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules, §3 M3 and outcome table; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md`; `app/conversation/decide.py`.
+
+### SD-62: "Not my order", an unknown cause, and the off-topic metric
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** (a) What if the customer answers the general question with "this is not my order"? (b) What if they ask why the parcel was not delivered, and we don't know? (c) What if they write again after an off-topic close? (d) Does an off-topic close count as "resolved" (SD-23)?
+- **Context and evidence:** (a) "Not my order" can mean a wrong phone number or an order they never placed. SD-04 returns the order after a "not ordered" customer confirms, so a stranger with a wrong number could cancel someone else's order. (d) An abuse close counts as resolved.
+- **Recommendation:** (a) ask which one it is: a wrong number goes to ops with no TMS write, and "never ordered" follows SD-04; (b) say that we don't have a clear reason, and never invent one; (c) reopen if the message is about the delivery, otherwise stay silent; (d) yes, as its own outcome.
+- **Decision (stakeholder reply):** (a), (b) and (d) accepted. For (b), the agent then comes back with an offer to reschedule. (c) is decided in SD-63.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules, §2.1 and §3; `docs/lld/05-conversation-engine.md`, `docs/lld/10-http-api.md`; `app/conversation/decide.py`, `app/db/repos/metrics.py`.
+
+### SD-63: When the agent should not simply resume a chat
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** SD-22(c) stays: the agent resumes when a customer replies after a hand-over, unless a desk user has taken over. Does that also hold (a) after an off-topic close (SD-61), (b) after a hand-over because the customer can't fix the reason, such as a lost parcel (SD-60), and (c) after a hand-over because of a wrong number (SD-62)?
+- **Context and evidence:** SD-22(c) was decided before these three cases existed. In (b) the agent could book a re-attempt for a lost parcel. In (c) it would go on talking to a stranger about someone else's order.
+- **Options:** for each case: resume, or leave the chat with ops.
+- **Recommendation:** (a) resume when the message is about the delivery, otherwise stay silent; (b) and (c) leave the chat with ops.
+- **Decision (stakeholder reply):** as recommended, for all three.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md`; `app/conversation/`.
+
+### SD-64: Details that came up while building SD-58 to SD-63
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** Four cases were not covered by the decisions. Is the behaviour as built right?
+  1. A code or remark that says bad weather, a vehicle breakdown, a strike or an area we don't serve counts as "the customer can't fix it", like a lost parcel: straight to ops, no message.
+  2. The model reads an unfamiliar code as "cash not ready", but the order is already paid online: the agent asks the general question instead.
+  3. A customer writes STOP after the chat went to ops for a wrong number or a reason they can't fix: they are opted out as always (SD-41), also in the TMS, and the ops flag stays.
+  4. While an address is being collected, no message goes to the LLM (SD-05). So "wrong number", "why was it not delivered?" and off-topic messages are not recognised there, and the chat goes to ops after 3 failed tries.
+- **Context and evidence:** (1) After bad weather or a breakdown a new delivery day could work, so the customer could be asked for one. (3) After an opt-out the TMS refuses a re-attempt for that shipment, so ops can't book one there, even when a stranger wrote the STOP.
+- **Options:** (a) accept all four as built; (b) accept 2, 3 and 4, and offer a new delivery day for weather and breakdowns; (c) accept 1, 2 and 4, and leave the TMS opt-out to ops when the number was wrong; (d) both changes.
+- **Recommendation:** (a). It follows SD-60 and SD-41 literally.
+- **Decision (stakeholder reply):** TBD.
+- **Applied in:** built as described: `app/llm/prompts/read_reason_v1.md`, `app/conversation/turn_service.py`, `app/conversation/decide.py`.
