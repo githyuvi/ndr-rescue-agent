@@ -81,6 +81,19 @@ railway up --service web --environment production --ci
 - To go back to an earlier version, check out that commit and deploy it the same way.
 - Only someone logged in to the Railway CLI with access to the project can deploy.
 
+**Taking a service down** (stopping it without deleting anything):
+
+```bash
+railway down --service worker --environment dev --yes
+railway down --service web --environment dev --yes
+```
+
+- `railway down` removes the service's latest deployment, so its process stops. The service, its variables, its settings, its domain and the database all stay. Use `--environment production` for production.
+- Take down the worker first, so it stops polling and writing back before the web goes.
+- The `Postgres` service keeps running. Leave it up: it holds the data.
+- While web is down, its URL returns an error.
+- To bring a service back up, deploy it again as above (`railway up …`).
+
 ## 4. Checking a deployment
 
 ```bash
