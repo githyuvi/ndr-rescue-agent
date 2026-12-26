@@ -1070,3 +1070,39 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-035: Audit of the Claude Code instruction files
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Review | Modification
+
+### Human Direction
+
+- Ran `/doctor prompt-audit` on the instruction files, then asked to apply all proposed patches and suggestions
+
+### AI Execution
+
+- Audited `CLAUDE.md`, the rules, skills and agents; reported 9 findings with patches and 7 flags
+- `council-review`: removed references to a skill that does not exist, corrected agent counts and question numbers, replaced word caps and statistics with plain criteria, removed version history, and settled that PR reviews are in scope
+- `lld`: replaced an undefined rule with "record the alternatives and why"
+- `stress-test`: corrected instructions that could not run; the guard now honours quotes, accepts the `STRESS_RUN_DIR=` prefix, and blocks command substitution, `..` paths and redirects outside the run folder; it is declared in each agent's own frontmatter, and the agents no longer load `CLAUDE.md` (SD-52)
+- Fixed invalid YAML in the `stress-ops-lead` agent and `stress-test` skill headers
+- Deleted the unused `whatsapp-onboarding` skill (SD-16) and the empty `api-design` folder
+- Checks: 58 guard cases, `council-review/tests/eval.sh`, and the stress scripts against a local dummy server. No stress test with real agents was run.
+- Artifacts: `.claude/skills/`, `.claude/agents/`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Kept PR reviews as a use of `council-review`, where the skill contradicted itself
+- Left the user-level `trace-review` skill unchanged, because it applies to every project
+
+### Human Decisions
+
+- Apply all proposed patches and suggestions
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD

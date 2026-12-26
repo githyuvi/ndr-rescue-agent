@@ -12,7 +12,7 @@ You are designing a detailed implementation. Follow this structure:
 
 ## Process
 
-1. **Read the HLD** — Understand the high-level architecture and constraints.
+1. **Read ARCHITECTURE.md** — Understand the high-level architecture and constraints.
 2. **Define data structures** — Classes, models, schemas with fields and types.
 3. **Design method signatures** — Public APIs, parameters, return types, errors.
 4. **Specify algorithms** — Step-by-step logic for non-trivial operations.
@@ -45,8 +45,9 @@ You are designing a detailed implementation. Follow this structure:
 ```
 
 ## Rules
+- Do not repeat or change a decision from a higher document. If the design needs something different, update that document in the same change (`CLAUDE.md` §3)
 - Follow existing codebase patterns and conventions
-- Apply Zero Cognitive Bias Protocol
+- For each non-trivial choice, record the alternatives considered and why this one was chosen (`docs/lld/README.md` §8)
 - No over-engineering — minimum complexity for current requirements
 - Every public method must have clear input/output contracts
 - Error handling is not optional — plan for every failure mode
