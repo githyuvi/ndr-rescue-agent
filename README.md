@@ -140,6 +140,7 @@ Two public environments on Railway, dev and production, each with its own web, w
 - **APIs:** under `/api/` (see [LLD 10](docs/lld/README.md)). Console `POST` and `PUT` calls, including login, need an `Origin` header matching the server.
 - **API docs:** Swagger UI at `/docs` (schema at `/openapi.json`), only when `APP_ENV=development`. That is the default, so set `APP_ENV=production` on any deployment. The page loads its scripts from a public CDN.
 - **Health checks:** `/healthz` and `/readyz`.
+- **Hosting cost:** [`COST_ANALYSIS.md`](COST_ANALYSIS.md) compares the major blocks by relative operation weights (no prices).
 - **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
 
@@ -258,3 +259,5 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-26 | Claude Code / Opus 5.6 | Check document boundaries; merge the HLD into ARCHITECTURE.md (ACT-034) | Human set the document hierarchy, chose the merge, corrected the conflict rule and asked for one architecture skill; AI checked, merged and fixed mismatches; human reviewed and approved |
 | 2026-12-26 | Claude Code / Opus 5.6 + Haiku | Audit and fix the Claude Code skills, agents and stress-test guard; stress test of the local server (ACT-035) | Human ran the audit, asked to apply all of it, set the stress-test target and team, and asked for the `board.sh` fix; AI audited, fixed, tested and ran the stress test; human reviewed and approved |
 | 2026-12-26 | Claude Code / Opus 5.5 | Deploy dev and production on Railway; `DEPLOYMENT.md` (ACT-036) | Human chose the host, env files, eval hooks (SD-57), terminal deploys and private URLs, and ran the setup commands; AI planned, debugged and wrote the docs |
+| 2026-12-26 | Claude Code / Opus 5.5 | Hosting cost analysis by block; `COST_ANALYSIS.md` (ACT-037) | Human asked for relative operation weights, no prices and hosting only; AI analysed the code and wrote it; human review TBD |
+| 2026-12-27 | Claude Code / Opus 5.6 | NDR ingestion: fault analysis, proposed design and a problem brief for an outside solver (ACT-038) | Human raised the problem, supplied the feed facts and asked for the brief; AI found the faults, simulated designs and wrote it; human review TBD |
