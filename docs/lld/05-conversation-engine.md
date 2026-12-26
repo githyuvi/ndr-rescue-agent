@@ -1,6 +1,6 @@
 # LLD 05: Conversation engine (`TurnService`)
 
-Implements HLD §2.4 (state machine and interrupts), §2.5 (flow table), §3.2–§3.3 (F2 and F3 turns), §3.6 (STOP), invariant I4 (only `TurnService` changes a conversation, under its lease) and T1–T4. Decisions come from SD-04, SD-09 to SD-13, SD-15, SD-19, SD-20, SD-22, SD-25, SD-30, SD-32 to SD-34, SD-41 to SD-43 and SD-46. Code: `app/conversation/` (`turn_service.py`, `decide.py`, `flows.py`, `types.py`, `lease.py`).
+Implements ARCHITECTURE.md §4.2 (a customer turn), §4.4 (state machine, flows, interrupts), §4.5 (eval turns), invariant I4 (only `TurnService` changes a conversation, under its lease) and T1–T4. Decisions come from SD-04, SD-09 to SD-13, SD-15, SD-19, SD-20, SD-22, SD-25, SD-30, SD-32 to SD-34, SD-41 to SD-43 and SD-46. Code: `app/conversation/` (`turn_service.py`, `decide.py`, `flows.py`, `types.py`, `lease.py`).
 
 The engine has three layers:
 1. `TurnService` (`turn_service.py`): the I/O shell. It takes the lease, loads the context, calls Understanding and Domain rules, commits, runs writes and hands replies to the gate. Lock order in every transaction: shipment (write-back), then conversation, then contact.
@@ -144,8 +144,8 @@ class TurnService:
                              wait: Deadline | None = None) -> TurnResult: ...
         """One customer turn (F2 in the worker, F3 inline in the web process). wait: lease wait."""
     async def on_timer(self, conversation_id: str, kind: Literal["reminder","handover"]) -> TurnResult: ...
-    async def on_write_settled(self, conversation_id: str, write_id: str) -> TurnResult: ...      # D5
-    async def on_ndr_closed(self, conversation_id: str) -> TurnResult: ...                        # D5
+    async def on_write_settled(self, conversation_id: str, write_id: str) -> TurnResult: ...
+    async def on_ndr_closed(self, conversation_id: str) -> TurnResult: ...
     async def advance_stop_plan(self, conversation_id: str, *, deadline: Deadline) -> TurnResult: ...
     async def desk_action(self, conversation_id: str, user: DeskUser, action: DeskAction,
                           payload: Mapping[str, Any], *, deadline: Deadline) -> WriteStatusView: ...   # 10 §3.4
@@ -248,7 +248,7 @@ handle_inbound(cid, mid, deadline, wait):
   return TurnResult
 ```
 
-Takeover needs no lease (HLD §3.7). If a desk user takes over during steps 3–8, the gate blocks every agent reply (I3), and the fenced commit never touches `mode`.
+Takeover needs no lease (10 §3.4). If a desk user takes over during steps 3–8, the gate blocks every agent reply (I3), and the fenced commit never touches `mode`.
 
 ### 3.4 Observe (I/O, before the pure decision)
 
@@ -288,7 +288,7 @@ observe(ctx, msg, deadline):
 
 After the commit, `OutboundGate.send(message_id)` runs for each new message, in order. The gate reads opt-out and mode fresh (I3). A retryable send error enqueues `send_message` (04). A crash between the commit and the send is recovered by the maintenance sweep (04 §3.5).
 
-### 3.6 STOP (HLD §3.6, SD-09, SD-20, SD-41, SD-43, SD-46)
+### 3.6 STOP (SD-09, SD-20, SD-41, SD-43, SD-46)
 
 **Fast path when the message is stored (D6).** When an inbound text matches the exact STOP rule (06 §3.3), the transaction that stores it (09 §3.5) also sets `customer_contact.opted_out = true`. From that commit on, the gate blocks every message to that contact except the one STOP confirmation, including replies that were composed before the STOP arrived.
 
@@ -338,10 +338,10 @@ decide(ctx, obs):
   elif state in (OPENED, REMINDED): state = COLLECTING
   match sig:
     Cancel(n):     if already confirming a cancel: ask_again()     # a second "cancel" counts a try
-                   else confirm_cancel(n)                           # interrupt 3
+                   else confirm_cancel(n)                           # interrupt: cancel
     Discount:      if the message also names a day or slot: decline_discount + the flow with Schedule
-                   else decline_discount(ctx)                       # interrupt 4, below
-    OffTopic:      ask_again(steer_back)                            # interrupt 6
+                   else decline_discount(ctx)                       # interrupt: discount, below
+    OffTopic:      ask_again(steer_back)                            # interrupt: off-topic
     NonText:       ask the current question with ask_text_only     # no try
     ChangeBooking: the flow with Schedule if a day or slot was said, else ask_again(clarify)
     Unclear:       ask_again(clarify)                               # also for an LLM failure
@@ -475,7 +475,7 @@ fallback(declined):
 | `change_request` | `booking_stands(ops_contact)` |
 | `no_reply` | None (D3: one reminder only) |
 
-### 3.9 After a write (`decide_after_write`, HLD §3.4)
+### 3.9 After a write (`decide_after_write`)
 
 Applied for each settled write in turn:
 
@@ -497,20 +497,21 @@ Applied for each settled write in turn:
 
 - **`on_timer`**: the guards and actions in 04 §3.3.
 - **`on_write_settled`**: under the lease. In `STOPPING`, advance the STOP plan. In `WRITING`, read the write; if it is final and not an `opt_out`, apply `decide_after_write`. Otherwise nothing. Safe to call twice.
-- **`on_ndr_closed`**: in `CLOSED` or `STOPPING`, nothing. If the conversation has an active write, execute it now as a background write, so reconciliation runs at once: our write probably closed the NDR. Otherwise `CLOSED` with outcome `closed_in_tms`, `resolved_at`, timeline `NDR_CLOSED_IN_TMS`, no message and no write (interrupt 7).
+- **`on_ndr_closed`**: in `CLOSED` or `STOPPING`, nothing. If the conversation has an active write, execute it now as a background write, so reconciliation runs at once: our write probably closed the NDR. Otherwise `CLOSED` with outcome `closed_in_tms`, `resolved_at`, timeline `NDR_CLOSED_IN_TMS`, no message and no write.
 - **`desk_action`**: acquire the lease with a 5 s wait, else 409 `CONVERSATION_BUSY`. The user must be assigned, or be an ops lead (403 `NOT_ASSIGNED`).
   - `opt_out`: run `stop_decision` with no confirmation message (the desk is talking to the customer itself), then advance the STOP plan with `source = human`. If no opt-out write was made, the customer had already opted out: 409 `LEDGER_REFUSED`.
   - The others are checked like a customer's (422 `VALIDATION_FAILED` on failure): `reattempt` needs a date and a slot that pass `validate_concrete` (07 §3.1); `address` needs `line1`, `landmark` and a well-formed pincode that `check_pincode` finds serviceable, and takes `city` from the payload or the NDR; `rto` takes a `reason` that is one of the fixed RTO reasons, or the customer-cancel reason; `prepaid` maps to `payment_mode`. `reattempt`, `address` and `prepaid` must be allowed by the brand.
   - Then `writeback.request(source = human, user_id)`; a refusal is 409 `LEDGER_REFUSED` with the reason; else `execute(≤ 20 s)` and `decide_after_write`. It returns the write status; the console answers 202.
 - **`ops_resolved`**: under the lease (5 s wait). `needs_ops = false`. If the state is `HANDED_OVER`, it becomes `CLOSED` with `resolved_at` and keeps the outcome `handed_over`. Timeline `OPS_RESOLVED {user_id, note}`, source `human`.
 
-### 3.11 Eval turns (HLD §3.3)
+### 3.11 Eval turns (Arch §4.5)
 
 Eval turns use the same `handle_inbound`, called by `EvalService` (10 §3.9), with these differences:
 - They run inline in the web process.
 - The deadline is `EVAL_TURN_TIME_LIMIT` (35 s), and the lease wait is the deadline minus 10 s.
 - TMS calls use `TmsClientFactory.for_eval(cid)`.
 - `live = False` in `decide_after_write`, and no `stop_plan` job is queued: the web process holds the grader's key and the worker does not.
+- How the 35 s is spent: the LLM 1–3 s (at most 12 s with its retry), the pincode check under 1 s, a write under 1 s plus backoff. One `Retry-After` wait of up to 33 s [Obs] fits on its own. Two do not, and then the customer gets the honest "confirming" reply.
 
 Before the turn, `EvalService` loads the grader's key (memory, else the sealed `eval_key` row, DEV-032). If there is none, the message is refused with `EvalSessionExpired`, except for a message to a `CLOSED` conversation that is not an exact STOP: that one runs the normal turn, which needs no TMS access (a change request still gets `booking_stands`).
 
@@ -519,7 +520,7 @@ Before the turn, `EvalService` loads the grader's key (memory, else the sealed `
 | Error case | Detection | Handling | User impact |
 |---|---|---|---|
 | Lease busy (worker) | `ConversationBusy` | `Requeue(1)` | Reply a second later |
-| Lease busy past the wait (eval, desk) | `ConversationBusy` after the wait | 409 `CONVERSATION_BUSY` (HLD §4.1) | Grader or desk retries |
+| Lease busy past the wait (eval, desk) | `ConversationBusy` after the wait | 409 `CONVERSATION_BUSY` | Grader or desk retries |
 | Fencing lost | `FencingLost` on commit | The transaction rolls back, including outbox rows. `LeaseManager.hold` raises alert `lease_lost` and re-raises as `ConversationBusy`: the worker job retries and decides afresh; eval and desk get 409 `CONVERSATION_BUSY`. | One delayed turn. No double effect: write keys are derived from the payload. |
 | Turn crashes after the commit, before the TMS call | Lease expires (60 s) | Outbox rows exist. `write_settled` (due 90 s after an inline write) and write recovery (04 §3.5) finish it, or the next turn sees `WRITING` and replies `write_pending_notice`. | Possibly a delayed confirmation |
 | LLM invalid or timed out twice | `gateway_failed` | `Unclear`: `clarify` plus the current question, counted as a try [Arch §8]. Never a write on unvalidated data. | One clarifying question |
@@ -562,4 +563,4 @@ Internal: `app.understanding` (rules, masker, gateway, script), `app.domain` (da
 
 **Replay and soak**
 - The fault soak (`tests/integration/test_fault_soak.py`): 1,000 outcomes through ingestion, jobs, turns, ledger, executor and reconciliation with 15% 5xx and 5% lost responses on writes, with injected crashes. The TMS never applies anything twice, and every conversation ends closed or handed to the desk with every write final.
-- The gold conversations replayed through the eval hooks by the eval harness (`eval_harness/`, `scripts/eval-harness.sh`; 10 §3.10): outcome accuracy, with `opt_out`, `no_promise` and `close_politely` scored separately (HLD §5.1).
+- The gold conversations replayed through the eval hooks by the eval harness (`eval_harness/`, `scripts/eval-harness.sh`; 10 §3.10): outcome accuracy, with `opt_out`, `no_promise` and `close_politely` scored separately (Arch §9.1).

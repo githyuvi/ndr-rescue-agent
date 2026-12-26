@@ -1,4 +1,4 @@
-"""Canonical payload, hash and idempotency key (LLD 08 section 3.6, HLD section 4.10)."""
+"""Canonical payload, hash and idempotency key (LLD 08 section 3.6)."""
 
 import hashlib
 from collections.abc import Mapping

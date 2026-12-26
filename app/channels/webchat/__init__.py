@@ -22,7 +22,7 @@ CAPABILITIES = ChannelCapabilities(
 
 
 def contact_key(phone_hash: bytes) -> str:
-    """Names a contact on the chat_events channel without carrying the number (HLD §3.8)."""
+    """Names a contact on the chat_events channel without carrying the number (LLD 09 §3.4)."""
     return phone_hash.hex()[:16]
 
 

@@ -1,4 +1,4 @@
-"""The LLM gateway (HLD §4.8, LLD 06 §3.5): one task, one schema, one retry, every call recorded.
+"""The LLM gateway (LLD 06 §3.5): one task, one schema, one retry, every call recorded.
 
 It takes only MaskedText (I2) and returns validated data or a GatewayError, never free text (I7).
 """

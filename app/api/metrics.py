@@ -1,4 +1,4 @@
-"""``GET /api/metrics`` (LLD 10 section 3.6, HLD section 4.4).
+"""``GET /api/metrics`` (LLD 10 section 3.6).
 
 Definitions: SD-01 to SD-03, SD-06, SD-23, SD-31. Times are in seconds, percentages 0 to 100.
 """

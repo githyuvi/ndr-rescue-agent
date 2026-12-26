@@ -150,7 +150,7 @@ class TimelineType(StrEnum):
 
 
 class AlertKind(StrEnum):
-    # HLD section 4.4 and the alerts the LLD files raise
+    # LLD 01 section 1.10
     FEED_ORDER_VIOLATION = "feed_order_violation"
     FEED_ID_PATTERN_CHANGED = "feed_id_pattern_changed"
     FEED_COUNT_MISMATCH = "feed_count_mismatch"

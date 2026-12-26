@@ -178,7 +178,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
 - **Question asked:** When `preferred_language` is missing (about 31% of NDRs), may we guess the language from the pincode region?
 - **Decision (stakeholder reply):** No. Do not assume the language from the pincode.
-- **Applied in:** `ARCHITECTURE.md` §4.1, §12.
+- **Applied in:** `ARCHITECTURE.md` §4.1.
 
 ### SD-15: Opening language when it is unknown
 - **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -186,7 +186,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) English, then switch to whatever the customer replies in; (b) a short bilingual opener; (c) ask the customer to pick a language.
 - **Recommendation:** (a). A wrong first language costs one message, and the agent switches after the first reply.
 - **Decision (stakeholder reply):** If there is no preferred language, start in English.
-- **Applied in:** `ARCHITECTURE.md` §4.1, §12.
+- **Applied in:** `ARCHITECTURE.md` §4.1.
 
 ### SD-16: Customer channel
 - **Date:** 2026-12-24 (changed twice the same day). **Stakeholder:** Client. **Status:** Decided.
@@ -194,7 +194,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Decision (stakeholder reply, current):** **No WhatsApp**: it is overkill for this hackathon. The customer channel is a **WhatsApp-style web chat**, served by the same frontend as the ops console. A customer signs in by entering their phone number only: no password and no verification. The project owner accepted that this is not secure (anyone who types a number sees that customer's conversations), for hackathon purposes only.
 - **Earlier decisions (superseded on 2026-12-24):** (1) Real WhatsApp onboarding was future scope, and a Telegram bot was the pilot channel. (2) The pilot channel was WhatsApp through the WhatsApp Cloud API.
 - **Consequences:** No message reaches a customer's phone. The agent posts into the customer's chat inbox, and the customer sees it on signing in. There are no Meta templates, no 24-hour window and no per-message charges. SD-27, SD-28 and SD-29 no longer apply. "First contact" is still "the opener is delivered" (SD-23). On the web chat, that is when the customer's chat screen receives it, so time to first contact now includes the time until the customer opens the chat. The channel stays behind a provider-neutral interface, so WhatsApp or another provider could be added later (`docs/lld/09-customer-channels.md` §3.6).
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §4, §5, §6, §7, §8, §10, §11, §12, §13, §14; `docs/discovery.md` §4; `docs/hld/HLD.md` (status note); `docs/lld/09-customer-channels.md`, `docs/lld/10-http-api.md`.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3, §7; `ARCHITECTURE.md` §2, §3, §4, §5, §6, §7, §8, §10, §11, §12, §13, §14; `docs/discovery.md` §4; `docs/lld/09-customer-channels.md`, `docs/lld/10-http-api.md`.
 
 ### SD-17: Optional enhancements in scope
 - **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
@@ -231,7 +231,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) opt-out only: the fix stands and contact stops; (b) RTO then opt-out, the same as SD-08.
 - **Recommendation:** (b), for consistency with SD-08: in both cases a delivery attempt is still planned for a customer who asked to be left alone. Cost: the earlier rescue is lost. If the Ops Head's reason for SD-08 was specific to bookings, (a) is the better fit.
 - **Decision (stakeholder reply):** Recommendation accepted: (b). After an address update or a prepaid switch, STOP writes RTO first, then opt-out, as in SD-08.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 outcome table; `ARCHITECTURE.md` §3 (Write-back), §4.4, §13 A7; `docs/hld/HLD.md` §3.6.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 outcome table; `ARCHITECTURE.md` §3 (Write-back), §4.3 (L4), §4.4.
 
 ### SD-22: Fallbacks and hand-over to ops
 - **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -240,17 +240,17 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) offer the other allowed fixes that fit (for a declined prepaid offer, a re-attempt with COD in the date window), with cancellation always last (as SD-04); or hand over at once. (b) 2, 3 or 5 tries. (c) resume, or leave it to the desk. (d) one Dellivery NDR desk contact per brand in brand config, or one global contact.
 - **Recommendation:** (a) offer the other allowed fixes, cancel last; (b) 3 tries on the same question, then hand over with a "a team member will contact you" message; (c) resume if no desk user has taken the conversation over, because a late reply is the best chance of a rescue; (d) one contact per brand in brand config, with a clearly fake placeholder in the demo.
 - **Decision (stakeholder reply):** Recommendation accepted, all four parts: (a) offer the other allowed fixes, with cancellation last; (b) hand over after 3 failed tries on the same question; (c) resume after a late reply unless a desk user has taken over; (d) one ops contact per brand in brand config, with a clearly fake placeholder in the demo.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; `ARCHITECTURE.md` §3 (Conversation orchestrator), §4.4; `docs/hld/HLD.md` §2.4, §2.5, §3.2, §3.5, §4.13.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; `ARCHITECTURE.md` §4.4; `docs/lld/05-conversation-engine.md` §3.8.
 
 ### SD-23: When "first contact" and "resolved" happen
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** Two targets need a clock start and stop that no one has defined. (a) Time to first contact (≤ 30 min, SD-06): when does first contact happen? (When this was asked the channel was Telegram, which can't message a customer until they start the bot; SD-16 has since changed to WhatsApp.) (b) Median time to resolve (< 2 hours): which outcomes count as "resolved", and when does the clock start?
-- **Context and evidence:** Through the eval hooks the opener is delivered at once. On WhatsApp, the platform reports each message as sent, delivered, read or failed. The metric outcomes are listed in `docs/hld/HLD.md` §2.4.
+- **Context and evidence:** Through the eval hooks the opener is delivered at once. On WhatsApp, the platform reports each message as sent, delivered, read or failed. The metric outcomes are listed in `docs/lld/10-http-api.md` §3.6.
 - **Options:** (a) start link issued (Telegram only); opener delivered; or both. (b) resolved = any final outcome, or final outcomes other than hand-over to ops; start = failed attempt, or first contact.
 - **Recommendation:** (a) headline metric = opener delivered, because that is when the customer is actually reached (on Telegram, also report link issued). (b) resolved = rescued, RTO, opted out, abuse-closed or closed in the TMS, with hand-overs reported separately as "escalated" so they can't make the number look better; clock from first contact, with "from failed attempt" reported alongside.
 - **Decision (stakeholder reply):** Recommendation accepted, without the Telegram part (the channel is now WhatsApp, SD-16). (a) First contact = the opener is delivered: WhatsApp reports it `delivered`, or the eval hook returns it. There is no "link issued" metric. (b) As recommended.
 - **Note (2026-12-24, after SD-16 moved to a web chat):** the definition is unchanged. On the web chat, "delivered" means the customer's chat screen has received the opener. The eval hooks still count the opener as delivered when they return it.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1, §5.2; `docs/hld/HLD.md` §3.1, §4.4 (Metrics), §5.1; `docs/lld/09-customer-channels.md` §3.5.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2.1; `ARCHITECTURE.md` §4.1; `docs/lld/09-customer-channels.md` §3.4, `docs/lld/10-http-api.md` §3.6.
 
 ### SD-24: What desk users may do from the console
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -259,7 +259,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) the ledger refuses a second re-attempt for everyone, and the desk handles it outside our system; or allow one desk-made change. (b) no difference; or the ops lead can also release another user's takeover and edit brand config. (c) block; warn only; no check.
 - **Recommendation:** (a) refuse for everyone, consistent with SD-13. (b) ops lead can also release another user's takeover and edit brand config; both roles see all metrics. (c) block, show the reason, and let the user rephrase.
 - **Decision (stakeholder reply):** Recommendation accepted: (a) the ledger refuses a second re-attempt for everyone, and the desk handles slot changes outside our system; (b) the ops lead can also release another user's takeover and edit brand config, and both roles see all metrics; (c) the guardrail blocks desk messages too, shows the reason, and lets the user rephrase.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (M5); `ARCHITECTURE.md` §3 (Write-back), §4.4, §7, §13 A7; `docs/hld/HLD.md` §3.4 (L2), §3.7, §4.4, §6 (T10).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (M5); `ARCHITECTURE.md` §4.3 (L2), §4.4, §7; `docs/lld/09-customer-channels.md` §3.2, `docs/lld/10-http-api.md` §3.4.
 
 ### SD-25: Brand language list vs the customer's language
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -268,7 +268,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) reply in the customer's language anyway; the brand list only sets the opener languages; (b) reply in the brand's first listed language.
 - **Recommendation:** (a), because it keeps the client's main ask.
 - **Decision (stakeholder reply):** Recommendation accepted: (a). The agent replies in the customer's language; the brand's list only sets the opener languages.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (G2); `ARCHITECTURE.md` §3 (Domain rules); `docs/hld/HLD.md` §4.9 (brand config), §5.1.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 (G2); `ARCHITECTURE.md` §5.1; `docs/lld/07-domain-rules.md` §3.4.
 
 ### SD-26: How long raw customer data is kept
 - **Date:** 2026-12-24. **Stakeholder:** Client (legal rule). **Status:** Decided.
@@ -277,7 +277,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) keep for the pilot plus 30 days, then delete or irreversibly mask raw PII while keeping masked timelines, outcomes and cost records; (b) keep for the pilot only; (c) keep with no limit.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** Recommendation accepted: (a). Raw PII is kept for the pilot plus 30 days, then deleted or irreversibly masked. Masked timelines, outcomes and cost records are kept.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §4; `ARCHITECTURE.md` §5.3, §7; `docs/hld/HLD.md` §3.9, §5.1.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §4; `ARCHITECTURE.md` §5.3; `docs/lld/01-data-model.md` §3.6.
 
 ### SD-27: WhatsApp opt-in
 - **No longer applies (2026-12-24):** SD-16 replaced WhatsApp with a web chat, so no message is sent to any phone number. Kept for the record.
@@ -298,7 +298,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) outside production, send only to an allow-list of team-owned demo numbers: the console assigns a demo number to a conversation, and NDR phone numbers are never used; (b) send to the NDR phone numbers.
 - **Recommendation:** (a), enforced in code by the outbound gate, not only by Meta's test-number limit.
 - **Decision (stakeholder reply):** (a), an allow-list. The project owner puts their own number on it. The numbers live only in `.env` (`WHATSAPP_RECIPIENT_ALLOWLIST`), never in the repo.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §7; `ARCHITECTURE.md` §3 (Outbound gate), §5.1, §6, §7, §13 A6; `docs/hld/HLD.md` §2.2 (I9), §3.1, §4.2, §4.4, §4.13.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §7; `ARCHITECTURE.md` §3 (Outbound gate), §5.1, §6, §7, §13 A6.
 
 ### SD-29: WhatsApp template wording and undeliverable openers
 - **Date:** 2026-12-24. **Stakeholder:** Client. **Status:** Decided.
@@ -414,7 +414,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Context and evidence:** All 15 gold `opt_out` samples expect one opt-out confirmation and nothing more. In all of them STOP comes before any write.
 - **Options:** (a) opt-out only, in every case; (b) keep RTO then opt-out after a booking or a fix (SD-08, SD-21).
 - **Decision (stakeholder reply):** "STOP doesn't mean to return the shipment. The gold eval cases record that after stop, just opt out. Nothing else after that." So (a). This replaces SD-08 and SD-21. SD-09 stands and now covers every case. A booking or fix already made is left as it is.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 and §6.2; `ARCHITECTURE.md` §3, §4.4, §13 A7, §14 Q14; `docs/hld/HLD.md`; `docs/lld/05-conversation-engine.md`, `07-domain-rules.md`; `app/core/records.py`, `app/domain/dates.py`; the STOP turn is built in phase 07.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 and §6.2; `ARCHITECTURE.md` §3, §4.4, §13 A7, §14 Q14; `docs/lld/05-conversation-engine.md`, `07-domain-rules.md`; `app/core/records.py`, `app/domain/dates.py`; the STOP turn is built in phase 07.
 
 ### SD-42: An insult after a booking, or while one is being made
 - **Date:** 2026-12-24. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -441,7 +441,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) contacted new NDRs only; (b) all new NDRs, so an uncontacted one counts as missed once 30 minutes have passed.
 - **Recommendation:** (b). Option (a) can read 100% while customers are not being reached.
 - **Decision (stakeholder reply):** (a), as built: `within_30_min_pct` is over the contacted new NDRs. Accepted by the project owner as implemented (2026-12-25).
-- **Applied in:** `app/db/repos/metrics.py`, LLD 10 §3.6, HLD §4.4.
+- **Applied in:** `app/db/repos/metrics.py`, LLD 10 §3.6.
 
 ### SD-45: Guessing of chat sign-in by phone number
 - **Date:** 2026-12-24. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -522,7 +522,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) allow any desk RTO; block desk RTO while a re-attempt is pending; block desk RTO after a booking as well. (b) silence; one message naming the return and the ops contact.
 - **Recommendation:** Block a desk RTO while a re-attempt is pending or booked, and send the customer one message when an RTO from the TMS side overrides a booking.
 - **Decision (stakeholder reply):** (a) Block a desk RTO while a re-attempt write is pending. Once the re-attempt is booked, a desk RTO is allowed. (b) When an RTO from the TMS side overrides a booking, send the customer one message: "Your order is being returned to the seller; for help contact {brand ops contact}." Approved by the project owner (2026-12-26).
-- **Applied in:** `app/writeback/ledger.py` (rule L6, refusal `REATTEMPT_PENDING`, desk writes only); `app/conversation/decide.py` (`rto_override` when a re-attempt is rejected or refused with `AFTER_RTO`); `app/outbound/templates/*.yaml` and `docs/wording-review.md` (`rto_override`); LLD 08 §3.1, LLD 05 §3.9 and §4, LLD 10 §2; HLD §3.4; ARCHITECTURE.md §12.
+- **Applied in:** `app/writeback/ledger.py` (rule L6, refusal `REATTEMPT_PENDING`, desk writes only); `app/conversation/decide.py` (`rto_override` when a re-attempt is rejected or refused with `AFTER_RTO`); `app/outbound/templates/*.yaml` and `docs/wording-review.md` (`rto_override`); LLD 08 §3.1, LLD 05 §3.9 and §4, LLD 10 §2; ARCHITECTURE.md §4.3 (L6); requirements §2.
 - **Limit:** Shipment status is read only when we make a write. An RTO from the TMS side that comes after a re-attempt was already booked is not seen, so no message is sent for it.
 
 ### SD-54: What the agent still does after a re-attempt is booked
@@ -532,7 +532,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) the agent still makes a prepaid switch, everything else goes to ops; (b) the agent still makes an address update and a prepaid switch; (c) everything goes to ops.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a). After a re-attempt, only the prepaid switch is still handled by the agent. Address changes and everything else go to ops (2026-12-26).
-- **Applied in:** `app/conversation/decide.py` (`_after_booking`, `_prepaid_after_booking`): the switch is confirmed back before it is written, and the conversation keeps `rescued_reattempt` throughout; a switch that does not go through goes to ops. LLD 05 §3.7 and §3.9; HLD §3.3 interrupt 6; ARCHITECTURE.md §4.4.
+- **Applied in:** `app/conversation/decide.py` (`_after_booking`, `_prepaid_after_booking`): the switch is confirmed back before it is written, and the conversation keeps `rescued_reattempt` throughout; a switch that does not go through goes to ops. LLD 05 §3.7 and §3.9; requirements §2 and §3; ARCHITECTURE.md §4.4.
 
 ### SD-55: Marking an NDR as done when we close its conversation
 - **Date:** 2026-12-26. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -541,7 +541,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) set `tms_status = closed`; (b) keep `tms_status` as a mirror of the TMS and set our own flag `handled_by_us`.
 - **Recommendation:** (b).
 - **Decision (stakeholder reply):** (b). Leave `tms_status` as a mirror of the TMS. Set `handled_by_us` whenever we close the conversation. Count "open NDRs" on the dashboard as open and not handled by us (2026-12-26).
-- **Applied in:** `app/conversation/turn_service.py` (`_apply`: every close but `closed_in_tms` sets `handled_by_us`); LLD 01 §2, LLD 03 §3.5, LLD 05 §3.5, LLD 10 §3.6; HLD §4.4; ARCHITECTURE.md §5. The metrics page shows "Open NDRs now, not handled by us" (`open_ndrs` in `GET /api/metrics`, `app/db/repos/metrics.py`): `tms_status = 'open' AND NOT handled_by_us`, counted now rather than over the window.
+- **Applied in:** `app/conversation/turn_service.py` (`_apply`: every close but `closed_in_tms` sets `handled_by_us`); LLD 01 §2, LLD 03 §3.5, LLD 05 §3.5, LLD 10 §3.6; ARCHITECTURE.md §5. The metrics page shows "Open NDRs now, not handled by us" (`open_ndrs` in `GET /api/metrics`, `app/db/repos/metrics.py`): `tms_status = 'open' AND NOT handled_by_us`, counted now rather than over the window.
 
 ### SD-56: No lockout on the ops login
 - **Date:** 2026-12-26. **Stakeholder:** Project owner. **Status:** Decided.
@@ -550,4 +550,4 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) keep the lockout; (b) trust a forwarded client address; (c) no lockout.
 - **Recommendation:** Asked by the project owner.
 - **Decision (stakeholder reply):** (c). No login lockout and no other login security added; this is a hackathon (2026-12-26).
-- **Applied in:** `app/api/auth.py` (failure counter and `TOO_MANY_ATTEMPTS` removed); LLD 10 §2 and §3.1; HLD §5; README.
+- **Applied in:** `app/api/auth.py` (failure counter and `TOO_MANY_ATTEMPTS` removed); LLD 10 §2 and §3.1; ARCHITECTURE.md §7; README.

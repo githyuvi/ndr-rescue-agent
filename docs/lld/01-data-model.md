@@ -1,13 +1,13 @@
 # LLD 01: Data model, repositories and Recorder
 
-Implements ARCHITECTURE.md §5.1 as amended by HLD R1, the PII boundary in HLD §3.9, and invariant I6 (append-only, masked timeline). Shared types are in [README §2](README.md#2-shared-types-appcore).
+Implements ARCHITECTURE.md §5.1 (data model), the PII boundary in §5.3, and invariant I6 (append-only, masked timeline). Shared types are in [README §2](README.md#2-shared-types-appcore).
 
 ## 1. Data structures (PostgreSQL DDL)
 
 Conventions:
 - `text` with a `CHECK` constraint instead of PostgreSQL enum types, so adding a value is a one-line migration.
 - `timestamptz` everywhere, always UTC.
-- Columns named `*_enc` hold `Crypto.seal()` output: name, phone, address, drafts and write payloads (HLD §3.9). Message text is **not** encrypted: the project owner decided this on 2026-12-24, which matches HLD §3.9 ("raw, access-controlled"). Columns named `*_hash` hold `Crypto.lookup_hash()` output.
+- Columns named `*_enc` hold `Crypto.seal()` output: name, phone, address, drafts and write payloads. Message text is **not** encrypted (Arch §5.3). Columns named `*_hash` hold `Crypto.lookup_hash()` output.
 - `tenant_ref` is the 8-hex label of the TMS key (README §2). It is never the key.
 
 ### 1.1 Reference and access tables
@@ -194,7 +194,7 @@ CREATE TABLE write_action (
   awb               text NOT NULL,
   action            text NOT NULL CHECK (action IN ('reattempt','address','payment_mode','rto','opt_out')),
   payload_enc       bytea NOT NULL,                 -- canonical JSON; the address holds PII
-  payload_hash      text NOT NULL,                  -- 16 hex (HLD §4.10)
+  payload_hash      text NOT NULL,                  -- 16 hex (08 §3.6)
   idempotency_key   text NOT NULL,                  -- not unique: a failed write may be re-requested with the same key (08 §3.1)
   key_ref           text NOT NULL CHECK (key_ref IN ('own','eval')),
   source            text NOT NULL CHECK (source IN ('agent','human')),
@@ -324,7 +324,7 @@ CREATE TABLE process_heartbeat (
 );
 
 CREATE TABLE alert (
-  kind        text PRIMARY KEY,                     -- HLD §4.4 kinds, plus 'jobs_dead', 'feed_id_pattern_changed'
+  kind        text PRIMARY KEY,                     -- §1.10
   raised_at   timestamptz NOT NULL,
   detail      jsonb NOT NULL DEFAULT '{}',          -- ids and counts only
   cleared_at  timestamptz                           -- null while active
@@ -391,11 +391,15 @@ MaskedDetails = dict[str, DetailValue]
 
 `MaskedText` can only be created by the PII masker (06 §1.3). A free-form string is therefore a type error in timeline details.
 
-### 1.10 Timeline event types
+### 1.10 Timeline event types and alert kinds
 
-`TimelineType` in `app/core/enums.py`; HLD §4.12 lists the same set:
+`TimelineType` in `app/core/enums.py`:
 
 `NDR_INGESTED, NDR_CLOSED_IN_TMS, CONVERSATION_OPENED, CONVERSATION_RESUMED, CONVERSATION_CLOSED, MESSAGE_IN, MESSAGE_OUT, MESSAGE_DELIVERY, MESSAGE_BLOCKED, LLM_CALL, INTENT, VALIDATION_FAILED, CONFIRM_REQUESTED, CONFIRMED, WRITE_REQUESTED, WRITE_REFUSED, WRITE_ATTEMPT, WRITE_CONFIRMED, WRITE_REPLAYED, WRITE_REJECTED, WRITE_RECONCILED, WRITE_FAILED, REMINDER_SENT, HANDED_OVER, TAKEOVER, HANDBACK, OPTED_OUT, ABUSE_FLAGGED, GUARDRAIL_TRIPPED, OPS_RESOLVED`
+
+`AlertKind` in the same file, shown on the console:
+
+`feed_order_violation, feed_id_pattern_changed, feed_count_mismatch, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
 
 ## 2. Method signatures
 
@@ -418,7 +422,7 @@ class ConversationRepo:                                  # repos/conversations.p
         """UPDATE ... WHERE id=$1 AND lease_owner=$2 AND lease_token=$3. Returns the new version.
         Raises FencingLost when no row matches."""
     async def release_lease(self, tx, conversation_id: str, lease: LeaseGrant) -> None: ...   # no-op if no longer ours
-    # console operations that do not need the lease (HLD §3.7):
+    # console operations that do not need the lease (10 §3.4):
     async def set_mode(self, tx, conversation_id: str, *, expected_version: int | None, mode: Mode,
                        assigned_to: int | None, allow_from_user: int | None) -> int | None: ...
         """None when refused. expected_version None skips the version check; allow_from_user None
@@ -476,7 +480,7 @@ class PollStateRepo  (repos/ingestion.py); RateRepo, PincodeCacheRepo, AlertRepo
 
 ```python
 class Recorder:
-    """The only writer of timeline_event, cost_record and pg_notify (HLD §2.1)."""
+    """The only writer of timeline_event, cost_record and pg_notify (Arch §3)."""
     async def timeline(self, tx: Tx, *, tenant_ref: str, awb: str, type: TimelineType,
                        source: Source, details: Mapping[str, Any] | None = None, ndr_id: str | None = None,
                        conversation_id: str | None = None, write_id: str | None = None) -> None: ...
@@ -486,7 +490,7 @@ class Recorder:
         """Always component 'llm'. ``cost`` is in US dollars, from the model's pricing module (06 §3.6)."""
     async def notify(self, tx: Tx, event: ChangeEvent) -> None: ...
         """SELECT pg_notify(event.channel, event.payload()). PostgreSQL delivers it only if tx commits,
-        so this is 'after commit' (HLD §3.8)."""
+        so this is 'after commit' (T11)."""
     async def raise_alert(self, tx: Tx, kind: AlertKind, detail: Mapping[str, int | str] | None = None) -> None: ...
         """Notifies alert.raised only when the alert was not already active."""
     async def clear_alert(self, tx: Tx, kind: AlertKind) -> None: ...   # notifies alert.cleared when it changed
@@ -518,7 +522,7 @@ UPDATE conversation
 RETURNING version;
 ```
 
-`ConversationChanges` is a partial update. Only the columns it sets are written. `mode` and `assigned_to` are **never** in it, so a takeover that lands mid-turn is not overwritten (HLD §3.7).
+`ConversationChanges` is a partial update. Only the columns it sets are written. `mode` and `assigned_to` are **never** in it, so a takeover that lands mid-turn is not overwritten (Arch §4.4).
 
 ### 3.2 Lease acquire
 
@@ -537,7 +541,7 @@ The statement runs in its own short transaction. No connection is held while the
 
 ### 3.4 Monotonic delivery status
 
-The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only while the current status is `queued` or `sent`. A status update applies only if its rank is higher than the current one. Duplicate or out-of-order webhooks are therefore harmless (HLD §4.2).
+The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only while the current status is `queued` or `sent`. A status update applies only if its rank is higher than the current one. Duplicate or out-of-order receipts are therefore harmless (09 §3.4).
 
 ### 3.5 Priced cost (SD-49)
 
@@ -553,7 +557,7 @@ The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only wh
 - Without `--apply` it is a **dry run**: every transaction is rolled back, so the printed counts show exactly what would change and nothing changes.
 - A conversation is **stale** when it was resolved or last updated before the date. A stale conversation is **skipped as busy** while a turn holds its lease or a write on our own key is still `pending` or `sent`, because its payload would otherwise be masked before the TMS got it. The busy count is reported.
 - Work is done in batches of 1,000 rows, one transaction a batch, in id order:
-  1. **Conversations.** Messages are masked with the PII masker (06 §3.4), told the contact's name, phone and the NDR and draft address. A conversation about an address (address flow, an address write, or an address in the draft) loses **all** its message text, replaced by `[purged]`, because free address text cannot be masked reliably (HLD §3.9). Address write payloads are re-sealed with each field replaced by `[address]`, `[landmark]`, `[city]` or `[pincode]`. The draft is cleared.
+  1. **Conversations.** Messages are masked with the PII masker (06 §3.4), told the contact's name, phone and the NDR and draft address. A conversation about an address (address flow, an address write, or an address in the draft) loses **all** its message text, replaced by `[purged]`, because free address text cannot be masked reliably. Address write payloads are re-sealed with each field replaced by `[address]`, `[landmark]`, `[city]` or `[pincode]`. The draft is cleared.
   2. **Messages from unknown senders** (no conversation) older than the date: text replaced by `[purged]`.
   3. **NDRs** whose conversations are all stale, or which have none and were last seen before the date: the address is re-sealed with placeholders, and the courier remark is masked.
   4. **Contacts** created before the date whose NDRs are all stale: name and phone re-sealed as `[purged]`. The phone hash and the opt-out flag stay, so a purged opted-out contact is still suppressed.

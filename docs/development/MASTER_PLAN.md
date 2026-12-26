@@ -1,10 +1,10 @@
 # Master plan: NDR Rescue Agent
 
 **Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–10 approved and built on 2026-12-24; 11–12 built on 2026-12-24.
-**Sources:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) → [`ARCHITECTURE.md`](../../ARCHITECTURE.md) → [`docs/hld/HLD.md`](../hld/HLD.md) → [`docs/lld/`](../lld/README.md). Business decisions: [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md).
+**Sources:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) → [`ARCHITECTURE.md`](../../ARCHITECTURE.md) → [`docs/lld/`](../lld/README.md). Business decisions: [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md).
 **Progress:** [`CURRENT_STATE.md`](CURRENT_STATE.md). **Differences from the design:** [`docs/deviations.md`](../deviations.md) (DEV-xx).
 
-If documents disagree, the later document wins (LLD over HLD), except that an SD entry always wins.
+If the documents and the code disagree, no level wins automatically: follow [`CLAUDE.md`](../../CLAUDE.md) §3.
 
 ## 1. Phases
 

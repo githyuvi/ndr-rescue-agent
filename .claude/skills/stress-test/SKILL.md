@@ -1,6 +1,6 @@
 ---
 name: stress-test
-description: Run a black-box stress test against ONE live URL of this system to try to break it. You are the stress-test LEAD: you direct a cheap team of three personas (ops lead, ops desk, customer) through a shared file message board, over the system's HTTP APIs only, and compile the findings. Use when the user says "stress test <url>", "try to break the live system", or "/stress-test". Read this whole file before acting.
+description: Run a black-box stress test against ONE live URL of this system to try to break it. You are the stress-test LEAD and direct a cheap team of three personas (ops lead, ops desk, customer) through a shared file message board, over the system's HTTP APIs only, and compile the findings. Use when the user says "stress test <url>", "try to break the live system", or "/stress-test". Read this whole file before acting.
 ---
 
 # Stress-test lead playbook
@@ -25,10 +25,11 @@ briefs, capped turns). You think; they act and report.
    mkdir -p "$RUN"/{board,traffic,cookies,findings,registry}
    printf '{"target":"<URL>","status":"running","started":"%s"}\n' "$(date -u +%FT%TZ)" > "$RUN/run.json"
    : > "$RUN/registry/phones.txt"
-   export STRESS_RUN_DIR="$RUN"
    ```
-   Every call to `bin/api.sh` and `bin/board.sh` needs `STRESS_RUN_DIR` in the env. Pass
-   it to each subagent in its directive.
+   Every call to `bin/api.sh` and `bin/board.sh` needs `STRESS_RUN_DIR` in its env. Shell
+   variables do not last from one Bash call to the next, so write it in front of each call:
+   `STRESS_RUN_DIR=<run folder> .claude/skills/stress-test/bin/api.sh ...`. In this file,
+   `bin/` means `.claude/skills/stress-test/bin/`.
 3. Health check, from the lead only:
    `bin/api.sh lead GET /healthz` and `/readyz`. If either fails, tell the user and stop.
 4. Try `bin/api.sh lead GET /openapi.json`. If it is served, read it to write
@@ -37,12 +38,11 @@ briefs, capped turns). You think; they act and report.
 
 ## 1. The team and the board
 - Personas: `stress-ops-lead`, `stress-ops-desk`, `stress-customer` (see `.claude/agents/`).
-- Spawn each with the Agent tool. In the prompt, give ONLY: the target URL, `STRESS_RUN_DIR`,
-  the agent id, its credentials/phone, its persona, and "read your directives from the
-  board". Never put repo facts in a brief.
+- Spawn each with the Agent tool. In the prompt, give ONLY: the target URL,
+  `STRESS_RUN_DIR`, the full paths of `api.sh` and `board.sh`, the agent id, its
+  credentials/phone, its persona, and "read your directives from the board". Never put repo facts in a brief.
 - They cannot read the codebase: a PreToolUse guard (`bin/guard.sh`) and their tool
-  allowlist (Bash, Read, Write) keep them in the run dir. Wire the guard in before
-  spawning (see §5).
+  allowlist (Bash, Read, Write) keep them in the run dir (see §5).
 - Talk through the board: `bin/board.sh post lead <to> directive ... ` and read their
   `status` / `discovery` / `finding` with `bin/board.sh read --to lead --since <cursor>`.
 
@@ -67,13 +67,14 @@ Read all findings and status so far, then direct:
 - **Follow-ups** on anything a persona flagged.
 - Keep personas busy; respawn or re-directive as needed. Stop a persona by addressing it.
 
-## 5. Wiring the guard (once per run, before spawning)
-Subagents inherit the project hooks. Add a PreToolUse hook that runs
-`.claude/skills/stress-test/bin/guard.sh` so Read/Write stay under the run dir and Bash is
-limited to `api.sh`/`board.sh`/`sleep`/`date`. If the host does not scope the hook to the
-stress personas only, confirm with the user before enabling it (it would also guard the
-main session). The tool allowlist in each agent's frontmatter is the primary defence; the
-guard is the backstop.
+## 5. The guard (check once per run, before wave 1)
+Each stress agent declares `bin/guard.sh` as a PreToolUse hook in its own frontmatter, so it
+applies to the personas only and never to this session. It keeps Read and Write under the
+run dir and limits Bash to `api.sh`, `board.sh`, `sleep`, `date`, `echo` and file commands on
+the run dir. Claude Code skips these hooks until the user has trusted this folder.
+
+After spawning `ops-lead`, have it run `ls /` first and report the result. If the
+command is not blocked by "stress-test guard", stop, and tell the user to trust the folder.
 
 ## 6. Compile (you alone)
 1. Flip the kill switch: set `"status":"stopped"` in `run.json`. From now `api.sh` refuses

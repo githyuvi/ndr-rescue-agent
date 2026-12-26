@@ -1,6 +1,6 @@
 # council-review — Eval harness
 
-**Level:** Compound (orchestrates 11 parallel agent calls in full mode).
+**Level:** Compound (orchestrates 12 agent calls in full mode).
 Compound skills can't be unit-tested for behavior. This harness locks in the
 **design contract** — SKILL.md must still name every advisor, mode, and step
 its README and CLAUDE.md claim. Drift here means the advertised behavior no
@@ -10,7 +10,7 @@ longer matches the implementation.
 
 - All 5 advisor personas named in SKILL.md (Contrarian, First Principles, Expansionist, Outsider, Executor)
 - All 5 DMAD reasoning methods named (Inversion, Decomposition, Analogy, Naive questioning, Dependency graphing)
-- Both mode flags documented (`--quick`, `--adversarial`)
+- All mode flags documented (`--quick`, `--adaptive`, `--confidence`, `--measure-diversity`)
 - All 6 execution steps present (Step 0 through Step 5)
 - Anonymization invariant present (non-negotiable per CLAUDE.md)
 - Scope validation guard present

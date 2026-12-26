@@ -1,6 +1,6 @@
 """Checks a message body before it is stored or sent (LLD 09 §3.2, SD-24). Pure.
 
-Reviewed templates skip the promise lexicon: "we can't offer a discount" would trip it (HLD §4.9).
+Reviewed templates skip the promise lexicon: "we can't offer a discount" would trip it (LLD 09 §3.2).
 """
 
 import re
