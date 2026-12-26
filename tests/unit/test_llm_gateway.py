@@ -10,7 +10,7 @@ import pytest
 
 from app.config import Settings
 from app.core.deadline import Deadline
-from app.core.enums import AlertKind, TimelineType
+from app.core.enums import AlertKind, ReasonReading, TimelineType
 from app.core.errors import ConfigError
 from app.core.records import ConversationRef
 from app.llm.registry import DEEPSEEK_FLASH, build_provider
@@ -18,11 +18,21 @@ from app.llm.types import CostRange, ProviderError, ProviderResult
 from app.recorder.details import check_details
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, Masker
-from app.understanding.schema import WIRE_SCHEMA, GatewayError, Intent, UnderstandInput
+from app.understanding.schema import (
+    REASON_WIRE_SCHEMA,
+    WIRE_SCHEMA,
+    GatewayError,
+    Intent,
+    ReasonAnswer,
+    ReasonInput,
+    Understanding,
+    UnderstandInput,
+)
 
 REF = ConversationRef("conv1", "abcd1234", "NDR1", "AWB1")
 KNOWN = KnownPII(("Asha",), "9876500001", "12 MG Road", "Pune", "411001")
 SYSTEM_PROMPT = DEEPSEEK_FLASH.prompt.system
+REASON_PROMPT = DEEPSEEK_FLASH.reason_prompt.system
 GOOD = {
     "language": "hinglish", "intent": "schedule", "day_kind": "relative", "offset_days": 1, "weekday": None,
     "cal_day": None, "cal_month": None, "slot": "evening", "clock_time": None, "refusal_reason": None,
@@ -95,6 +105,25 @@ def run(clock):
     return call
 
 
+@pytest.fixture
+def read(clock):
+    async def call(*outcomes, code: str = "xqzt-77", remark: str | None = None, seconds: float = 30.0):
+        provider, recorder = FakeProvider(*outcomes), FakeRecorder()
+        gateway = LlmGateway(provider, recorder, FakeDb(), clock, Settings(_env_file=None))
+        inp = ReasonInput(
+            code=Masker().mask(code, KNOWN)[0],
+            remark=None if remark is None else Masker().mask(remark, KNOWN)[0],
+        )
+        out = await gateway.read_reason(inp, conversation=REF, deadline=Deadline.after(clock, seconds))
+        return out, provider, recorder
+
+    return call
+
+
+def reading(value: str, confidence: float = 0.9) -> ProviderResult:
+    return result(json.dumps({"reading": value, "confidence": confidence}))
+
+
 def types(recorder) -> list[TimelineType]:
     return [t for t, _ in recorder.events]
 
@@ -106,7 +135,7 @@ async def test_valid_on_the_first_try(run):
     assert types(recorder) == [TimelineType.LLM_CALL, TimelineType.INTENT]
     assert recorder.events[0][1] == {
         "attempt": 1, "ok": True, "provider": "deepseek", "model": "fake-model",
-        "prompt": "understand_v1", "latency_ms": 12,
+        "prompt": "understand_v2", "latency_ms": 12,
     }  # fmt: skip
     assert recorder.events[1][1] == {"intent": "schedule", "language": "hinglish", "confidence": 0.9}
     assert recorder.costs == [
@@ -219,6 +248,66 @@ async def test_nothing_from_the_model_or_customer_is_logged(run, caplog):
     assert "SECRET" not in logged
 
 
+# ----- read_reason (SD-58) -----
+
+
+async def test_a_reason_is_read(read):
+    remark = "Phone switched off, no answer at door"
+    out, provider, recorder = await read(reading("CUSTOMER_NOT_REACHABLE"), remark=remark)
+    assert out is ReasonReading.CUSTOMER_NOT_REACHABLE
+    sent = provider.calls[0]
+    assert (sent["system"], sent["schema"]) == (REASON_PROMPT, REASON_WIRE_SCHEMA)
+    assert json.loads(sent["user"]) == {"reason_code": "xqzt-77", "courier_remark": remark}
+    assert types(recorder) == [TimelineType.LLM_CALL, TimelineType.REASON_READ]
+    assert recorder.events[0][1]["prompt"] == "read_reason_v1"
+    assert recorder.events[1][1] == {"reading": "CUSTOMER_NOT_REACHABLE", "confidence": 0.9}
+    assert len(recorder.costs) == 1 and recorder.cleared == [AlertKind.LLM_MISCONFIGURED]
+
+
+@pytest.mark.parametrize(
+    ("confidence", "expected"), [(0.6, "NOT_FIXABLE"), (0.59, "UNKNOWN"), (0, "UNKNOWN")]
+)
+async def test_a_guess_is_unknown(read, confidence, expected):
+    out, provider, recorder = await read(reading("NOT_FIXABLE", confidence))
+    assert out == expected and len(provider.calls) == 1
+    assert recorder.events[1][1] == {"reading": expected, "confidence": confidence}
+
+
+async def test_only_masked_and_short_reason_text_is_sent(read):
+    remark = "Asha 9876500001, 12 MG Road Pune 411001. " + "x" * 300
+    _, provider, _ = await read(reading("UNKNOWN"), code="9876500001 " + "y" * 300, remark=remark)
+    sent = json.loads(provider.calls[0]["user"])
+    for secret in ("Asha", "9876500001", "MG Road", "Pune", "411001"):
+        assert secret not in provider.calls[0]["user"]
+    assert sent["reason_code"].startswith("[phone number] yyy")
+    assert len(sent["reason_code"]) == len(sent["courier_remark"]) == 200
+
+
+@pytest.mark.parametrize("remark", [None, "", "  "])
+async def test_no_remark_is_null(read, remark):
+    _, provider, _ = await read(reading("UNKNOWN"), remark=remark)
+    assert json.loads(provider.calls[0]["user"])["courier_remark"] is None
+
+
+async def test_a_reason_is_retried_recorded_and_fails_like_a_message(read):
+    out, provider, recorder = await read(result("not json"), reading("ADDRESS_ISSUE"))
+    assert out is ReasonReading.ADDRESS_ISSUE and len(provider.calls) == len(recorder.costs) == 2
+
+    out, _, recorder = await read(result(), result())  # the answer to the other question
+    assert out == GatewayError(kind="invalid_output")
+    assert types(recorder) == [TimelineType.LLM_CALL] * 2
+
+    out, provider, recorder = await read(ProviderError("misconfigured"))
+    assert out == GatewayError(kind="misconfigured") and len(provider.calls) == 1
+    assert recorder.alerts == [AlertKind.LLM_MISCONFIGURED]
+
+    out, provider, _ = await read(seconds=0.5)
+    assert out == GatewayError(kind="deadline") and provider.calls == []
+
+
+# ----- prompts -----
+
+
 def test_prompt_names_json_every_intent_and_every_key():
     assert "json" in SYSTEM_PROMPT
     for intent in Intent:
@@ -228,9 +317,19 @@ def test_prompt_names_json_every_intent_and_every_key():
     assert "2026-12" not in SYSTEM_PROMPT
 
 
-def test_prompt_example_object_is_valid():
-    from app.understanding.schema import Understanding
+def test_reason_prompt_names_json_every_reading_and_every_key():
+    assert "json" in REASON_PROMPT
+    for value in ReasonReading:
+        assert f"`{value.value}`" in REASON_PROMPT and f'"{value.value}"' in REASON_PROMPT
+    for key in ("reason_code", "courier_remark"):
+        assert f"`{key}`" in REASON_PROMPT
+    for key in REASON_WIRE_SCHEMA["properties"]:
+        assert f'"{key}"' in REASON_PROMPT
+    example = REASON_PROMPT.strip().splitlines()[-1]
+    assert ReasonAnswer.from_wire(json.loads(example)).reading is ReasonReading.CUSTOMER_NOT_REACHABLE
 
+
+def test_prompt_example_object_is_valid():
     example = SYSTEM_PROMPT.strip().splitlines()[-1]
     assert Understanding.from_wire(json.loads(example)).intent is Intent.SCHEDULE
 

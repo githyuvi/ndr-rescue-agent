@@ -16,6 +16,7 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.core.clock import SystemClock
+from app.llm.registry import DEEPSEEK_FLASH
 from app.tms.client import make_http_client
 from app.web import build
 
@@ -35,6 +36,8 @@ DEEP_LINKS = (
 
 class NoModel:
     """Serving pages never calls the model."""
+
+    spec = DEEPSEEK_FLASH
 
 
 @asynccontextmanager

@@ -1,12 +1,17 @@
 """The eval harness scoring rules: each gold action passes only with exactly what it requires."""
 
+import json
 from collections import Counter
 from dataclasses import replace
 from datetime import date
 
 import pytest
 
+from app.core.enums import ReasonReading
+from app.llm.types import ProviderError
+from app.understanding.schema import ReasonAnswer, Understanding
 from eval_harness.dataset import stratified
+from eval_harness.llm import Guarded, StandIn
 from eval_harness.scoring import (
     ACTIONS,
     TIMER_POINTS,
@@ -199,3 +204,37 @@ def test_the_live_sample_is_stratified_and_repeatable() -> None:
     assert sample == stratified(rows, 20, seed=1)
     assert Counter(r["gold"]["action"] for r in sample) == {"reattempt": 18, "opt_out": 2}
     assert {r["language"] for r in sample if r["gold"]["action"] == "opt_out"} == {"en", "hi"}
+
+
+MESSAGE = {"language_hint": None, "recent_turns": [], "message": "kal shaam ko aana"}
+REASON = {"reason_code": "gibberish", "courier_remark": None}
+
+
+async def ask(provider, payload: dict) -> dict:
+    sent = await provider.complete_json(system="", user=json.dumps(payload), schema={}, timeout_s=1)
+    return json.loads(sent.text)
+
+
+async def test_the_stand_in_answers_both_questions_in_their_own_format() -> None:
+    assert Understanding.from_wire(await ask(StandIn(), MESSAGE)).intent == "schedule"
+    assert ReasonAnswer.from_wire(await ask(StandIn(), REASON)).reading is ReasonReading.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        MESSAGE | {"message": "main Asha hoon"},
+        MESSAGE | {"recent_turns": [{"role": "agent", "text": "Hi Asha"}]},
+        REASON | {"courier_remark": "Asha not at home"},
+        REASON | {"reason_code": "ASHA_REFUSED"},
+    ],
+)
+async def test_the_guard_refuses_customer_data_in_any_prompt(payload) -> None:
+    guard = Guarded(StandIn())
+    guard.protect(["Asha"])
+    with pytest.raises(ProviderError):
+        await ask(guard, payload)
+    assert (guard.leaks, guard.sent) == (1, 0)
+    await ask(guard, MESSAGE)
+    await ask(guard, REASON)
+    assert (guard.leaks, guard.sent) == (1, 2)

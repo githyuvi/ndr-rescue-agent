@@ -132,11 +132,12 @@ class NdrRepo:
         )
         return affected(tag) == 1
 
-    async def set_handled_by_us(self, tx: Tx, tenant_ref: str, ndr_id: str) -> None:
+    async def set_handled_by_us(self, tx: Tx, tenant_ref: str, ndr_id: str, handled: bool = True) -> None:
         await tx.execute(
-            "UPDATE ndr_event SET handled_by_us = true WHERE tenant_ref = $1 AND ndr_id = $2",
+            "UPDATE ndr_event SET handled_by_us = $3 WHERE tenant_ref = $1 AND ndr_id = $2",
             tenant_ref,
             ndr_id,
+            handled,
         )
 
     async def sweep_candidates(

@@ -43,8 +43,8 @@ app/
   conversation/             turn_service.py, lease.py, types.py, decide.py, flows.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py, lexicons/
   llm/                      types.py, client.py, registry.py, completion/, usage/, errors/, retry/,
-                            prompts/ (understand_v1.md), limits/, pricing/
-  domain/                   dates.py, address.py, pincode.py, brands.py, data/
+                            prompts/ (understand_v2.md, read_reason_v1.md), limits/, pricing/
+  domain/                   dates.py, address.py, pincode.py, brands.py, reasons.py, data/
   writeback/                ledger.py, keys.py, executor.py, reconcile.py, reads.py
   channels/                 port.py, registry.py, inbound.py, webchat/, eval/
   outbound/                 composer.py, guardrail.py, gate.py, templates/*.yaml, promise_terms.yaml
@@ -88,15 +88,18 @@ I4 (only `app.conversation` calls the state-changing conversation repository met
 class ReasonCode(StrEnum):       # upper-case values, as the TMS sends them
     CUSTOMER_NOT_REACHABLE = "CUSTOMER_NOT_REACHABLE"; FUTURE_DELIVERY_REQUESTED = "…"; ADDRESS_ISSUE = "…"
     COD_NOT_READY = "…"; CUSTOMER_REFUSED = "…"
+class ReasonReading(StrEnum):    # what an unfamiliar code means (SD-58): every ReasonCode, plus
+    NOT_FIXABLE; UNKNOWN         # .reason gives the ReasonCode, or None for these two
 class Language(StrEnum):   EN = "en"; HINGLISH = "hinglish"; HI = "hi"; TA = "ta"
 class Script(StrEnum):     LATIN = "latin"; DEVANAGARI = "devanagari"; TAMIL = "tamil"; MIXED = "mixed"; NONE = "none"
 class State(StrEnum):      NEW; OPENED; REMINDED; COLLECTING; CONFIRMING; WRITING; HANDED_OVER; STOPPING; CLOSED
 class Mode(StrEnum):       AGENT = "agent"; HUMAN = "human"
-class Flow(StrEnum):       RESCHEDULE; ADDRESS; PREPAID; REFUSAL; CANCEL
+class Flow(StrEnum):       RESCHEDULE; ADDRESS; PREPAID; REFUSAL; CANCEL; GENERAL
 class Outcome(StrEnum):    RESCUED_REATTEMPT; RESCUED_ADDRESS; RESCUED_PREPAID; RTO; OPTED_OUT
-                           ABUSE_CLOSED; CLOSED_IN_TMS; HANDED_OVER
+                           ABUSE_CLOSED; OFF_TOPIC_CLOSED; CLOSED_IN_TMS; HANDED_OVER
 class HandoverReason(StrEnum): NO_REPLY; TRIES_EXHAUSTED; WRITE_UNRESOLVED
                                CHANGE_REQUEST; NO_ALLOWED_ACTION
+                               NOT_FIXABLE; WRONG_NUMBER; OTHER_REQUEST   # SD-60, SD-62
                                CALLBACK_REQUEST    # SD-34
 class Action(StrEnum):     REATTEMPT; ADDRESS; PAYMENT_MODE; RTO; OPT_OUT
 class WriteStatus(StrEnum): PENDING; SENT; CONFIRMED; RECONCILED; REJECTED; FAILED

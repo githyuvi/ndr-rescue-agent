@@ -13,6 +13,7 @@ a { color: var(--blue); }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .muted { color: var(--muted); }
 .pad { padding: 1rem; }
+.any { overflow-wrap: anywhere; }
 .error { color: var(--bad); margin: .5rem 0; }
 .notice { color: var(--good); margin: .25rem 0; }
 .notice:empty { display: none; }
@@ -130,7 +131,7 @@ tr.selected { background: #eef4fe; box-shadow: inset 3px 0 var(--blue); }
 .pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .4rem; margin: 0; }
 .pairs div { background: #f7f8fa; border-radius: 8px; padding: .4rem .6rem; min-width: 0; }
 .pairs dt { font-size: .75rem; color: var(--muted); }
-.pairs dd { margin: 0; font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
+.pairs dd { margin: 0; font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
 .desk { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .5rem; }
 .page { display: flex; flex-direction: column; gap: .75rem; }
 .page h1 { margin: 0; }

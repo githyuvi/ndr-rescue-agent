@@ -1,7 +1,7 @@
 """Address parsing without an LLM (LLD 07 §3.2). Pure apart from loading its word lists.
 
 The same span finder serves the parser and the PII masker (LLD 06 §3.4), so whatever the parser
-reads as an address is also what the masker hides.
+reads as an address is also what the masker hides, except for a short list of plain words.
 """
 
 import re
@@ -107,7 +107,11 @@ def _phrases(phrases: list[str]) -> re.Pattern[str]:
 _CHATTER = frozenset(_WORDS["chatter"])
 _LANDMARK_STOP = _CHATTER - frozenset(_WORDS["in_place_names"])
 _LINKERS = frozenset(_WORDS["linkers"])
-_KEYWORD = _phrases(_WORDS["keywords"])
+_KEYWORD = re.compile(
+    rf"{_START}(?:(?:{_alternation(_WORDS['keywords'])}){_END}"
+    rf"|(?:{_alternation(_WORDS['before_a_number'])})(?=[ \t]*\d))",
+    re.IGNORECASE,
+)
 _LEAD_IN = re.compile(rf"(?:{_alternation(_WORDS['lead_ins'])}){_END}", re.IGNORECASE)
 _PREPOSITION = _phrases(_MARKERS["preposition"])
 _POSTPOSITION = _phrases(_MARKERS["postposition"])
@@ -417,6 +421,21 @@ _LANDMARK_LABEL = {
     Language.HI: "लैंडमार्क",
     Language.TA: "அடையாளம்",
 }
+
+
+_UNIT = re.compile(
+    r"^(?:flat|house|h|door|plot|room|shop|apt|apartment|unit)\b\.?\s*(?:no\b\.?)?\s*\w?$", re.IGNORECASE
+)
+
+
+def address_hint(line1: str, city: str, pincode: str) -> str:
+    """The address without the house or flat number: it may be shown to a stranger (SD-59).
+
+    Any part of ``line1`` that holds a digit is left out, so a number can never slip through.
+    """
+    parts = [part.strip() for part in line1.split(",")]
+    kept = [p for p in parts if p and not any(c.isdigit() for c in p) and not _UNIT.match(p)]
+    return ", ".join([*kept, " ".join(filter(None, (city.strip(), pincode.strip())))]).strip(", ")
 
 
 def format_address(p: AddressProposal, language: Language) -> str:

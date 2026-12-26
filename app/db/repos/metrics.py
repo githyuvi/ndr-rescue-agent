@@ -16,6 +16,7 @@ RESOLVED = (
     "rto",
     "opted_out",
     "abuse_closed",
+    "off_topic_closed",  # SD-62
     "closed_in_tms",
 )
 RESCUED = ("rescued_reattempt", "rescued_address", "rescued_prepaid")

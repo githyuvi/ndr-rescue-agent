@@ -4,6 +4,9 @@
 its context, never a conversation id or a gold label) and classifies it with a small keyword list. The
 list was written knowing the vocabulary of the sample set, so a pass through it shows that the
 application does the right thing once a message is understood, not that messages get understood.
+
+No gold action needs the intents ``wrong_number``, ``ask_why`` or ``other_request``, so the list has no
+words for them. It cannot read a reason code either: an unfamiliar one is always UNKNOWN.
 """
 
 import json
@@ -11,6 +14,7 @@ import re
 import unicodedata
 from typing import Any
 
+from app.core.enums import ReasonReading
 from app.llm.registry import DEEPSEEK_FLASH
 from app.llm.types import ProviderError, ProviderResult
 from app.understanding.script import detect_script
@@ -79,7 +83,10 @@ class StandIn:
         self, *, system: str, user: str, schema: dict[str, Any], timeout_s: float
     ) -> ProviderResult:
         asked = json.loads(user)
-        wire = self.classify(asked["message"], asked["language_hint"])
+        if "reason_code" in asked:
+            wire = {"reading": ReasonReading.UNKNOWN.value, "confidence": 1.0}
+        else:
+            wire = self.classify(asked["message"], asked["language_hint"])
         return ProviderResult(json.dumps(wire), self.model, 0, 0, 0, 0, None)
 
 
@@ -96,6 +103,13 @@ class NoModel:
 
 def _squash(text: str) -> str:
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFC", text).casefold())
+
+
+def _texts(asked: dict[str, Any]) -> list[str]:
+    """Everything in a prompt that a customer, the agent or the courier wrote."""
+    if "reason_code" in asked:
+        return [asked["reason_code"], asked["courier_remark"] or ""]
+    return [asked["message"], *(turn["text"] for turn in asked["recent_turns"])]
 
 
 class Guarded:
@@ -116,9 +130,7 @@ class Guarded:
 
     async def complete_json(self, *, system: str, user: str, schema: dict, timeout_s: float):
         self.calls += 1
-        asked = json.loads(user)
-        texts = [asked["message"], *(turn["text"] for turn in asked["recent_turns"])]
-        squashed = [_squash(t) for t in texts]
+        squashed = [_squash(t) for t in _texts(json.loads(user))]
         if any(secret in text for secret in self._secrets for text in squashed):
             self.leaks += 1
             raise ProviderError("refused")

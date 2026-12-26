@@ -16,6 +16,8 @@ from app.core.crypto import Crypto
 from app.db.pool import Database
 from app.db.repos.purge import PurgeRepo
 from app.db.tx import Tx
+from app.domain.address import address_hint
+from app.domain.reasons import known_reason
 from app.understanding.masker import PLACEHOLDERS, KnownPII, Masker
 
 BATCH = 1000
@@ -108,6 +110,7 @@ class Purger:
             pincode=_value(address.get("pincode")),
             draft_landmark=_value(given.get("landmark")) or None,
             draft_line1=_value(given.get("line1")) or None,
+            shown_address=address_hint(*(_value(address.get(k)) for k in ("line1", "city", "pincode"))),
         )
         for message in await self._repo.messages(tx, row["id"]):
             text = message["text"]
@@ -115,6 +118,7 @@ class Purger:
             if text and masked != text:
                 await self._repo.set_message_text(tx, message["id"], masked)
                 report.messages += 1
+        await self._repo.drop_message_values(tx, row["id"])
         for write in writes:
             stored = json.loads(self._crypto.open(write["payload_enc"]))
             masked_body = _masked_address(stored)
@@ -142,18 +146,20 @@ class Purger:
         masked = _masked_address(stored)
         if masked == stored:
             return  # purged by an earlier run
-        remark = row["courier_remark"]
+        known = KnownPII(
+            name_tokens=tuple(_value(self._crypto.open(row["name_enc"])).split()),
+            phone=_value(self._crypto.open(row["phone_enc"])),
+            line1=_value(stored.get("line1")),
+            city=_value(stored.get("city")),
+            pincode=_value(stored.get("pincode")),
+        )
+        code, remark = row["reason_code"], row["courier_remark"]
+        if known_reason(code) is None:  # any text the TMS sent (SD-58)
+            code = str(self._masker.mask(code, known)[0])
         if remark:
-            known = KnownPII(
-                name_tokens=tuple(_value(self._crypto.open(row["name_enc"])).split()),
-                phone=_value(self._crypto.open(row["phone_enc"])),
-                line1=_value(stored.get("line1")),
-                city=_value(stored.get("city")),
-                pincode=_value(stored.get("pincode")),
-            )
             remark = str(self._masker.mask(remark, known)[0])
         await self._repo.set_ndr(
-            tx, row["tenant_ref"], row["ndr_id"], self._crypto.seal(json.dumps(masked)), remark
+            tx, row["tenant_ref"], row["ndr_id"], self._crypto.seal(json.dumps(masked)), code, remark
         )
         report.ndrs += 1
 

@@ -1,6 +1,6 @@
 """``GET /api/metrics`` (LLD 10 section 3.6).
 
-Definitions: SD-01 to SD-03, SD-06, SD-23, SD-31. Times are in seconds, percentages 0 to 100.
+Definitions: SD-01 to SD-03, SD-06, SD-23, SD-31, SD-62. Times are in seconds, percentages 0 to 100.
 """
 
 from collections.abc import Awaitable, Callable
@@ -27,6 +27,7 @@ _OUTCOMES = (
     "rto",
     "opted_out",
     "abuse_closed",
+    "off_topic_closed",
     "closed_in_tms",
 )
 

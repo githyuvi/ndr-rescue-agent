@@ -1,12 +1,24 @@
 """The conversation rules as tables: no database, no model (LLD 05 §6)."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
 
-from app.conversation.decide import classify, decide, decide_after_write, decide_refused, map_clock
+from app.conversation.decide import (
+    can_reopen,
+    classify,
+    decide,
+    decide_after_write,
+    decide_refused,
+    left_with_ops,
+    map_clock,
+    not_fixable_decision,
+)
 from app.conversation.flows import FIRST_QUESTION, initial_flow, opener_key, opener_language
 from app.conversation.types import (
+    MAX_TRIES,
+    OFF_TOPIC,
     AddressGiven,
     CancelProposal,
     ContactFacts,
@@ -16,6 +28,7 @@ from app.conversation.types import (
     PrepaidProposal,
     Question,
     ReattemptProposal,
+    Redeliver,
     SettledWrite,
     TurnContext,
     Unclear,
@@ -25,6 +38,7 @@ from app.core.enums import (
     Action,
     ChannelName,
     Flow,
+    HandoverReason,
     Language,
     Mode,
     Outcome,
@@ -52,13 +66,15 @@ def context(
     state: State = State.COLLECTING,
     *,
     draft: Draft | None = None,
-    reason: ReasonCode = ReasonCode.CUSTOMER_NOT_REACHABLE,
+    reason: ReasonCode | None = ReasonCode.CUSTOMER_NOT_REACHABLE,
     allowed: tuple[str, ...] = ALL_FIXES,
     payment_mode: str = "COD",
     opted_out: bool = False,
     writes: dict | None = None,
     **conv,
 ) -> TurnContext:
+    """The general flow only runs while the reason is unknown, so there ``reason`` is always None."""
+    reason = None if flow is Flow.GENERAL else reason
     row = (
         dict(
             id="C1",
@@ -156,7 +172,26 @@ PROPOSALS = {
     Flow.PREPAID: PrepaidProposal(),
     Flow.REFUSAL: None,
     Flow.CANCEL: CancelProposal(cause="customer_cancel"),
+    Flow.GENERAL: None,
 }
+GENERAL_QUESTIONS = (Question.ORDER, Question.WHAT_WRONG, Question.WHOSE, Question.OPTIONS)
+
+
+def handed_over(reason: HandoverReason, **kwargs) -> TurnContext:
+    return context(
+        state=State.HANDED_OVER,
+        outcome=Outcome.HANDED_OVER,
+        outcome_reason=reason.value,
+        needs_ops=True,
+        needs_ops_reason=reason.value,
+        **kwargs,
+    )
+
+
+def after(ctx: TurnContext, decision) -> TurnContext:
+    """The context of the next message, once the decision has been stored."""
+    changes = {name: getattr(decision.changes, name) for name in decision.changes.model_fields_set}
+    return replace(ctx, conv=ctx.conv.model_copy(update=changes), draft=decision.draft or ctx.draft)
 
 
 def confirming(flow: Flow, **kwargs) -> TurnContext:
@@ -184,6 +219,12 @@ OBSERVATIONS = {
     "no": ruled(rules.No()),
     "schedule": llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING),
     "slot_only": llm(Intent.SCHEDULE, slot=Slot.EVENING),
+    "redeliver": llm(Intent.SCHEDULE),
+    "wrong_number": llm(Intent.WRONG_NUMBER),
+    "ask_why": llm(Intent.ASK_WHY),
+    "ask_why_with_day": llm(Intent.ASK_WHY, day=TOMORROW),
+    "other_request": llm(Intent.OTHER_REQUEST),
+    "yes_with_day": llm(Intent.CONFIRM_YES, day=TOMORROW, slot=Slot.EVENING),
     "address_text": address("flat 2, Green Lane, near City Mall, 411045", pincode=Serviceable("411045")),
     "address_ok": ruled(rules.AddressOk()),
     "accept_prepaid": llm(Intent.ACCEPT_PREPAID),
@@ -192,19 +233,60 @@ OBSERVATIONS = {
 }
 
 
+FLOW_QUESTIONS = [(flow, FIRST_QUESTION[flow]) for flow in Flow if flow is not Flow.GENERAL] + [
+    (Flow.GENERAL, question) for question in GENERAL_QUESTIONS
+]
+
+
 @pytest.mark.parametrize("name", OBSERVATIONS)
 @pytest.mark.parametrize("state", list(State))
-@pytest.mark.parametrize("flow", list(Flow))
-def test_every_flow_state_and_signal_has_a_rule(flow: Flow, state: State, name: str) -> None:
+@pytest.mark.parametrize(("flow", "question"), FLOW_QUESTIONS)
+@pytest.mark.parametrize("reason", [ReasonCode.CUSTOMER_NOT_REACHABLE, None])
+def test_every_flow_state_and_signal_has_a_rule(reason, flow, question, state, name) -> None:
     proposal = PROPOSALS[flow] if state is State.CONFIRMING else None
-    question = Question.CONFIRM if proposal else FIRST_QUESTION[flow]
-    ctx = context(flow, state, draft=Draft(question=question, proposal=proposal))
-    decision = decide(ctx, OBSERVATIONS[name])
+    draft = Draft(question=Question.CONFIRM if proposal else question, proposal=proposal)
+    decision = decide(context(flow, state, draft=draft, reason=reason), OBSERVATIONS[name])
     if decision.writes:  # RTO and every other write only after an explicit yes
-        assert name == "yes" or (flow is Flow.PREPAID and name == "accept_prepaid")
+        assert name in ("yes", "yes_with_day") or (flow is Flow.PREPAID and name == "accept_prepaid")
         assert state is State.CONFIRMING
     if name == "stop":
         assert not decision.writes
+    if flow is Flow.GENERAL:  # nothing is written from there, and a proposal belongs to a fix
+        assert not decision.writes
+        assert decision.draft is None or not decision.draft.proposal or changed(decision, "flow")
+
+
+SILENT = {"off_topic", "unclear", "gateway_failed", "non_text", "yes", "no", "discount"}  # SD-63
+
+
+@pytest.mark.parametrize("name", OBSERVATIONS)
+@pytest.mark.parametrize("outcome", list(Outcome))
+@pytest.mark.parametrize(("flow", "question"), FLOW_QUESTIONS)
+def test_every_message_to_a_closed_conversation_has_a_rule(flow, question, outcome, name) -> None:
+    ctx = context(flow, State.CLOSED, draft=Draft(question=question), outcome=outcome, resolved_at=NOW)
+    decision = decide(ctx, OBSERVATIONS[name])
+    assert not decision.writes
+    state = changed(decision, "state")
+    if name == "stop":
+        assert state is (None if outcome is Outcome.OPTED_OUT else State.STOPPING)
+    elif outcome is Outcome.OFF_TOPIC_CLOSED and name not in SILENT | {"abuse"}:
+        assert state in (State.COLLECTING, State.CONFIRMING, State.HANDED_OVER) and decision.replies
+    else:
+        assert state is None
+
+
+@pytest.mark.parametrize("name", OBSERVATIONS)
+@pytest.mark.parametrize("reason", list(HandoverReason))
+@pytest.mark.parametrize(("flow", "question"), FLOW_QUESTIONS)
+def test_every_message_after_a_handover_has_a_rule(flow, question, reason, name) -> None:
+    ctx = handed_over(reason, flow=flow, draft=Draft(question=question))
+    decision = decide(ctx, OBSERVATIONS[name])
+    if reason in (HandoverReason.NOT_FIXABLE, HandoverReason.WRONG_NUMBER) and name != "stop":  # SD-63
+        assert not decision.replies and changed(decision, "state") is None
+        assert decision.changes.model_fields_set == ({"abuse_flag"} if name == "abuse" else set())
+        assert [e.type for e in decision.timeline] == ["ABUSE_FLAGGED"] * (name == "abuse")
+    else:
+        assert decision.replies
 
 
 # ---------------------------------------------------------------------------------------- precedence
@@ -218,6 +300,11 @@ def test_every_flow_state_and_signal_has_a_rule(flow: Flow, state: State, name: 
         (rules.CallbackRequest(), Intent.STOP, "CallbackRequest"),
         (rules.NeedsLLM(), Intent.STOP, "Stop"),
         (rules.NeedsLLM(), Intent.CALLBACK_REQUEST, "CallbackRequest"),
+        (rules.NeedsLLM(), Intent.WRONG_NUMBER, "WrongNumber"),
+        (rules.NeedsLLM(), Intent.ASK_WHY, "AskWhy"),
+        (rules.NeedsLLM(), Intent.OTHER_REQUEST, "OtherRequest"),
+        (rules.NeedsLLM(), Intent.SCHEDULE, "Redeliver"),  # no day and no slot
+        (rules.Yes(), Intent.WRONG_NUMBER, "Yes"),
     ],
 )
 def test_rules_come_before_the_model(rule, intent, expected) -> None:
@@ -227,6 +314,7 @@ def test_rules_come_before_the_model(rule, intent, expected) -> None:
 
 def test_low_confidence_is_unclear() -> None:
     assert isinstance(classify(llm(Intent.CANCEL_ORDER, confidence=0.4)), Unclear)
+    assert isinstance(classify(llm(Intent.WRONG_NUMBER, confidence=0.4)), Unclear)
     assert isinstance(classify(address("flat 2, Green Lane")), AddressGiven)
 
 
@@ -284,7 +372,9 @@ def test_a_date_outside_the_window_counts_a_try() -> None:
     assert changed(decision, "tries") == {"day": 1}
 
 
-@pytest.mark.parametrize("intent", [Intent.UNCLEAR, Intent.OFF_TOPIC, Intent.DISCOUNT_OR_REFUND])
+@pytest.mark.parametrize(
+    "intent", [Intent.UNCLEAR, Intent.SCHEDULE, Intent.ASK_WHY, Intent.DISCOUNT_OR_REFUND]
+)
 def test_the_third_try_hands_over(intent) -> None:
     decision = decide(context(tries={"day": 2}), llm(intent))
     assert changed(decision, "state") is State.HANDED_OVER
@@ -317,8 +407,7 @@ def test_a_discount_ask_is_answered_with_a_re_attempt_or_return_offer(
     assert not decision.writes
 
 
-def test_off_topic_is_steered_back_and_non_text_costs_no_try() -> None:
-    assert keys(decide(context(), llm(Intent.OFF_TOPIC))) == ["steer_back", "ask_day"]
+def test_non_text_costs_no_try() -> None:
     photo = decide(context(), OBSERVATIONS["non_text"])
     assert keys(photo) == ["ask_text_only", "ask_day"]
     assert changed(photo, "tries") is None
@@ -601,6 +690,411 @@ def test_an_unresolved_write_is_not_resumed_while_in_flight() -> None:
     assert keys(decide(ctx, llm(Intent.UNCLEAR))) == ["write_pending_notice"]
 
 
+# ---------------------------------------------------------------------------- the general flow (SD-59)
+
+
+def asked(question: Question, **kwargs) -> TurnContext:
+    return context(Flow.GENERAL, draft=Draft(question=question), **kwargs)
+
+
+REASONS = {r: llm(Intent.GIVE_REASON, reason=r) for r in RefusalReason}
+CONFIRM_BOOKING = (Flow.RESCHEDULE, Question.CONFIRM, ["confirm_reattempt"])
+
+
+@pytest.mark.parametrize(
+    ("question", "obs", "flow", "next_question", "said"),
+    [
+        (Question.ORDER, ruled(rules.Yes()), Flow.GENERAL, Question.OPTIONS, ["refusal_options"]),
+        (Question.ORDER, llm(Intent.CONFIRM_YES), Flow.GENERAL, Question.OPTIONS, ["refusal_options"]),
+        (Question.ORDER, ruled(rules.No()), Flow.GENERAL, Question.WHAT_WRONG, ["ask_what_wrong"]),
+        (Question.WHOSE, llm(Intent.NOT_ORDERED), Flow.CANCEL, Question.CONFIRM, ["confirm_cancel"]),
+        (Question.WHOSE, REASONS[RefusalReason.NOT_ORDERED], Flow.CANCEL, Question.CONFIRM,
+         ["confirm_cancel"]),
+        (Question.WHOSE, llm(Intent.CANCEL_ORDER), Flow.GENERAL, Question.WHOSE, ["clarify", "ask_whose"]),
+        # everything the customer wants can be said at once
+        (Question.ORDER, llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING), *CONFIRM_BOOKING),
+        (Question.ORDER, llm(Intent.CONFIRM_YES, day=PARSO, slot=Slot.MORNING), *CONFIRM_BOOKING),
+        *(
+            (question, obs, *expected)
+            for question in GENERAL_QUESTIONS
+            for obs, expected in [
+                (llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING), CONFIRM_BOOKING),
+                (llm(Intent.SCHEDULE, day=PARSO), (Flow.RESCHEDULE, Question.SLOT, ["ask_slot"])),
+                (llm(Intent.SCHEDULE), (Flow.RESCHEDULE, Question.DAY, ["ask_day"])),
+                (llm(Intent.ACCEPT_PREPAID), (Flow.PREPAID, Question.CONFIRM, ["confirm_prepaid"])),
+                (REASONS[RefusalReason.ADDRESS_WRONG], (Flow.ADDRESS, Question.ADDRESS, ["ask_address"])),
+                (REASONS[RefusalReason.NO_CASH], (Flow.PREPAID, Question.ACCEPTANCE, ["offer_prepaid"])),
+                (REASONS[RefusalReason.NOT_HOME], (Flow.RESCHEDULE, Question.DAY, ["ask_day"])),
+                (REASONS[RefusalReason.OTHER], (Flow.GENERAL, Question.OPTIONS, ["refusal_options"])),
+                (REASONS[RefusalReason.CHANGED_MIND], (Flow.GENERAL, Question.OPTIONS, ["refusal_options"])),
+                (llm(Intent.ASK_WHY),
+                 (Flow.RESCHEDULE, Question.DAY, ["no_clear_reason", "offer_reattempt"])),
+            ]
+        ),
+        *(
+            (question, obs, *expected)
+            for question in (Question.ORDER, Question.WHAT_WRONG, Question.OPTIONS)
+            for obs, expected in [
+                (llm(Intent.NOT_ORDERED), (Flow.GENERAL, Question.WHOSE, ["ask_whose"])),
+                (REASONS[RefusalReason.NOT_ORDERED], (Flow.GENERAL, Question.WHOSE, ["ask_whose"])),
+                (llm(Intent.CANCEL_ORDER), (Flow.CANCEL, Question.CONFIRM, ["confirm_cancel"])),
+                (llm(Intent.DISCOUNT_OR_REFUND),
+                 (Flow.GENERAL, Question.OPTIONS, ["decline_discount", "refusal_options"])),
+            ]
+        ),
+    ],
+)  # fmt: skip
+def test_the_general_flow_goes_where_the_customer_wants(question, obs, flow, next_question, said) -> None:
+    ctx = asked(question, state=State.OPENED)
+    decision = decide(ctx, obs)
+    then = after(ctx, decision)
+    assert (then.conv.flow, then.draft.question) == (flow, next_question)
+    assert keys(decision) == said
+    assert not decision.writes
+
+
+@pytest.mark.parametrize(
+    ("question", "again"),
+    [
+        (Question.ORDER, "ask_order"),
+        (Question.WHAT_WRONG, "ask_what_wrong"),
+        (Question.WHOSE, "ask_whose"),
+        (Question.OPTIONS, "refusal_options"),
+    ],
+)
+def test_an_answer_that_does_not_help_is_asked_again_then_goes_to_ops(question, again) -> None:
+    ctx = asked(question)
+    for n in range(1, MAX_TRIES):
+        decision = decide(ctx, llm(Intent.UNCLEAR))
+        assert keys(decision) == ["clarify", again]
+        ctx = after(ctx, decision)
+        assert ctx.conv.tries == {question.value: n}
+    assert changed(decide(ctx, llm(Intent.UNCLEAR)), "outcome_reason") == "tries_exhausted"
+
+
+@pytest.mark.parametrize("name", ["yes", "no"])
+@pytest.mark.parametrize("question", [Question.WHAT_WRONG, Question.WHOSE, Question.OPTIONS])
+def test_yes_and_no_answer_only_the_question_about_the_order(question, name) -> None:
+    assert changed(decide(asked(question), OBSERVATIONS[name]), "tries") == {question.value: 1}
+
+
+@pytest.mark.parametrize("flow", list(Flow))
+@pytest.mark.parametrize("reason", [ReasonCode.CUSTOMER_NOT_REACHABLE, None])
+@pytest.mark.parametrize(
+    "name", sorted(set(OBSERVATIONS) - {"non_text", "stop", "schedule", "slot_only", "address_text"})
+)
+def test_the_same_message_again_and_again_always_ends(name, reason, flow) -> None:
+    """Each repeat moves the conversation on or costs a try. (A photo costs none, and a day that was
+    given is only confirmed again.)"""
+    ctx = context(flow, reason=reason)
+    for _ in range(12):
+        if ctx.conv.state not in (State.COLLECTING, State.CONFIRMING):
+            return
+        ctx = after(ctx, decide(ctx, OBSERVATIONS[name]))
+    pytest.fail(f"still {ctx.conv.state} at {ctx.draft.question}")
+
+
+@pytest.mark.parametrize(
+    ("allowed", "payment_mode", "options"),
+    [
+        (ALL_FIXES, "COD", ("reattempt", "address", "prepaid", "cancel")),
+        (ALL_FIXES, "PREPAID", ("reattempt", "address", "cancel")),
+        (("address",), "COD", ("address", "cancel")),
+    ],
+)
+def test_the_options_are_what_the_order_and_the_brand_allow(allowed, payment_mode, options) -> None:
+    ctx = asked(Question.ORDER, allowed=allowed, payment_mode=payment_mode)
+    decision = decide(ctx, ruled(rules.Yes()))
+    assert decision.replies[0].parts[0].values["options"] == options
+
+
+@pytest.mark.parametrize("question", GENERAL_QUESTIONS)
+@pytest.mark.parametrize("name", OBSERVATIONS)
+def test_a_prepaid_order_is_never_offered_online_payment(name, question) -> None:
+    ctx = asked(question, payment_mode="PREPAID")
+    for _ in range(3):  # the same message, then declining what is offered
+        if ctx.conv.state in (State.CLOSED, State.STOPPING, State.HANDED_OVER):
+            return
+        decision = decide(ctx, OBSERVATIONS[name])
+        assert not {"offer_prepaid", "confirm_prepaid"} & set(keys(decision))
+        for part in (part for reply in decision.replies for part in reply.parts):
+            assert "prepaid" not in part.values.get("options", ())
+        ctx = after(ctx, decision)
+        declined = decide(ctx, ruled(rules.No()))
+        assert not {"offer_prepaid", "confirm_prepaid"} & set(keys(declined))
+
+
+@pytest.mark.parametrize(
+    ("allowed", "payment_mode", "obs"),
+    [
+        ((), "COD", ruled(rules.Yes())),  # nothing left to offer but a cancellation
+        (("prepaid",), "PREPAID", ruled(rules.Yes())),
+        (("address", "prepaid"), "COD", llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING)),
+        (("address", "prepaid"), "COD", llm(Intent.SCHEDULE)),
+        ((), "COD", llm(Intent.ASK_WHY)),
+    ],
+)
+def test_a_general_request_the_brand_does_not_allow_goes_to_ops(allowed, payment_mode, obs) -> None:
+    ctx = asked(Question.ORDER, allowed=allowed, payment_mode=payment_mode)
+    decision = decide(ctx, obs)
+    assert changed(decision, "outcome_reason") == "no_allowed_action"
+    assert keys(decision)[-1] == "handover_notice"
+
+
+def test_no_cash_without_a_prepaid_switch_asks_for_a_day() -> None:
+    for ctx in (asked(Question.ORDER, payment_mode="PREPAID"), asked(Question.ORDER, allowed=("reattempt",))):
+        decision = decide(ctx, REASONS[RefusalReason.NO_CASH])
+        assert keys(decision) == ["ask_day"] and changed(decision, "flow") is Flow.RESCHEDULE
+
+
+def test_with_an_unknown_reason_the_address_is_one_of_the_fallbacks() -> None:
+    ctx = context(Flow.RESCHEDULE, reason=None)
+    offers = []
+    no = ruled(rules.No())
+    for answer in (no, llm(Intent.DECLINE_PREPAID), ruled(rules.AddressOk()), no):
+        decision = decide(ctx, answer)
+        offers += keys(decision)
+        ctx = after(ctx, decision)
+    assert offers == ["offer_prepaid", "offer_address", "confirm_cancel", "handover_notice"]
+
+
+def test_never_ordered_after_leaving_the_general_flow_still_asks_whose_order_it_is() -> None:
+    """The opener may have reached a stranger, who must not cancel the order (SD-62)."""
+    why = decide(asked(Question.ORDER), llm(Intent.ASK_WHY))
+    ctx = after(asked(Question.ORDER), why)
+    decision = decide(ctx, llm(Intent.NOT_ORDERED))
+    assert keys(decision) == ["ask_whose"]
+    ctx = after(ctx, decision)
+    decision = decide(ctx, llm(Intent.NOT_ORDERED))
+    assert keys(decision) == ["confirm_cancel"]
+    assert decision.draft.proposal == CancelProposal(cause="not_ordered")
+    known = decide(context(Flow.RESCHEDULE), llm(Intent.NOT_ORDERED))
+    assert keys(known) == ["confirm_cancel"]  # SD-04, as for every known reason
+
+
+# ------------------------------------------------------------------ wrong number, why, other requests
+
+
+@pytest.mark.parametrize("state", [State.OPENED, State.REMINDED, State.COLLECTING, State.CONFIRMING])
+@pytest.mark.parametrize("flow", list(Flow))
+@pytest.mark.parametrize(
+    ("intent", "reason", "said"),
+    [
+        (Intent.WRONG_NUMBER, "wrong_number", "wrong_number_notice"),
+        (Intent.OTHER_REQUEST, "other_request", "handover_notice"),
+    ],
+)
+def test_what_the_agent_cannot_do_goes_to_ops_from_every_flow(intent, reason, said, flow, state) -> None:
+    ctx = confirming(flow) if state is State.CONFIRMING else context(flow, state)
+    decision = decide(ctx, llm(intent))
+    assert keys(decision) == [said] and not decision.writes
+    assert changed(decision, "state") is State.HANDED_OVER
+    assert changed(decision, "outcome_reason") == changed(decision, "needs_ops_reason") == reason
+
+
+def test_we_say_so_when_we_do_not_know_why() -> None:
+    offer = ["no_clear_reason", "offer_reattempt"]
+    for flow in (Flow.GENERAL, Flow.PREPAID, Flow.CANCEL):
+        assert keys(decide(context(flow, reason=None), llm(Intent.ASK_WHY))) == offer
+    again = decide(context(Flow.RESCHEDULE, reason=None), llm(Intent.ASK_WHY))
+    assert keys(again) == ["no_clear_reason", "ask_day"] and changed(again, "tries") == {"day": 1}
+    kept = decide(confirming(Flow.RESCHEDULE, reason=None), llm(Intent.ASK_WHY))
+    assert keys(kept) == ["no_clear_reason", "confirm_reattempt"] and kept.draft is None
+    with_day = decide(asked(Question.ORDER), llm(Intent.ASK_WHY, day=PARSO, slot=Slot.MORNING))
+    assert keys(with_day) == ["no_clear_reason", "confirm_reattempt"]
+    known = decide(context(Flow.RESCHEDULE), llm(Intent.ASK_WHY))
+    assert keys(known) == ["clarify", "ask_day"]
+
+
+def test_why_with_a_brand_that_allows_no_re_attempt_lists_the_options() -> None:
+    allowed = ("address", "prepaid")
+    ctx = context(
+        Flow.PREPAID,
+        State.CONFIRMING,
+        reason=None,
+        allowed=allowed,
+        draft=Draft(question=Question.CONFIRM, proposal=PrepaidProposal()),
+    )
+    decision = decide(ctx, llm(Intent.ASK_WHY))
+    assert keys(decision) == ["no_clear_reason", "refusal_options"]
+    then = after(ctx, decision)
+    assert (then.conv.flow, then.conv.state) == (Flow.GENERAL, State.COLLECTING)
+    assert then.draft.proposal is None
+    again = decide(then, llm(Intent.ASK_WHY))
+    assert changed(again, "tries") == {"options": 1}
+
+
+def test_deliver_it_again_without_a_day_is_understood_only_in_the_general_flow() -> None:
+    assert isinstance(classify(llm(Intent.SCHEDULE)), Redeliver)
+    for flow, question in ((Flow.PREPAID, "offer_prepaid"), (Flow.REFUSAL, "ask_refusal_reason")):
+        assert keys(decide(context(flow), llm(Intent.SCHEDULE))) == ["clarify", question]
+
+
+# ------------------------------------------------------------------------------------ off-topic (SD-61)
+
+
+def test_off_topic_is_steered_back_twice_then_closed() -> None:
+    ctx = context(needs_ops=True, needs_ops_reason="callback_request")
+    for n in (1, 2):
+        decision = decide(ctx, llm(Intent.OFF_TOPIC))
+        assert keys(decision) == ["steer_back", "ask_day"]
+        ctx = after(ctx, decision)
+        assert ctx.conv.tries == {OFF_TOPIC: n}  # no try of the question
+    decision = decide(ctx, llm(Intent.OFF_TOPIC))
+    assert keys(decision) == ["off_topic_close"]
+    assert decision.replies[0].parts[0].values["ops_contact"] == "+91-00000-00000 (demo)"
+    assert changed(decision, "state") is State.CLOSED and changed(decision, "resolved_at") == NOW
+    assert changed(decision, "outcome") is Outcome.OFF_TOPIC_CLOSED
+    assert changed(decision, "needs_ops") is False
+
+
+@pytest.mark.parametrize("name", sorted(set(OBSERVATIONS) - {"off_topic", "stop", "abuse", "callback"}))
+def test_any_other_message_starts_the_off_topic_count_again(name) -> None:
+    ctx = context(tries={OFF_TOPIC: 2, "slot": 1})
+    decision = decide(ctx, OBSERVATIONS[name])
+    then = after(ctx, decision)
+    assert OFF_TOPIC not in then.conv.tries and then.conv.tries["slot"] == 1
+    if then.conv.state in (State.COLLECTING, State.CONFIRMING):
+        assert keys(decide(then, llm(Intent.OFF_TOPIC)))[0] == "steer_back"
+
+
+def test_off_topic_while_confirming_keeps_the_proposal_until_the_close() -> None:
+    ctx = confirming(Flow.RESCHEDULE)
+    for _ in range(2):
+        decision = decide(ctx, llm(Intent.OFF_TOPIC))
+        assert keys(decision) == ["steer_back", "confirm_reattempt"]
+        ctx = after(ctx, decision)
+        assert (ctx.conv.state, ctx.draft.proposal) == (State.CONFIRMING, REATTEMPT)
+    assert [w.action for w in decide(ctx, ruled(rules.Yes())).writes] == [Action.REATTEMPT]
+    closed = after(ctx, decide(ctx, llm(Intent.OFF_TOPIC)))
+    assert closed.draft.proposal is None
+    assert not decide(closed, ruled(rules.Yes())).writes
+
+
+def test_off_topic_after_a_handover_starts_at_one() -> None:
+    ctx = handed_over(HandoverReason.TRIES_EXHAUSTED, tries={"day": 3, OFF_TOPIC: 2})
+    decision = decide(ctx, llm(Intent.OFF_TOPIC))
+    assert keys(decision) == ["steer_back", "ask_day"] and changed(decision, "tries") == {OFF_TOPIC: 1}
+
+
+def test_off_topic_while_a_booking_is_made_does_not_close() -> None:
+    ctx = context(state=State.WRITING, tries={OFF_TOPIC: 2})
+    decision = decide(ctx, llm(Intent.OFF_TOPIC))
+    assert keys(decision) == ["write_pending_notice"] and not decision.changes.model_fields_set
+
+
+# ------------------------------------------------------------------------------- writing again (SD-63)
+
+
+def off_topic_closed(flow: Flow = Flow.RESCHEDULE, **kwargs) -> TurnContext:
+    ctx = confirming(flow, **kwargs) if PROPOSALS[flow] else context(flow, **kwargs)
+    ctx = replace(ctx, conv=ctx.conv.model_copy(update={"tries": {OFF_TOPIC: 2, "day": 2}}))
+    return after(ctx, decide(ctx, llm(Intent.OFF_TOPIC)))
+
+
+def test_a_message_about_the_delivery_reopens_an_off_topic_close() -> None:
+    ctx = off_topic_closed()
+    assert can_reopen(ctx)
+    decision = decide(ctx, llm(Intent.SCHEDULE, day=PARSO, slot=Slot.MORNING))
+    assert keys(decision) == ["confirm_reattempt"]
+    then = after(ctx, decision).conv
+    assert (then.state, then.outcome, then.outcome_reason, then.resolved_at) == (
+        State.CONFIRMING, None, None, None,
+    )  # fmt: skip
+    assert then.tries == {}
+    assert decision.timeline[0].type is TimelineType.CONVERSATION_RESUMED
+
+
+@pytest.mark.parametrize(
+    ("intent", "reason", "said"),
+    [
+        (Intent.CALLBACK_REQUEST, "callback_request", "handover_notice"),
+        (Intent.OTHER_REQUEST, "other_request", "handover_notice"),
+        (Intent.WRONG_NUMBER, "wrong_number", "wrong_number_notice"),
+    ],
+)
+def test_after_an_off_topic_close_a_request_for_ops_is_handed_over(intent, reason, said) -> None:
+    decision = decide(off_topic_closed(), llm(intent))
+    assert keys(decision) == [said]
+    assert changed(decision, "state") is State.HANDED_OVER and changed(decision, "needs_ops") is True
+    assert changed(decision, "outcome") is Outcome.HANDED_OVER
+    assert changed(decision, "outcome_reason") == reason and decision.changes.resolved_at is None
+    assert "resolved_at" in decision.changes.model_fields_set
+
+
+@pytest.mark.parametrize(
+    ("intent", "said"),
+    [
+        (Intent.DISCOUNT_OR_REFUND, ["decline_discount", "confirm_reattempt"]),
+        (Intent.CONFIRM_YES, ["confirm_reattempt"]),
+        (Intent.CONFIRM_NO, ["confirm_reattempt"]),
+        (Intent.OFF_TOPIC, []),
+    ],
+)
+def test_a_day_in_the_message_is_about_the_delivery(intent, said) -> None:
+    assert keys(decide(off_topic_closed(), llm(intent, day=PARSO, slot=Slot.MORNING))) == said
+    assert keys(decide(off_topic_closed(), llm(intent))) == []
+
+
+@pytest.mark.parametrize("name", OBSERVATIONS)
+def test_a_conversation_that_cannot_be_reopened_stays_silent(name) -> None:
+    ctx = off_topic_closed()
+    if name == "stop":
+        return
+    for blocked in (replace(ctx, superseded=True), replace(ctx, ndr=replace(ctx.ndr, closed_in_tms=True))):
+        assert not can_reopen(blocked)
+        decision = decide(blocked, OBSERVATIONS[name])
+        assert not decision.replies and changed(decision, "state") is None
+
+
+@pytest.mark.parametrize("reason", [ReasonCode.CUSTOMER_REFUSED, None])
+def test_a_cancellation_that_went_with_the_close_is_not_waiting_after_it(reason) -> None:
+    ctx = off_topic_closed(Flow.CANCEL, reason=reason)
+    decision = decide(ctx, llm(Intent.CHANGE_BOOKING))
+    assert keys(decision) == ["clarify", "refusal_options"]
+    then = after(ctx, decision)
+    assert then.conv.flow is (Flow.GENERAL if reason is None else Flow.REFUSAL)
+    assert (then.conv.state, then.draft.question) == (State.COLLECTING, Question.OPTIONS)
+
+
+def test_stop_in_a_conversation_that_another_one_replaced_is_left_to_the_desk() -> None:
+    """Only one conversation of an NDR can be active, so this one cannot run the STOP plan."""
+    ctx = replace(off_topic_closed(), superseded=True)
+    decision = decide(ctx, ruled(rules.Stop()))
+    assert keys(decision) == ["stop_confirm"] and decision.suppress_contact
+    assert changed(decision, "state") is None and changed(decision, "outcome") is Outcome.OPTED_OUT
+    assert changed(decision, "needs_ops_reason") == "stop_opt_out_failed"
+    assert not decide(after(ctx, decision), ruled(rules.Stop())).replies
+
+
+def test_a_reason_the_customer_cannot_fix_goes_to_ops_without_a_message() -> None:
+    ctx = context(state=State.NEW, reason=None, opened_at=None)
+    decision = not_fixable_decision(ctx)
+    assert not decision.replies and not decision.jobs and not decision.writes
+    assert changed(decision, "state") is State.HANDED_OVER and changed(decision, "opened_at") is None
+    assert changed(decision, "outcome_reason") == changed(decision, "needs_ops_reason") == "not_fixable"
+    assert [(e.type, e.details) for e in decision.timeline] == [
+        (TimelineType.HANDED_OVER, {"reason": "not_fixable"})
+    ]
+
+
+@pytest.mark.parametrize("reason", [HandoverReason.NOT_FIXABLE, HandoverReason.WRONG_NUMBER])
+def test_a_desk_write_does_not_let_the_agent_back_in(reason) -> None:
+    ctx = handed_over(reason)
+    pending = decide_after_write(ctx, [settled(Pending(NOW), source="human")], live=True)
+    ctx = after(ctx, pending)
+    assert ctx.conv.state is State.WRITING
+    assert not decide(ctx, llm(Intent.UNCLEAR)).replies
+    failed = after(ctx, decide_after_write(ctx, [settled(Failed(), source="human")], live=True))
+    assert failed.conv.state is State.HANDED_OVER and left_with_ops(failed.conv)
+    assert failed.conv.needs_ops_reason == "write_unresolved"  # what the desk has to look at now
+    booked_ = after(ctx, decide_after_write(ctx, [settled(Confirmed(), source="human")], live=True))
+    assert booked_.conv.outcome is Outcome.RESCUED_REATTEMPT
+    change = decide(booked_, llm(Intent.CHANGE_BOOKING))
+    # the parcel is an ordinary order again, but a wrong number still belongs to a stranger
+    assert keys(change) == ([] if reason is HandoverReason.WRONG_NUMBER else ["booking_stands"])
+
+
 # ---------------------------------------------------------------------------------------- after a write
 
 
@@ -698,6 +1192,8 @@ def test_a_write_the_ledger_refuses(reason, outcome) -> None:
         (ReasonCode.COD_NOT_READY, ALL_FIXES, Flow.PREPAID, "opener.COD_NOT_READY"),
         (ReasonCode.COD_NOT_READY, ("reattempt",), Flow.RESCHEDULE, "opener.reschedule"),
         (ReasonCode.CUSTOMER_REFUSED, ALL_FIXES, Flow.REFUSAL, "opener.CUSTOMER_REFUSED"),
+        (None, ALL_FIXES, Flow.GENERAL, "opener.general"),
+        (None, (), Flow.GENERAL, "opener.general"),
     ],
 )  # fmt: skip
 def test_initial_flow_and_opener(reason, allowed, flow, key) -> None:
@@ -720,6 +1216,11 @@ def test_the_courier_remark_gives_the_refusal_hint() -> None:
         ("ta", tuple(Language), Language.TA),
         (None, tuple(Language), Language.EN),
         ("ta", (Language.HI, Language.EN), Language.HI),
+        (" Hindi ", tuple(Language), Language.HI),
+        ("hi-Latn", tuple(Language), Language.HINGLISH),
+        ("hinglish", (Language.EN, Language.TA), Language.EN),
+        ("python", tuple(Language), Language.EN),
+        ("", (Language.TA,), Language.TA),
     ],
 )
 def test_opener_language(preferred, brand_languages, expected) -> None:

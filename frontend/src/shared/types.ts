@@ -6,7 +6,7 @@ export const STATES = [
 ] as const;
 export const OUTCOMES = [
   "rescued_reattempt", "rescued_address", "rescued_prepaid", "rto", "opted_out", "abuse_closed",
-  "closed_in_tms", "handed_over",
+  "off_topic_closed", "closed_in_tms", "handed_over",
 ] as const;
 export const REASON_CODES = [
   "CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED", "ADDRESS_ISSUE", "COD_NOT_READY", "CUSTOMER_REFUSED",
@@ -22,7 +22,9 @@ export interface UsdRange { low: string | number; high: string | number }
 export interface OpsUser { id: number; username: string; role: "desk" | "ops_lead" }
 
 export interface ConversationSummary {
-  id: string; ndr_id: string; awb: string; brand: string; reason_code: string; channel: string;
+  id: string; ndr_id: string; awb: string; brand: string; channel: string;
+  reason_code: string; // as the TMS sent it: any text
+  understood_reason: string | null; // a reason code of ours, NOT_FIXABLE or UNKNOWN (SD-58)
   language: string | null; state: string; mode: Mode; assigned_to: number | null; outcome: string | null;
   needs_ops: boolean; needs_ops_reason: string | null; is_new: boolean; deadline_at: string;
   first_contact_at: string | null; last_message_at: string | null;

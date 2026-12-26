@@ -1,5 +1,9 @@
+import unicodedata
+from dataclasses import replace
+
 import pytest
 
+from app.domain.address import address_hint
 from app.understanding.masker import PLACEHOLDERS, KnownPII, MaskedText, Masker
 
 KNOWN = KnownPII(
@@ -109,6 +113,90 @@ def test_names(text, expected):
 )
 def test_the_meaning_survives(text):
     assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    "remark",
+    [
+        "Phone switched off, no answer at door",
+        "Door locked",
+        "House locked, customer unavailable",
+        "Heavy rain, road closed",
+        "Cash not ready, asked to come tomorrow",
+    ],
+)
+def test_a_courier_remark_stays_readable(remark):
+    assert mask(remark) == remark
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rain Tree Road",
+        "door 7, Lost Lane",
+        "Phone switched off, Shanti Apartments",
+        "MG Road, customer unavailable",
+    ],
+)
+def test_a_place_among_plain_words_is_still_masked(text):
+    out = mask(text)
+    assert "[address]" in out
+    for secret in ("Tree", "7", "Lane", "Shanti", "MG"):
+        assert secret not in out
+
+
+@pytest.mark.parametrize("line1", ["Flat 3, Adyar", "Adyar", "House No 7"])
+def test_the_address_of_the_general_opener_is_masked(line1):
+    shown = address_hint(line1, "Chennai", "600020")
+    known = replace(KNOWN, line1=line1, city="Chennai", pincode="600020", shown_address=shown)
+    masker = Masker()
+    opener = f"Order AWB1: 1 x Shirt. Address: {shown}. Is this your order?"
+    expected = "Order AWB1: 1 x Shirt. Address: [address]. Is this your order?"
+    assert str(masker.mask_outbound(opener, known)) == expected
+    # the phrase typed with the house number in front must not leave the number behind
+    for text in (f"{line1}, Chennai 600020", f"it is {line1} Chennai - 600020 only"):
+        out = str(masker.mask(text, known)[0])
+        assert not any(c.isdigit() for c in out) and "Adyar" not in out
+    assert "Chennai" not in repr(known)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Is this your order, and are these details correct?",
+        "क्या यह आपका ऑर्डर है, और क्या यह जानकारी सही है?",
+        "Kya yeh aapka order hai, aur kya yeh details sahi hain?",
+        "இது உங்கள் ஆர்டரா, இந்த விவரங்கள் சரியா?",
+    ],
+)
+def test_the_question_of_the_general_opener_stays_readable(question):
+    shown = address_hint("Flat 3, Adyar", "Chennai", "600020")
+    known = replace(KNOWN, line1="Flat 3, Adyar", city="Chennai", pincode="600020", shown_address=shown)
+    opener = f"Order: AWB1\nItems: Kurta × 1\nAddress: {shown}\nPayment: online payment\n{question}"
+    out = str(Masker().mask_outbound(opener, known))
+    assert out.endswith("\n" + question)
+    assert not any(secret in out for secret in ("Adyar", "Chennai", "600020"))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "wrong number",
+        "galat number hai",
+        "यह गलत नंबर है",
+        "தவறான எண்",
+        "இது தவறான எண், எனக்கு அவரைத் தெரியாது",
+        "எண் சரிதான், நான் ஆர்டர் செய்யவில்லை",
+    ],
+)
+def test_talk_about_the_phone_number_is_not_taken_for_an_address(text):
+    """The answers to "did we reach a wrong number?" (SD-62)."""
+    assert str(Masker().mask(text, KNOWN)[0]) == unicodedata.normalize("NFC", text)
+
+
+@pytest.mark.parametrize("text", ["வீட்டு எண் 12", "எண் 4B, ராஜா தெரு", "கதவு எண் 3"])
+def test_a_tamil_house_number_is_still_masked(text):
+    assert not any(c.isdigit() for c in str(Masker().mask(text, KNOWN)[0]))
 
 
 def test_map_keeps_originals_and_placeholders_are_fixed():

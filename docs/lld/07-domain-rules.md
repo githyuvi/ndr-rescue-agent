@@ -1,6 +1,6 @@
 # LLD 07: Domain rules
 
-Implements the domain rules of ARCHITECTURE.md §3: date and slot resolution (T24, A2), the address parser (T25, Arch §5.3), the pincode check (B2) and brand config (G2, SD-22, SD-25). Everything here is pure except `check_pincode` and `BrandService`. Code: `app/domain/` (`dates.py`, `address.py`, `pincode.py`, `brands.py`, `data/`).
+Implements the domain rules of ARCHITECTURE.md §3: date and slot resolution (T24, A2), the address parser (T25, Arch §5.3), the pincode check (B2), brand config (G2, SD-22, SD-25), and the spelling of TMS reason codes and languages (SD-58). Everything here is pure except `check_pincode` and `BrandService`. Code: `app/domain/` (`dates.py`, `address.py`, `pincode.py`, `brands.py`, `reasons.py`, `data/`).
 
 ## 1. Data structures
 
@@ -95,6 +95,11 @@ KNOWN_CITIES: frozenset[str]                       # data/known_cities.txt
 def parse_address(raw: str, previous: AddressDraft, *, known_cities: frozenset[str] = KNOWN_CITIES) -> AddressParse: ...
 def detect_spans(raw: str, *, known_cities: frozenset[str] = KNOWN_CITIES) -> list[Span]: ...   # the masker uses it too (06 §3.4)
 def format_address(p: AddressProposal, language: Language) -> str: ...
+def address_hint(line1: str, city: str, pincode: str) -> str: ...   # without the house number (SD-59)
+
+# app/domain/reasons.py
+def known_reason(raw: str) -> ReasonCode | None: ...
+def read_language(raw: str | None) -> Language | None: ...
 
 # app/domain/pincode.py
 def normalise_digits(text: str) -> str: ...        # Devanagari ०-९ and Tamil ௦-௯ to ASCII, one for one
@@ -200,6 +205,8 @@ The parser is deliberately simple. The confirm-back catches mistakes. It is test
 
 `format_address(p, language)` builds the confirm-back text: `line1, Landmark: landmark, city – pincode`, with the word "Landmark" in the conversation's language (Landmark, लैंडमार्क, அடையாளம்).
 
+`address_hint(line1, city, pincode)` is the address in the general opener, which may reach a stranger (SD-59). It splits `line1` at commas and leaves out every part that holds a digit or is only a unit ("Flat B", "H. No. C"), so a house number can never slip through. What is left is followed by the city and pincode.
+
 ### 3.3 Pincode check (B2)
 
 ```text
@@ -229,6 +236,12 @@ The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). T
 - `allowed_actions` covers the fixes only. RTO after a confirmed cancellation and the opt-out are not configurable [LLD]: SD-04 requires that a confirmed cancellation can always be written, and the STOP rule requires the opt-out.
 - `update` validates the patch: `languages` non-empty and from the 4; `allowed_actions` from the 3 fixes; `ops_contact` 3–80 characters after trimming; `tone` one of the values; no other field. A failure raises `InvalidBrandPatch` (422 `VALIDATION_FAILED`) with each field and its error type. The patch is merged with the current config and upserted (a brand with no row gets one), with `updated_by`. It sends `NOTIFY brand_config` with the brand name so both processes drop their cache; changing `_default` drops the whole cache.
 
+### 3.5 Reason codes and languages from the TMS (SD-58)
+
+The TMS accepts any text for both. `reasons.py` settles spelling only, ignoring case, spaces, hyphens and underscores:
+- `known_reason(raw)`: one of our five codes, or `None`. A code that only means the same as ours is not guessed here: the LLM reads it (06).
+- `read_language(raw)`: one of our four languages, from a code, a name in English or in its own script, or a code with a region (`en-IN`, `hi_IN`). `hi-Latn` is Hinglish. Anything else gives `None`, and the opener is in English (05 §3.2).
+
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
@@ -246,7 +259,7 @@ The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). T
 ## 5. Dependencies
 
 - Standard library (`zoneinfo`, `unicodedata`, `re`), `pydantic`, `pyyaml`. `app.tms` (error types; the client is passed in) and `app.db` for `check_pincode`, and `app.db` and `app.recorder` for `BrandService` only. The import rules allow exactly these two exceptions to the "domain is pure" rule.
-- Data: `app/domain/data/landmark_markers.yaml`, `known_cities.txt` and `address_keywords.yaml`, reviewed like code.
+- Data: `app/domain/data/landmark_markers.yaml`, `known_cities.txt` and `address_keywords.yaml`, reviewed like code. The Tamil எண் ("number") is an address word only in front of a digit (`before_a_number`): on its own it can mean a phone number, as in "wrong number" (SD-62).
 
 ## 6. Test plan
 
@@ -263,6 +276,8 @@ The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). T
 - The landmark is stored without its marker; merging two messages and a correction; the city only when named.
 - Talk is not an address, and conversational wrapping is not part of it.
 - `detect_spans` matches the parser; `format_address` in each language.
+
+**Reason codes, languages and the address hint** (`tests/unit/test_reasons.py`): spelling variants, near misses that must not match, and addresses whose house number must not show.
 
 **Pincode** (`tests/unit/test_pincode_check.py`)
 - A bad format never reaches the TMS; answers are mapped (`valid = false` → `BadFormat("unknown")`, unserviceable → `NotServiceable`) and cached; failures give `CheckUnavailable` and are not cached; an auth error propagates. With the real cache: `tests/integration/test_tms.py`.

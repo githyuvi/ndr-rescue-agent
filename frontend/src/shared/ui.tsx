@@ -1,5 +1,5 @@
 import { ApiError } from "./api";
-import { formatValue, humanise } from "./format";
+import { formatValue, humanise, reasonName, reasonReading, shorten } from "./format";
 
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -21,6 +21,16 @@ export function ErrorNote({ error }: { error: unknown }) {
 
 export function Loading() {
   return <p className="muted pad">Loading…</p>;
+}
+
+/** The code can be any text of any length: ``bdi`` keeps right-to-left text from reordering what follows. */
+export function Reason({ code, understood }: { code: string; understood: string | null }) {
+  const reading = reasonReading(understood);
+  return (
+    <span className="any">
+      <bdi title={code}>{shorten(reasonName(code), 60)}</bdi>{reading && `, ${reading}`}
+    </span>
+  );
 }
 
 export function Pairs({ values }: { values: Record<string, unknown> }) {

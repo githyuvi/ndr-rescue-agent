@@ -20,6 +20,7 @@ from app.core.enums import (
     Language,
     Mode,
     Outcome,
+    ReasonReading,
     State,
     TimelineType,
     WriteStatus,
@@ -156,6 +157,7 @@ class ConversationRow(_Row):
     needs_ops: bool
     needs_ops_reason: str | None
     abuse_flag: bool
+    understood_reason: ReasonReading | None = None
     reminder_sent_at: datetime | None
     opened_at: datetime | None
     first_contact_at: datetime | None
@@ -195,6 +197,7 @@ class ConversationChanges(BaseModel):
     needs_ops: bool | None = None
     needs_ops_reason: str | None = None
     abuse_flag: bool | None = None
+    understood_reason: ReasonReading | None = None
     language: Language | None = None
     reminder_sent_at: datetime | None = None
     opened_at: datetime | None = None
