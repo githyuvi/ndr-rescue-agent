@@ -994,37 +994,6 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - **Reviewed:** Yes, by the project owner (stated 2026-12-26)
 - **Approval:** TBD
 
-## ACT-033: Interactive walkthrough of the design documents
-
-- **Date:** 2026-12-26
-- **Tool:** Claude Code
-- **Model:** Opus 5.6
-- **Activity Type:** Generation | Documentation
-
-### Human Direction
-
-- Asked for a walkthrough site with the `walkthrough-builder` skill, using only `ARCHITECTURE.md`, `docs/hld/` and `docs/lld/` as input
-
-### AI Execution
-
-- Built `ndr-rescue-agent-walkthrough/`: a map and step-by-step explanation in 8 levels and 84 steps, with one single-file build in `share/index.html`
-- Typecheck and content check pass with no problems or warnings; every step was opened in headless Chrome to check highlights, arrows and labels
-- Artifacts: `ndr-rescue-agent-walkthrough/`, `README.md`, `AI_USAGE_LOG.md`
-
-### AI Decisions / Recommendations
-
-- Chose the audience (a newcomer), the 8 levels and the single example followed through them
-- Found four places where the source documents disagree with each other; reported, not changed
-
-### Human Decisions
-
-- TBD
-
-### Human Review
-
-- **Reviewed:** TBD
-- **Approval:** TBD
-
 ## ACT-034: Document boundaries, and the HLD merged into the architecture
 
 - **Date:** 2026-12-26
@@ -1068,19 +1037,22 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** TBD
+- **Reviewed:** Yes, by the project owner (stated 2026-12-26)
+- **Approval:** Approved by the project owner (stated 2026-12-26)
 
-## ACT-035: Audit of the Claude Code instruction files
+## ACT-035: Audit of the Claude Code instruction files, and a stress test with the skill
 
 - **Date:** 2026-12-26
 - **Tool:** Claude Code
-- **Model:** Opus 5.6
-- **Activity Type:** Review | Modification
+- **Model:** Opus 5.6; Haiku for the stress-test personas
+- **Activity Type:** Review | Modification | Testing
 
 ### Human Direction
 
 - Ran `/doctor prompt-audit` on the instruction files, then asked to apply all proposed patches and suggestions
+- Ran `/stress-test` on the local server with one ops lead, two desk users and four customers
+- Noticed a shell still waiting after the run, then asked to fix `board.sh`
+- Asked for a commit and a PR
 
 ### AI Execution
 
@@ -1090,13 +1062,18 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - `stress-test`: corrected instructions that could not run; the guard now honours quotes, accepts the `STRESS_RUN_DIR=` prefix, and blocks command substitution, `..` paths and redirects outside the run folder; it is declared in each agent's own frontmatter, and the agents no longer load `CLAUDE.md` (SD-52)
 - Fixed invalid YAML in the `stress-ops-lead` agent and `stress-test` skill headers
 - Deleted the unused `whatsapp-onboarding` skill (SD-16) and the empty `api-design` folder
-- Checks: 58 guard cases, `council-review/tests/eval.sh`, and the stress scripts against a local dummy server. No stress test with real agents was run.
-- Artifacts: `.claude/skills/`, `.claude/agents/`, `README.md`, `AI_USAGE_LOG.md`
+- Checks: 58 guard cases, `council-review/tests/eval.sh`, and the stress scripts against a local dummy server.
+- Stress test with 7 persona agents through the HTTP APIs: 633 requests, no 5xx. Re-ran or checked the main findings: 3 high, 7 medium and 9 low; listed the reports that were not reproduced or were already decided. No product code was changed
+- `bin/api.sh`: added an optional `if-match` argument, because takeover needs the header and the desk agents could not send it; described it in the `stress-ops-desk` agent
+- `bin/board.sh`: `post` now fails with a usage error when the message is passed the wrong way or nothing arrives on stdin within 5 seconds; it used to wait forever. Checked with 12 cases
+- Artifacts: `.claude/skills/`, `.claude/agents/`, `.stress-test/runs/2026-12-26T092021/REPORT.md` (gitignored), `README.md`, `AI_USAGE_LOG.md`
 
 ### AI Decisions / Recommendations
 
 - Kept PR reviews as a use of `council-review`, where the skill contradicted itself
 - Left the user-level `trace-review` skill unchanged, because it applies to every project
+- Changed `api.sh` during the stress test instead of leaving takeover and the races untested
+- Recommended looking first at why shipping writes did not complete
 
 ### Human Decisions
 
@@ -1104,5 +1081,5 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### Human Review
 
-- **Reviewed:** TBD
-- **Approval:** TBD
+- **Reviewed:** Yes, by the project owner (stated 2026-12-26)
+- **Approval:** Approved by the project owner (stated 2026-12-26)
