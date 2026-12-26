@@ -1,6 +1,6 @@
 # LLD 07: Domain rules
 
-Implements HLD §4.9 `DomainRules`: date and slot resolution (Req §9, Arch A2), the address parser (Arch §5.3), the pincode check (B2) and brand config (G2, SD-22, SD-25). Everything here is pure except `check_pincode` and `BrandService`. Code: `app/domain/` (`dates.py`, `address.py`, `pincode.py`, `brands.py`, `data/`).
+Implements the domain rules of ARCHITECTURE.md §3: date and slot resolution (T24, A2), the address parser (T25, Arch §5.3), the pincode check (B2) and brand config (G2, SD-22, SD-25). Everything here is pure except `check_pincode` and `BrandService`. Code: `app/domain/` (`dates.py`, `address.py`, `pincode.py`, `brands.py`, `data/`).
 
 ## 1. Data structures
 
@@ -22,8 +22,8 @@ class Rejected:
 DateResult = Resolved | Rejected
 
 WINDOW_DAYS = 3                        # today … today + 3, IST [Req]
-SLOT_CUTOFF_IST = {Slot.MORNING: time(12, 0), Slot.AFTERNOON: time(16, 0), Slot.EVENING: None}  # H4+
-REATTEMPT_NOTE = "Customer confirmed via NDR Rescue chat"   # fixed text: keeps the idempotency key stable (HLD §4.10)
+SLOT_CUTOFF_IST = {Slot.MORNING: time(12, 0), Slot.AFTERNOON: time(16, 0), Slot.EVENING: None}  # H4
+REATTEMPT_NOTE = "Customer confirmed via NDR Rescue chat"   # fixed text: keeps the idempotency key stable (08 §3.6)
 RTO_REASON = {"not_ordered": "Customer says not ordered; confirmed cancellation",
               "customer_cancel": "Customer confirmed cancellation"}
 ```
@@ -143,8 +143,8 @@ valid_dates(now):        days today..today+3, not Sunday; today only if some slo
 
 Rules:
 - Everything is in IST [Arch A2]. The TMS date string is `d.isoformat()`.
-- A weekday name means the next one on or after today (HLD §4.9). Said on a Friday, "Friday" means today.
-- The cut-off for today's slots extends H4: morning can be booked before 12:00 IST, afternoon before 16:00, and evening at any time today. The confirm-back catches mistakes, and a `BAD_SLOT` from the TMS raises `tms_validation_mismatch` (05 §3.9).
+- A weekday name means the next one on or after today. Said on a Friday, "Friday" means today.
+- The cut-off for today's slots is our assumption (H4): morning can be booked before 12:00 IST, afternoon before 16:00, and evening at any time today. The confirm-back catches mistakes, and a `BAD_SLOT` from the TMS raises `tms_validation_mismatch` (05 §3.9).
 - The no-Sunday rule is applied in code whether or not the TMS enforces it (H8).
 
 The reply for each rejection (05 §3.8, `ask_day_invalid`):
@@ -196,7 +196,7 @@ parse_address(raw, previous, known_cities):
   missing = [f for f in (line1, landmark, pincode) if merged.f is None]
 ```
 
-The parser is deliberately simple. The confirm-back catches mistakes. It is tested on patterns from the gold address samples **and** a synthetic paraphrase set across the 4 languages, because the hidden conversations will be phrased more freely than the gold samples (Arch §5.3).
+The parser is deliberately simple. The confirm-back catches mistakes. It is tested on patterns from the gold address samples **and** a synthetic paraphrase set across the 4 languages, because the hidden conversations will be phrased more freely than the gold samples (T25).
 
 `format_address(p, language)` builds the confirm-back text: `line1, Landmark: landmark, city – pincode`, with the word "Landmark" in the conversation's language (Landmark, लैंडमार्क, அடையாளம்).
 
@@ -209,7 +209,7 @@ pincode_format(raw):
   else ok                                                             # ^[1-9][0-9]{5}$
 
 check_pincode(raw, tms, cache, deadline):
-  (pin, fmt) = pincode_format(raw); if fmt != ok: return BadFormat(fmt)     # never sent to the TMS (HLD §4.7)
+  (pin, fmt) = pincode_format(raw); if fmt != ok: return BadFormat(fmt)     # never sent to the TMS (02 §1.5)
   hit = cache.get(pin) where checked_at > now - 24 h          # in its own transaction, closed before the TMS call
   if hit: return from hit
   try info = tms.check_pincode(pin, deadline)                               # P0
@@ -220,7 +220,7 @@ check_pincode(raw, tms, cache, deadline):
   return BadFormat("unknown") if not info.valid else Serviceable(pin) if info.serviceable else NotServiceable(pin)
 ```
 
-The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). The cache is keyed by tenant and pincode: serviceability may differ between TMS keys, and eval conversations use graders' own keys (README §10, domain-1).
+The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). The cache is keyed by tenant and pincode: serviceability may differ between TMS keys, and eval conversations use graders' own keys (README §8, L11).
 
 ### 3.4 Brand config
 

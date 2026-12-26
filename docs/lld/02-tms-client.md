@@ -1,6 +1,6 @@
 # LLD 02: TMS client, rate limiter and eval key store
 
-Implements HLD §4.7 (TMS API as consumed), §4.11 (rate-limiter contract) and invariant I1, and requirement M2. The client is the only module that sends requests to the TMS.
+Implements ARCHITECTURE.md §6.1 (rate limit, TMS behaviour), T28 and invariant I1, and requirement M2. The client is the only module that sends requests to the TMS.
 
 ## 1. Data structures
 
@@ -28,7 +28,7 @@ class NdrItem(BaseModel):
     ndr_id: str; awb: str; brand: str; reason_code: ReasonCode; courier_remark: str | None = None
     attempt_no: int; attempted_at: datetime; payment_mode: str; cod_amount: Decimal | None = None
     customer: TmsCustomer; address: TmsAddress; items: list[TmsItem]
-    status: Literal["open", "closed"] | None = None      # sent only for a lookup by awb (HLD §4.1)
+    status: Literal["open", "closed"] | None = None      # sent only for a lookup by awb (§3.6)
 class NdrPage(BaseModel):      data: list[NdrItem]; page: int; per_page: int; total: int; next_page: int | None
 class NextAttempt(BaseModel):  date: date; slot: Slot
 class ShipmentEvent(BaseModel): at: datetime; event: str; detail: str | None = None   # detail can hold an address
@@ -54,7 +54,7 @@ Write-back reads the full timeline with `get_shipment` when it needs it (08 §3.
 Frozen, `extra="forbid"`.
 
 ```python
-class ReattemptBody(BaseModel): date: date; slot: Slot; note: str   # note from a fixed template (HLD §4.10)
+class ReattemptBody(BaseModel): date: date; slot: Slot; note: str   # note is a fixed text (08 §3.6)
 class AddressBody(BaseModel):   line1: str; landmark: str; city: str; pincode: str
 class PaymentModeBody(BaseModel): mode: Literal["prepaid"] = "prepaid"
 class RtoBody(BaseModel):       reason: str                         # fixed text per cause
@@ -75,9 +75,35 @@ def canonical_json(body: BaseModel) -> bytes: ...
 @dataclass(frozen=True) class DeadlineExceeded: would_wait_s: float
 AdmitResult = Admitted | WaitUntil | DeadlineExceeded
 
-CEILINGS: Mapping[Priority, int]   # Settings.rate_ceilings, from RATE_CEILING_P0..P3, defaults 27/20/12/8 (HLD §4.11)
+CEILINGS: Mapping[Priority, int]   # Settings.rate_ceilings, from RATE_CEILING_P0..P3, defaults 27/20/12/8
 JITTER_S = 0.25
 ```
+
+| Class | Used for | Ceiling | Expected use at pilot scale |
+|---|---|---|---|
+| **P0** | Writes, and reads that block a customer reply (pincode check, in-turn reconciliation) | 27 | Under 1 a minute on average, in bursts |
+| **P1** | First-contact work: cursor poll, eval-start lookup | 20 | About 2 a minute |
+| **P2** | Rolling sweep, forced full sweep, baseline, closure lookups | 12 | About 3 a minute |
+| **P3** | Background reconciliation reads, set-up calls | 8 | About 0 |
+
+A ceiling is on the total used in the minute, by every class. The highest one stops below 30 to leave a margin for clock skew between us and the TMS, whose window is a fixed clock minute [Obs].
+
+### 1.5 TMS calls and what they do [Obs]
+
+| Call | Class | On success | Worth knowing |
+|---|---|---|---|
+| `GET /v1/ndr?status=&page=&per_page=50` | P1 cursor, P2 sweep and baseline | `{data[], page, per_page, total, next_page}` | No time filter or sort; 50 a page at most |
+| `GET /v1/ndr?awb=` | P1 eval start, P2 closure lookup | One item with its own `status` | A `status` filter is ignored here (n=1) |
+| `GET /v1/shipments/{awb}` | P0 in a turn, P3 in the background | Status, payment mode, address, next attempt, opted out, timeline | 6–14% returned 5xx; all recovered within 3 retries |
+| `GET /v1/pincodes/{pin}` | P0 | `{pincode, valid, serviceable}` | A non-numeric value gives a 404, so the format is checked in code first |
+| `POST …/reattempt` | P0 | `REATTEMPT_SCHEDULED`; the NDR leaves the open feed | 422 `BAD_DATE`, `BAD_SLOT`; 409 `OPTED_OUT`. A second one overwrites the slot. |
+| `POST …/address` | P0 | Snapshot with line1 masked; the NDR **stays open** | 422 `BAD_PINCODE`, `NOT_SERVICEABLE` |
+| `POST …/payment-mode` | P0 | `PREPAID_PENDING` with a payment link; the NDR **stays open** | — |
+| `POST …/rto` | P0 | `RTO_CONFIRMED` | 409 `OPTED_OUT` after an opt-out, so an RTO goes first |
+| `POST …/opt-out` | P0 | `opted_out: true` | A booked slot is not cancelled |
+| `POST /v1/webhooks`, `POST /v1/sandbox/ndr` | P3 | — | Set-up and tests only. The sandbox ignores an `awb` we send. |
+
+A repeated `Idempotency-Key` returns the stored response with the header `idempotent-replay: true` (20 of 20), even when the payload differs.
 
 ## 2. Method signatures
 
@@ -204,7 +230,7 @@ loop:
   await clock.sleep(wait)
 ```
 
-Ceilings are on the **total** used in the minute (HLD §4.11). With `used = 20`, P1 waits while P0 is still admitted up to 27. P0 therefore always keeps at least 7 slots.
+Ceilings are on the **total** used in the minute (§1.4). With `used = 20`, P1 waits while P0 is still admitted up to 27. P0 therefore always keeps at least 7 slots.
 
 `MemoryRateLimiter` runs the same algorithm on `{window_start: used}` and `blocked_until` behind an `asyncio.Lock`, using `clock.now()`.
 
@@ -268,7 +294,7 @@ The body sent is the same canonical JSON whose hash went into the idempotency ke
 
 ### 3.5 Backoff and Retry-After
 
-- `backoff(n) = uniform(0, min(8, 0.5 × 2^(n−1)))` seconds: full jitter, base 0.5 s, factor 2, cap 8 s (HLD §3.4).
+- `backoff(n) = uniform(0, min(8, 0.5 × 2^(n−1)))` seconds: full jitter, base 0.5 s, factor 2, cap 8 s.
 - `parse_retry_after`: whole seconds, or an HTTP date. If it is missing or unreadable, wait until the next minute boundary plus 1 s [LLD]. The value is clamped to the range 1–120 s.
 
 ### 3.6 Pagination helper
@@ -302,10 +328,10 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 | 5xx on a read | Status ≥ 500 | Up to 3 retries with backoff (6–14% of reads failed, all recovered within 3 retries [Obs]). Then `TmsUnavailable`. | Caller-specific: poll tick retried next tick (03), eval start 502 (10), pincode reply asks to resend (05) |
 | 5xx, timeout or dropped connection on a write | Status, or a network exception after the request was sent | `TmsTransient`. Write-back retries **with the same key** (08). | None, if a retry or the reconciliation settles it |
 | 429 | Status 429 | Shared `blocked_until` for every process (own key) or the bucket (grader key). Reads wait in the limiter and continue, up to the deadline. Writes record the block and raise `TmsRateLimited`; write-back decides when to retry (08 §3.2). | Up to 33 s of waiting [Obs] |
-| Deadline would pass while waiting for a slot | Admit loop | `TmsDeadline` | Eval: the honest "confirming" reply (HLD §3.3) |
+| Deadline would pass while waiting for a slot | Admit loop | `TmsDeadline` | Eval: the honest "confirming" reply (05 §3.11) |
 | 409 or 422 | Status | `TmsRejected(code)` | Customer is asked again (08, 05) |
 | 401 or 403 on our own key | Status | `TmsAuthError`. Alert `tms_auth_failed` [LLD]. | Polling and writes stop until the key is fixed |
-| 401 or 403 on a grader key | Status | `TmsAuthError`, mapped to 401 `TMS_KEY_REJECTED` by the eval API (HLD §4.1). No alert. | Grader sees the error |
+| 401 or 403 on a grader key | Status | `TmsAuthError`, mapped to 401 `TMS_KEY_REJECTED` by the eval API (10 §3.9). No alert. | Grader sees the error |
 | A 2xx body that doesn't fit the model | Pydantic error, or not JSON | Logged as `tms.schema_mismatch` with the path template and the field name only. Alert `tms_schema_mismatch` [LLD]. A read raises `TmsProtocolError`, which the caller treats as a failed call (the pincode check returns `CheckUnavailable`, 07 §3.3). A write returns `shipment=None` and counts as applied. | Read: as a failed call. Write: none |
 | Raising an alert fails | Exception in the alert sink | Logged as `tms.alert_failed`. The call's own result or error is returned unchanged. | None |
 | AWB or key with characters that cannot be sent | Pattern checks (§3.3) | `TmsNotFound` (AWB) or `TmsAuthError` (key). Nothing is sent. | Eval: 404 or 401 |
@@ -316,7 +342,7 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 
 - `httpx` (`AsyncClient(base_url=TMS_BASE_URL, http2=False, trust_env=False)`), `pydantic`.
 - Internal: `app.core` (clock, deadline, crypto, ids), `app.config` (`Settings`), `app.db` (`RateRepo` for `PgRateLimiter`), `app.recorder` (alerts, through `recorder_alerts`).
-- Configuration: `TMS_BASE_URL`, `TMS_API_KEY`, `RATE_CEILING_P0`…`RATE_CEILING_P3` (HLD §4.13).
+- Configuration: `TMS_BASE_URL`, `TMS_API_KEY`, `RATE_CEILING_P0`…`RATE_CEILING_P3` (README §6).
 
 ## 6. Test plan
 
@@ -333,5 +359,5 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 **Integration** (`tests/integration/test_tms.py`, PostgreSQL and the fault-injecting fake TMS in `tests/integration/fake_tms.py`)
 - `PgRateLimiter`: 40 concurrent P2 admits within one minute admit exactly 12, and P0 admits continue to 27; a new limiter object keeps the count, because the state is in the database; a `Retry-After` recorded by one instance makes another wait.
 - Every call works over HTTP; a lost response then a replay; a 429 from the TMS is waited out; grader keys have their own bucket; auth and schema failures raise alerts; the pincode check uses the real cache.
-- The fake applies the rate limit per key with a fixed clock minute, returns random 5xx at a configured rate (5xx count against the window), and in "lost response" mode applies the write and then drops the connection. It replays the stored response for a repeated key. 500 mixed calls at a 15% fault rate: our own count of requests per minute never exceeds 30 (HLD §5.1).
+- The fake applies the rate limit per key with a fixed clock minute, returns random 5xx at a configured rate (5xx count against the window), and in "lost response" mode applies the write and then drops the connection. It replays the stored response for a repeated key. 500 mixed calls at a 15% fault rate: our own count of requests per minute never exceeds 30 (Arch §9.1).
 - The fault soak (`test_fault_soak.py`, 05 §6) runs the same fake end to end.

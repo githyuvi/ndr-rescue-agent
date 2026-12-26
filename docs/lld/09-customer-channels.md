@@ -1,6 +1,6 @@
 # LLD 09: Customer channels, reply composer, guardrail and outbound gate
 
-Implements HLD §3.2 stages 1 and 8, invariant I3 (only the gate calls a channel) and T19 (at-least-once delivery). Decisions applied: SD-16 (a WhatsApp-style **web chat**, no WhatsApp), SD-23 (first contact), SD-24 (desk guardrail), SD-30 (a script per language) and SD-32 (the STOP confirmation during a takeover). Code: `app/channels/` (`port.py`, `registry.py`, `inbound.py`, `webchat/`, `eval/`), `app/outbound/` (`composer.py`, `guardrail.py`, `gate.py`, `templates/`, `promise_terms.yaml`), `app/core/channels.py`, `app/core/replies.py`.
+Implements the reply composer, outbound gate and channel adapters of ARCHITECTURE.md §3, invariant I3 (only the gate calls a channel) and T19 (at-least-once delivery). Decisions applied: SD-16 (a WhatsApp-style **web chat**, no WhatsApp), SD-23 (first contact), SD-24 (desk guardrail), SD-30 (a script per language) and SD-32 (the STOP confirmation during a takeover). Code: `app/channels/` (`port.py`, `registry.py`, `inbound.py`, `webchat/`, `eval/`), `app/outbound/` (`composer.py`, `guardrail.py`, `gate.py`, `templates/`, `promise_terms.yaml`), `app/core/channels.py`, `app/core/replies.py`.
 
 **What the channel is now.** Customers use a WhatsApp-style web chat in the same frontend as the ops console (10 §3.12). A customer signs in by typing their phone number. There is no password and no verification: security is ignored on purpose, for the hackathon (SD-16). The agent never sends anything to a phone. It posts messages into the customer's **chat inbox**, and the customer's browser picks them up live over SSE.
 
@@ -202,7 +202,7 @@ Text is folded before matching: NFKD, zero-width characters, soft hyphens and th
 |---|---|---|
 | A leftover `{param}` or a placeholder from 06 §1.3 | Block (`placeholder`, with the match) | Block |
 | Longer than the channel's `max_text_chars` | Block (`too_long`, a bug) | Block |
-| Promise terms (discount, % off, refund, cashback, free delivery, waive, voucher, coupon, "paisa wapas", "free mein", छूट, रिफंड, मुफ्त, தள்ளுபடி, இலவச, …) | Skipped: a reviewed "we can't offer a discount" would trip it (HLD §4.9) | Block (`promise_term`), and return the term so the desk can rephrase (SD-24) |
+| Promise terms (discount, % off, refund, cashback, free delivery, waive, voucher, coupon, "paisa wapas", "free mein", छूट, रिफंड, मुफ्त, தள்ளுபடி, இலவச, …) | Skipped: a reviewed "we can't offer a discount" would trip it | Block (`promise_term`), and return the term so the desk can rephrase (SD-24) |
 
 Script per language is checked once for the templates, when the catalogue loads (§1.3). Desk text is not script-checked: desk users may write as they like.
 
@@ -247,7 +247,7 @@ The gate is the only module that calls a provider's `send` (an import rule, READ
 - `send` does nothing and returns `SendReceipt(external_id = None, delivery = 'sent')`.
 - `on_sent`, in the gate's transaction: `NOTIFY chat_events {contact_key, conversation_id, message_id}`.
 
-`contact_key` is the first 16 hex characters of the contact's keyed phone hash (README §5), never the number itself, so NOTIFY carries no PII (HLD §3.8). A chat session computes the same key from its own phone hash, so it can match events even for a contact created after the customer signed in. The web process's chat SSE hub (10 §3.7) forwards the event to that customer's open browser tabs. The browser then fetches the thread.
+`contact_key` is the first 16 hex characters of the contact's keyed phone hash (README §5), never the number itself, so NOTIFY carries no PII (T11). A chat session computes the same key from its own phone hash, so it can match events even for a contact created after the customer signed in. The web process's chat SSE hub (10 §3.7) forwards the event to that customer's open browser tabs. The browser then fetches the thread.
 
 **Delivery receipts.**
 - *Delivered:* the customer's chat screen fetched the messages (`GET /api/chat/threads/{id}/messages`, 10 §3.5). `InboundRouter.mark_delivered` moves the returned outbound `sent` messages to `delivered`.
@@ -255,7 +255,7 @@ The gate is the only module that calls a provider's `send` (an import rule, READ
 - Each change records timeline `MESSAGE_DELIVERY {message_id, status}`. If the opener is among them, `first_contact_at` is set the first time (SD-23).
 - Status only ever moves forward (01 §3.4).
 
-**Inbound.** The chat API (10 §3.5) calls `InboundRouter.accept` (§3.5). Replies come back through the job, the gate and SSE, normally in a few seconds (HLD §5.1: live reply p95 ≤ 10 s).
+**Inbound.** The chat API (10 §3.5) calls `InboundRouter.accept` (§3.5). Replies come back through the job, the gate and SSE, normally in a few seconds (Arch §9.1).
 
 **What the customer sees.** Every web chat conversation of their contact on our own TMS tenant, in any state, newest first (by the last visible message, or the conversation's creation when nothing is visible yet), one thread per order (brand and item), each with an unread count. Inside a thread: messages with `direction = in`, and outbound messages whose delivery is `sent`, `delivered` or `read`. Messages that are `queued`, `blocked` or `failed` are never shown. Eval conversations belong to the graders' tenants and don't appear in the web chat.
 

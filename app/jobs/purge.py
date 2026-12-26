@@ -98,7 +98,7 @@ class Purger:
         draft = json.loads(self._crypto.open(row["draft_enc"])) if row["draft_enc"] else {}
         given = draft.get("address") or {}
         writes = await self._repo.address_writes(tx, row["id"])
-        # Free address text cannot be masked reliably (HLD §3.9), so such a chat loses all its text.
+        # Free address text cannot be masked reliably (LLD 01 §3.6), so such a chat loses all its text.
         about_address = row["flow"] == "address" or bool(writes) or any(given.values())
         known = KnownPII(
             name_tokens=tuple(_value(self._crypto.open(row["name_enc"])).split()),

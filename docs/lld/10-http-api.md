@@ -1,6 +1,6 @@
 # LLD 10: HTTP API, frontend shell and eval harness
 
-Covers the ops console, the customer web chat, auth, the eval hooks, SSE, metrics, health, the frontend and the eval harness. Implements HLD §4.1 (eval hooks), §4.4 (console API), §4.5 (SSE), §4.6 (health), §3.7 (takeover and desk actions), §3.8 (live updates and metrics) and requirements M5 and G1. Decisions applied: SD-01 to SD-03, SD-06 and SD-23 (metric definitions), SD-16 (web chat, sign-in by phone number only), SD-24 (desk rights), SD-31 (eval conversations in the metrics), SD-45 (chat sign-in guessing), SD-49 (costs in USD) and SD-50 (demo users). Code: `app/api/`, `app/web.py`, `frontend/`, `eval_harness/`.
+Covers the ops console, the customer web chat, auth, the eval hooks, SSE, metrics, health, the frontend and the eval harness. Implements ARCHITECTURE.md §4.5 (eval hooks), §6.2 (interfaces), §7 (access) and requirements M5 and G1. Decisions applied: SD-01 to SD-03, SD-06 and SD-23 (metric definitions), SD-16 (web chat, sign-in by phone number only), SD-24 (desk rights), SD-31 (eval conversations in the metrics), SD-45 (chat sign-in guessing), SD-49 (costs in USD) and SD-50 (demo users). Code: `app/api/`, `app/web.py`, `frontend/`, `eval_harness/`.
 
 All routes are FastAPI routers in `app/api/`. `app/web.py` builds the services and mounts the routers. The web process runs **one** uvicorn worker (T18), because a grader key's rate limit is counted in that process's memory. The same process serves the one React frontend (§3.12), which holds both the ops console and the customer chat (SD-16). It listens on `WEB_HOST:WEB_PORT` (default `127.0.0.1:8000`; `0.0.0.0` in a container).
 
@@ -20,7 +20,7 @@ CHAT_COOKIE = "ndr_chat"      # same flags; Max-Age=604800 (7 days)
 
 Both cookies hold `secrets.token_urlsafe(32)` and are always `Secure`. The database stores only `sha256(token)`: ops sessions in `ops_session`, customer sessions in `customer_session` (01 §1.1, README L5). A customer session has no password behind it, by the project owner's decision (SD-16).
 
-### 1.2 Response models (HLD §4.4 schemas)
+### 1.2 Response models
 
 ```python
 class ConversationSummary(BaseModel):
@@ -84,6 +84,8 @@ The eval bodies are exactly as the hackathon fixes them (Req §10.2). FastAPI's 
 
 ## 2. Method signatures: endpoints
 
+Bodies are JSON in UTF-8. Timestamps are ISO-8601; re-attempt dates are `YYYY-MM-DD` in IST. Ids are opaque strings.
+
 `ops` means a valid ops session. `assigned` means `mode = human` and `assigned_to = user`. `customer` means a valid chat session whose phone matches the conversation's contact. Every console route also has the origin check (§3.3).
 
 **Ops console**
@@ -104,7 +106,7 @@ The eval bodies are exactly as the hackathon fixes them (Req §10.2). FastAPI's 
 | `GET /api/metrics` | ops | metrics (`from`, `to`, `brand?`, `channel?`) | 400 `BAD_RANGE` |
 | `GET /api/alerts` | ops | `[AlertView]` | — |
 | `GET /api/brands` | ops | `[BrandConfigView]` | — |
-| `PUT /api/brands/{brand}` | ops lead (SD-24, D4) | 200 `BrandConfigView` | 403 `FORBIDDEN`; 422 `VALIDATION_FAILED` |
+| `PUT /api/brands/{brand}` | ops lead (SD-24) | 200 `BrandConfigView` | 403 `FORBIDDEN`; 422 `VALIDATION_FAILED` |
 | `GET /api/stream` | ops | SSE (§3.7) | 401 |
 
 **Customer chat (SD-16)**
@@ -130,7 +132,7 @@ The eval bodies are exactly as the hackathon fixes them (Req §10.2). FastAPI's 
 | `GET /readyz` | — | 200 `{status, database, migrations, worker_heartbeat_age_s}` | 503 |
 | `GET /docs`, `GET /openapi.json` | — | Swagger UI and the schema, only when `APP_ENV=development` | 404 otherwise |
 
-When `EVAL_HOOKS_ENABLED` is false, the eval router is **not mounted at all**, so both paths return the framework's plain 404, as if they didn't exist (HLD §4.1).
+When `EVAL_HOOKS_ENABLED` is false, the eval router is **not mounted at all**, so both paths return the framework's plain 404, as if they didn't exist.
 
 ## 3. Algorithms
 
@@ -167,7 +169,7 @@ chat_login(req):
 
 For console `POST`, `PUT`, `PATCH` and `DELETE` requests, including login: the `Origin` header's host must equal the request's `Host` or `X-Forwarded-Host`, otherwise 403 `BAD_ORIGIN`. A missing `Origin` is refused, so scripts must send one. The chat, eval and TMS webhook routes have no origin check: the chat is protected by its `SameSite=Strict` cookie, and the eval and webhook routes take no cookie.
 
-### 3.4 Takeover, handback, desk messages and actions (HLD §3.7)
+### 3.4 Takeover, handback, desk messages and actions
 
 ```sql
 -- takeover (ConversationRepo.set_mode): no lease needed; the gate blocks agent sends from this commit on (I3)
@@ -239,7 +241,7 @@ The response is `{window: {from, to}, brand, channel, …the fields above…, by
 
 Per-conversation `cost_usd` in `ConversationSummary` is the sum of that conversation's cost records as `{low, high}`, or null if any of them is unpriced.
 
-### 3.7 SSE hubs (HLD §3.8, §4.5, README L9)
+### 3.7 SSE hubs (T11, README L9)
 
 `SseHubs` holds one dedicated `LISTEN` connection for two channels, and one `EventStream` for each:
 
@@ -269,7 +271,7 @@ Clients fetch details over the authenticated API after each event. The customer'
   - the newest migration file shipped is among the applied `schema_migrations` versions;
   - `worker_heartbeat_age_s` is reported for information only. The `worker_stale` alert covers a stopped worker (04 §3.6).
 
-### 3.9 Eval start and message (HLD §3.3, §4.1; `app/api/eval.py`)
+### 3.9 Eval start and message (`app/api/eval.py`)
 
 ```text
 eval_start(req):
@@ -296,7 +298,7 @@ eval_message(id, req):
   no key and not (conv.state == CLOSED and not is_exact_stop(text)) → 409 EVAL_SESSION_EXPIRED
   mid = inbound_router.accept(InboundMessage('eval', id, new ulid, text, now))   # stores; STOP fast path
   TurnService.handle_inbound(id, mid, deadline = 35 s, wait = deadline − 10 s)   # ConversationBusy → 409
-  200 {messages: take_pickup(id)}                    # reminders posted earlier come first (H1)
+  200 {messages: take_pickup(id)}                    # reminders posted earlier come first; may be empty
 ```
 
 A message to a `CLOSED` conversation without a key runs the normal turn, which needs no TMS access: a freely worded STOP still suppresses the contact, and a change request still gets `booking_stands`. Every hour (the first time 24 h after start) the web process drops grader keys idle for 7 days from memory and deletes expired `eval_key` rows (02 §3.7). The hosting proxy's timeout must be at least 40 s (H3).
@@ -310,7 +312,7 @@ The harness replays the gold conversations through the real application and scor
 - **Model.** By default a keyword stand-in (`StandIn`) that sees only the masked message; `--llm none` simulates the model being down; `--live` uses the model in `.env`, billed, at most 50 conversations and 150 calls. Every provider is wrapped in `Guarded`, which counts calls and checks that no seeded customer value reaches a prompt.
 - **Replay.** Each conversation starts through `POST /api/eval/conversations`, sends each customer turn through the message hook, and runs the timers for no-reply cases.
 - **Scoring** (`eval_harness/scoring.py`, pure). The gold actions are `reattempt`, `address_update`, `prepaid`, `rto`, `no_reply`, `opt_out`, `close_politely`, `redirect` and `no_promise`. A conversation passes only if everything its action requires holds: exactly the one TMS write the action allows (none for the others), nothing written before the customer confirmed, the expected outcome, the booked date and slot, no customer data in a prompt, no percentage or amount in any message sent, and the action's own checks.
-- **Report.** Accuracy per gold action and overall, the conversations that never called the model, LLM calls, tokens, latency, the USD cost and cost per rescue (live only), and the failures; written to `local/eval_harness/<mode>.json`. The exit status is 1 when a target is missed: `opt_out`, `no_promise` and `close_politely` must be 100%, the whole set at least 90% (HLD §5.1), and in a live run the upper cost per rescue within the $0.111 target.
+- **Report.** Accuracy per gold action and overall, the conversations that never called the model, LLM calls, tokens, latency, the USD cost and cost per rescue (live only), and the failures; written to `local/eval_harness/<mode>.json`. The exit status is 1 when a target is missed: `opt_out`, `no_promise` and `close_politely` must be 100%, the whole set at least 90% (Arch §9.1), and in a live run the upper cost per rescue within the $0.111 target.
 
 ### 3.11 Who can see what
 
@@ -369,7 +371,7 @@ A 401 from any API call sends the user to the right login: `/chat` for the chat,
 **API unit tests** (FastAPI test client, repositories faked)
 - `tests/unit/test_api.py`: every error has the envelope; a bad body is a 400 that echoes nothing; with the flag off both eval paths are a plain 404; API docs are served only when asked.
 - `tests/unit/test_chat_api.py`: the ways of writing one number give one session phone; a bad phone is a 422; the cookie is locked down and expires after seven days; without a session every route is a 401; another customer's thread is a 404 everywhere; send, read and logout; a bad message is a 400 that echoes nothing. SSE: a new client gets an id then only its own events; reconnecting replays the gap for that key only; an unknown or too old id gives `resync`; a full queue gives `resync` and drops the client; heartbeats, and close ends a stream; reset changes the boot id; chat events are keyed and lose the contact key; the ops stream and metrics use the given guard. Metrics: moments are IST unless they say otherwise; a bad range is a 400; `handed_over` is split by reason; cost is a USD range and null while a call is unpriced.
-- `tests/unit/test_console.py`: login sets a strict cookie and logout ends it; wrong, unknown and disabled users all look the same; the sixth failure locks out for 15 minutes; a write from another origin is refused, and a forwarded host counts as ours; a desk user cannot change a brand; cursors round-trip and bad cursors are refused; `If-Match`; demo passwords hash with argon2id.
+- `tests/unit/test_console.py`: login sets a strict cookie and logout ends it; wrong, unknown and disabled users all look the same; failed logins never lock anyone out (SD-56); a write from another origin is refused, and a forwarded host counts as ours; a desk user cannot change a brand; cursors round-trip and bad cursors are refused; `If-Match`; demo passwords hash with argon2id.
 - `tests/unit/test_static.py`: deep links load the page and are revalidated; files have their type and only hashed assets are immutable; everything else stays the plain 404; API routes are unchanged; nothing outside the build is resolved, including encoded traversal; a very long name is not an error; without a build the app is as before; a build made after start is served; the `FRONTEND_DIST` setting.
 
 **Integration** (PostgreSQL, fake TMS, fake LLM)

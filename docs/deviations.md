@@ -1,8 +1,8 @@
 # Deviations
 
-Differences found between the documents and the code: `PRD → Architecture → HLD → LLD → Code`. Only the project owner can mark an entry **Approved**.
+Differences found between the documents and the code: `PRD → Architecture → LLD → Code`. Only the project owner can mark an entry **Approved**.
 
-**State on 2026-12-25.** The project owner reviewed the code and made it the source of truth. The HLD, the LLD and ARCHITECTURE.md were then reconciled with the code, so each deviation below is now part of the design: its **Resolved in** line names where. Two entries were **superseded** by later code and no longer describe a difference. The *Reference* and *Actual* text of each entry is kept as the record of what changed and why.
+**State on 2026-12-25.** The project owner reviewed the code and made it the source of truth. The HLD, the LLD and ARCHITECTURE.md were then reconciled with the code, so each deviation below is now part of the design: its **Resolved in** line names where. Two entries were **superseded** by later code and no longer describe a difference. On 2026-12-26 the HLD was merged into ARCHITECTURE.md and the LLD, so "HLD §…" below points to a file that is now only in the git history (`docs/hld/HLD.md`). The *Reference* and *Actual* text of each entry is kept as the record of what changed and why.
 
 | ID | Topic | Phase | Status |
 |---|---|---|---|

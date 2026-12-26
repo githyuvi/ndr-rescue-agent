@@ -5,7 +5,7 @@
 
 Sections 1–9 describe the project requirements. Hackathon-specific rules, scoring and submission details are separated in **Section 10**.
 
-Stakeholder decisions (simulated, because this is a hackathon) are recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx.
+Stakeholder decisions (simulated, because this is a hackathon) are recorded in [`STAKEHOLDERS_SIMULATION.md`](STAKEHOLDERS_SIMULATION.md) and cited here as SD-xx. This document says what is needed and why. How it is built is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 
@@ -56,13 +56,18 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 **Client rules (from the kick-off call).**
 - **"I never ordered this"**: if the customer insists, mark RTO. Don't argue. Confirm the cancellation with the customer before writing RTO (SD-04).
 - **Refused at door**: don't go straight to RTO. Ask why and give options; the last option is "Should we cancel the order?" (SD-04).
-- **Abuse**: end politely, offer an ops contact, no write-back.
+- **Abuse**: end politely, offer an ops contact, no write-back. After a booking, or while one is being made, abuse is only flagged for the desk and the booking stands (SD-42).
+- **"Don't message me, call me"**: hand over to the desk. It is not an opt-out (SD-34).
+- **After a re-attempt is booked**: the slot can't be changed (SD-13). The agent still makes a switch to prepaid; every other request goes to ops (SD-54).
+- **RTO by the desk**: not while a re-attempt is still being written; allowed once it is booked. If an RTO from the TMS side overrides a re-attempt the customer asked for, the customer gets one message with the ops contact (SD-53).
+- **A new failure on the same shipment** is a separate case (SD-07).
 - **Fallbacks** (SD-22): if the customer declines the main fix, offer the other allowed fixes, with cancellation last. After 3 failed tries on the same question, hand over to ops. If the customer replies after a hand-over, the agent picks up again unless a desk user has taken over. The ops contact comes from brand config.
 - **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
-- **STOP**: call the opt-out endpoint and never message the customer again.
+- **STOP**: call the opt-out endpoint and never message the customer again. If a booking the customer confirmed is still being made, it is sent first (SD-46). A STOP on another shipment of the same customer is recorded in the TMS too, with no second confirmation (SD-43).
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
 - **COD not ready**: switch to prepaid. The TMS sends the payment link. **Never offer discounts** (a past 10% offer was billed back to Dellivery).
 - **No customer phone numbers or addresses to third-party AI/LLMs** (legal). Prompts carry placeholders instead, e.g. "Here is the customer's phone number [phone number] and address: [address]". The same applies to other sensitive personal data (SD-05).
+- **Opening language**: the preferred language in its own script, and English when none is given (SD-15, SD-30). Never guessed from the pincode (SD-14).
 - Language mix:
   - North: Hinglish in Roman script.
   - Tamil Nadu: Tamil.
@@ -87,7 +92,7 @@ The client wants cost per rescued shipment but did not define how to compute it.
 
 Notes:
 - Effective cost per rescue deliberately includes the spend on failed attempts, so it is the honest number to show finance. The target is **≤ $0.111**. All costs are reported in US dollars as a lower and an upper limit, and the target is met only if the upper limit is within it (SD-49; the original ₹10 converted at 1 USD = 90 INR).
-- Cost components and their unit prices (per LLM token, per message, per voice minute): TBD.
+- Cost components: LLM calls only, at the provider's published prices (SD-49). Web chat messages cost nothing (SD-16), and voice is not built (SD-17).
 
 ---
 
@@ -147,7 +152,9 @@ TMS NDR events (poll / webhook)
 | `CUSTOMER_REFUSED`, "not ordered" | Confirm the cancellation, then mark RTO (SD-04) | `POST /rto` |
 | `CUSTOMER_REFUSED`, "refused at door" | Ask why and give options; the last option is "Should we cancel the order?". RTO only after the customer confirms (SD-04) | The write that fits the fix, or `POST /rto` |
 | Any, customer says STOP | Confirm opt-out once, send nothing more. Opt-out only, even after a booking, address update or prepaid switch; STOP never returns the order (SD-41) | `POST /opt-out` |
-| Any, abuse | Close politely, offer ops contact | no write-back |
+| Any, abuse | Close politely, offer ops contact. After a booking, flag only (SD-42) | no write-back |
+| Any, "call me instead" | Hand over to the desk (SD-34) | none |
+| Any, change asked for after a booked re-attempt | The booking stands and ops are told (SD-13). Only a prepaid switch is still made (SD-54) | `POST /payment-mode` for the switch, otherwise none |
 | Any, off-topic | Redirect to the delivery | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
 | Any, no reply | One reminder after 12 hours, wait another 12 hours, then hand to ops (configurable; 5 minutes each in the eval setup, SD-12) | none (escalate) |
@@ -159,7 +166,7 @@ TMS NDR events (poll / webhook)
 
 **Reliability and resilience**
 - TMS is slow and flaky: random 500s, 429s at 30 req/min/key. Retry with exponential backoff and jitter, and respect `Retry-After`.
-- **Lost-response writes:** the TMS sometimes loses the response to a write that **succeeded**. Retrying must not double-book. Use a stable idempotency key per logical action (e.g. conversation + action + payload hash), and reconcile by reading shipment state if unsure.
+- **Lost-response writes:** the TMS sometimes loses the response to a write that **succeeded**. Retrying must not double-book, and the real result must be found out, not assumed.
 - Don't break the sandbox, and never double-book a re-attempt (couriers are penalised).
 
 **Performance and SLAs**
@@ -288,13 +295,13 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 
 ## 9. Open Questions and Risks to Note in Discovery
 
-- `preferred_language` is null for ~31% of events, so language must be detected from the first reply.
-- Ambiguity in relative dates ("parso", "day after tomorrow", Sundays, the +3-day cap) needs deterministic date resolution in code, not the LLM.
-- Webhook drops events, so poll as the source of truth and dedupe by `ndr_id`.
-- The 30-minute SLA vs 30 req/min: batch and prioritise polling and writes.
+- `preferred_language` is null for ~31% of events, so the customer's language is known only from the first reply.
+- Ambiguity in relative dates ("parso", "day after tomorrow", Sundays, the +3-day cap) can lead to a wrong booking.
+- The webhook drops events, so relying on it would miss NDRs.
+- The 30-minute SLA competes with the limit of 30 requests a minute.
 - Cost target ≤ $0.111 per rescue constrains model choice and the number of LLM calls.
-- A wrong reschedule risk: always confirm back, and make writes idempotent and auditable.
-- "Rescued" is now defined (SD-01). Cost unit prices are still TBD (§2.1).
+- A wrong reschedule costs a courier visit and trust, and has to be explainable afterwards.
+- "Rescued" is defined (SD-01), and so are the cost currency and prices (SD-49).
 
 ---
 

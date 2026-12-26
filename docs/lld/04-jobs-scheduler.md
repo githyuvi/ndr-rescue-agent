@@ -1,6 +1,6 @@
 # LLD 04: Jobs, timers, heartbeat and maintenance
 
-Implements HLD §3.5 (F5 timers), §2.3 (job runner placement, heartbeat) and T4 (guard on fire, no cancellation). The queue lives in PostgreSQL (`job`, 01 §1.6) [Arch]. Code: `app/jobs/` (`queue.py`, `runner.py`, `handlers.py`, `maintenance.py`, `heartbeat.py`, `monitor.py`) and `app/db/repos/jobs.py`.
+Implements ARCHITECTURE.md §2.2 (what runs in the worker), §4.4 (timers), §8 (recovery) and T4 (guard on fire, no cancellation). The queue lives in PostgreSQL (`job`, 01 §1.6) [Arch]. Code: `app/jobs/` (`queue.py`, `runner.py`, `handlers.py`, `maintenance.py`, `heartbeat.py`, `monitor.py`) and `app/db/repos/jobs.py`.
 
 ## 1. Data structures
 
@@ -164,7 +164,7 @@ The handlers (`app/jobs/handlers.py`):
 
 For every turn kind, `ConversationBusy` becomes `Requeue(1 s)`. `stop_plan` raises `Requeue(30 s)` while the conversation is still `STOPPING` after the call, because the opt-out is still in flight.
 
-### 3.3 Reminder and handover guards (HLD §3.5)
+### 3.3 Reminder and handover guards
 
 Read fresh under the conversation lease, in `TurnService.on_timer`:
 
@@ -207,7 +207,7 @@ When the customer replies, nothing is cancelled. The guards simply fail when the
 ### 3.6 Heartbeat and the stale-worker alert
 
 - Each process upserts `process_heartbeat` (`'<role>:<host>:<pid>'`) every 15 s. A failed beat is logged and the loop goes on.
-- The web process (`WorkerMonitor`) checks every 30 s. If the newest worker heartbeat is older than 60 s, it raises `worker_stale` with `{age_s}`. If no worker has ever beaten, it waits 60 s from its own start before raising. It clears the alert when a fresh heartbeat appears. That keeps the alert within the 2-minute target (HLD §5.1).
+- The web process (`WorkerMonitor`) checks every 30 s. If the newest worker heartbeat is older than 60 s, it raises `worker_stale` with `{age_s}`. If no worker has ever beaten, it waits 60 s from its own start before raising. It clears the alert when a fresh heartbeat appears. That keeps the alert within the 2-minute target (Arch §9.1).
 - `/readyz` reports `worker_heartbeat_age_s` (10 §3.8).
 
 ### 3.7 Maintenance (worker, every 10 min)
@@ -216,7 +216,7 @@ Sweeps run in this order; one that fails is logged as `maintenance.failed` and d
 1. Write recovery (§3.5 step 3).
 2. Jobs: delete `done` jobs finished more than 7 days ago; clear the `jobs_dead` alert when no job has died in the last 24 h.
 3. Unsent messages (§3.5 step 2).
-4. Housekeeping: delete `ops_session` and `customer_session` rows past `expires_at`, `rate_window` rows older than 1 day (HLD §5.3), and `pincode_cache` rows older than 24 h.
+4. Housekeeping: delete `ops_session` and `customer_session` rows past `expires_at`, `rate_window` rows older than 1 day, and `pincode_cache` rows older than 24 h.
 
 ## 4. Error handling
 
@@ -235,7 +235,7 @@ Sweeps run in this order; one that fails is logged as `maintenance.failed` and d
 ## 5. Dependencies
 
 - Internal: `app.db` (`JobRepo`, `MessageRepo`, `ConversationRepo`, `SessionRepo`, `RateRepo`, `PincodeCacheRepo`, `HeartbeatRepo`), `app.conversation.TurnService`, `app.writeback.WriteBack`, `app.outbound.gate`, `app.recorder`.
-- Configuration: `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY`, `EVAL_NO_REPLY_DELAY` (HLD §4.13).
+- Configuration: `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY`, `EVAL_NO_REPLY_DELAY` (README §6).
 
 ## 6. Test plan
 
