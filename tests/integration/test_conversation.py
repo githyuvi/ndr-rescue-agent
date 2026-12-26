@@ -219,7 +219,6 @@ class World:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=item["ndr_id"],
-                    ndr_seq=1,
                     awb=awb,
                     brand="Plum",
                     reason_code=raw.get("reason_code", item["reason_code"]),

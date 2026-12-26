@@ -14,11 +14,12 @@ from enum import StrEnum
 
 from app.config import Settings
 from app.core.clock import Clock
+from app.core.crypto import Crypto
 from app.core.deadline import Deadline
 from app.core.enums import AlertKind, Priority
 from app.core.records import PollStateRow
 from app.db.pool import Database
-from app.db.repos.ingestion import PollStateRepo
+from app.db.repos.ingestion import ParkedItemRepo, PollStateRepo
 from app.db.repos.shipments import NdrRepo
 from app.db.tx import Tx
 from app.ingestion.checks import PER_PAGE, FeedChecks, IdPattern, sweep_interval
@@ -27,7 +28,7 @@ from app.recorder.events import POLL_HINT
 from app.recorder.recorder import Recorder
 from app.tms.client import TmsClient
 from app.tms.errors import TmsAuthError, TmsError, TmsProtocolError
-from app.tms.models import NdrPage
+from app.tms.models import FeedPage, NdrItem
 
 log = logging.getLogger(__name__)
 
@@ -55,7 +56,6 @@ class TickReport:
     new_ndrs: int = 0
     max_total: int | None = None
     order_violation: bool = False
-    pattern_violation: bool = False
     count_mismatch: bool = False
 
 
@@ -71,12 +71,20 @@ def _force_full(state: PollStateRow) -> None:
     state.force_full_sweep = True
 
 
+def _seqs(page: FeedPage, state: PollStateRow) -> list[int]:
+    """The numbers of the ids that fit the learned pattern. An id that does not is stored like any
+    other; it only says nothing about the cursor."""
+    pattern = IdPattern(state.id_prefix or "")
+    return [s for i in page.items if i.ndr_id and (s := pattern.seq(i.ndr_id)) is not None]
+
+
 class Poller:
     def __init__(
         self,
         db: Database,
         tms: TmsClient,
         upsert: NdrUpserter,
+        crypto: Crypto,
         recorder: Recorder,
         clock: Clock,
         settings: Settings,
@@ -89,6 +97,7 @@ class Poller:
         self._settings = settings
         self._states = PollStateRepo()
         self._ndrs = NdrRepo()
+        self._parked = ParkedItemRepo(crypto)
         self.tenant_ref = tms.key.tenant_ref
         self._connection = None
         self.holding = False
@@ -98,7 +107,6 @@ class Poller:
         self._next_tick: datetime | None = None
         self._next_sweep: datetime | None = None
         self._mismatches = 0
-        self._unusable: set[str] = set()  # in the feed but never stored: not a count mismatch
         self._auth_ok = False
 
     # ------------------------------------------------------------------------------------- the loop
@@ -238,10 +246,9 @@ class Poller:
             total = page.total
             state.last_total = page.total
             await self._store(state, page, baseline_done=False)
-            if page.data:
+            if page.items:
                 last_data_page = number
-                pattern = IdPattern(state.id_prefix)
-                highest = max([highest, *filter(None, (pattern.seq(i.ndr_id) for i in page.data))])
+                highest = max([highest, *_seqs(page, state)])
             number = page.next_page
         now = self._clock.now()
         state.cursor_seq, state.cursor_page = highest, last_data_page
@@ -258,7 +265,7 @@ class Poller:
         start = max(1, (state.cursor_page or 1) - 1)  # plus one page back
         lowest_read, last_data_page, found_cursor = None, None, False
 
-        async def read(number: int) -> NdrPage | None:
+        async def read(number: int) -> FeedPage | None:
             nonlocal lowest_read, last_data_page, found_cursor
             page = await self._fetch(number, Priority.P1, PAGE_DEADLINE_S)
             if page is None:
@@ -266,11 +273,11 @@ class Poller:
             report.pages_read += 1
             report.max_total = state.last_total = page.total
             await self._store(state, page, before=before, report=report)
-            pattern = IdPattern(state.id_prefix or "")
-            seqs = [s for i in page.data if (s := pattern.seq(i.ndr_id)) is not None]
+            if page.items:
+                last_data_page = max(last_data_page or 0, number)
+            seqs = _seqs(page, state)
             if seqs:
                 lowest_read = min(seqs) if lowest_read is None else min(lowest_read, min(seqs))
-                last_data_page = max(last_data_page or 0, number)
                 if max(seqs) >= (state.cursor_seq or 0):
                     state.cursor_seq, state.cursor_page = max(seqs), number
                     found_cursor = True
@@ -303,7 +310,8 @@ class Poller:
         return report
 
     async def _check_count(self, tx: Tx, state: PollStateRow, report: TickReport) -> None:
-        known_open = await self._ndrs.count_open(tx, self.tenant_ref) + len(self._unusable)
+        parked, _ = await self._parked.seen_since(tx, self.tenant_ref, self._parked_since(state))
+        known_open = await self._ndrs.count_open(tx, self.tenant_ref) + parked
         report.count_mismatch = FeedChecks.count_mismatch(report.max_total, known_open)
         if not report.count_mismatch:
             self._mismatches = 0
@@ -350,8 +358,8 @@ class Poller:
             await self._end_of_cycle()
         return report
 
-    def _relearn(self, state: PollStateRow, page: NdrPage) -> None:
-        ids = [item.ndr_id for item in page.data]
+    def _relearn(self, state: PollStateRow, page: FeedPage) -> None:
+        ids = [item.ndr_id for item in page.items if isinstance(item, NdrItem)]
         if not ids:
             return
         pattern = IdPattern(FeedChecks.learn_prefix(ids))
@@ -365,6 +373,7 @@ class Poller:
             return
         await self._confirm_closures(state.sweep_cycle_started_at)
         async with self._db.tx() as tx:
+            await self._parked_alert(tx, state)
             now = await tx.fetchval("SELECT now()")
             if mode_of(state) is SweepMode.FULL:
                 state.last_full_sweep_at = now
@@ -374,7 +383,6 @@ class Poller:
                 if not state.cursor_trusted and state.clean_full_cycles >= CLEAN_CYCLES_TO_TRUST:
                     state.cursor_trusted = True
                     await self._recorder.clear_alert(tx, AlertKind.FEED_ORDER_VIOLATION)
-                    await self._recorder.clear_alert(tx, AlertKind.FEED_ID_PATTERN_CHANGED)
             if now - state.sweep_cycle_started_at > 2 * self._settings.sweep_target_cycle:
                 await self._recorder.raise_alert(tx, AlertKind.SWEEP_CYCLE_OVERRUN)
             else:
@@ -390,21 +398,26 @@ class Poller:
         for candidate in candidates:
             try:
                 item = await self._tms.find_ndr(
-                    candidate.awb, priority=Priority.P2, deadline=self._deadline(PAGE_DEADLINE_S)
+                    candidate.awb,
+                    ndr_id=candidate.ndr_id,
+                    priority=Priority.P2,
+                    deadline=self._deadline(PAGE_DEADLINE_S),
                 )
+            except TmsProtocolError:  # this record is unreadable: it says nothing about the next one
+                continue
             except TmsError as error:  # the rest are candidates again next cycle
                 log.warning("ingestion.lookup_failed", extra={"code": error.code})
                 return
             async with self._db.tx() as tx:
-                if item is None or item.ndr_id != candidate.ndr_id or item.status == "closed":
+                if item is None or item.status == "closed":
                     await self._upsert.mark_closed(tx, self.tenant_ref, candidate.ndr_id)
                 else:
                     await self._ndrs.touch_open(tx, self.tenant_ref, [candidate.ndr_id])
 
     # ---------------------------------------------------------------------------------------- pages
 
-    async def _fetch(self, number: int, priority: Priority, seconds: float) -> NdrPage | None:
-        """None for a page that does not fit the schema (the client raises the alert)."""
+    async def _fetch(self, number: int, priority: Priority, seconds: float) -> FeedPage | None:
+        """None for an answer that is not a feed page (the client raises the alert)."""
         try:
             return await self._tms.list_ndr(
                 "open", number, priority=priority, deadline=self._deadline(seconds)
@@ -415,44 +428,47 @@ class Poller:
     async def _store(
         self,
         state: PollStateRow,
-        page: NdrPage,
+        page: FeedPage,
         *,
         baseline_done: bool = True,
         before: int = 0,
         report: TickReport | None = None,
     ) -> UpsertResult:
         """The page and the state it changes, in one transaction."""
-        ids = [item.ndr_id for item in page.data]
+        ids = [item.ndr_id for item in page.items if item.ndr_id is not None]
         if state.id_prefix is None and ids:
             state.id_prefix = FeedChecks.learn_prefix(ids)
         pattern = IdPattern(state.id_prefix or "")
         brands = await self._upsert.brands_for(page)
         async with self._db.tx() as tx:
-            violation = baseline_done and FeedChecks.order_violation(
-                ids, before, await self._ndrs.existing_ids(tx, self.tenant_ref, ids), pattern
-            )
-            result = await self._upsert.upsert_page(
-                tx, self.tenant_ref, page, pattern, baseline_done, brands
-            )
-            self._unusable.update(result.unusable)
+            known = await self._ndrs.existing_ids(tx, self.tenant_ref, ids)
+            known |= await self._parked.known(tx, self.tenant_ref, ids)
+            violation = baseline_done and FeedChecks.order_violation(ids, before, known, pattern)
+            result = await self._upsert.upsert_page(tx, self.tenant_ref, page, baseline_done, brands)
+            if result.parked or result.unparked:
+                await self._parked_alert(tx, state)
             state.sweep_cycle_new_found += len(result.inserted)
             if violation:
                 _force_full(state)
                 state.cursor_trusted, state.clean_full_cycles = False, 0
                 await self._recorder.raise_alert(tx, AlertKind.FEED_ORDER_VIOLATION)
-            if result.bad_ids:
-                _force_full(state)
-                state.cursor_trusted, state.clean_full_cycles = False, 0
-                state.sweep_cycle_new_found += 1  # a cycle that skipped an item is not clean
-                await self._recorder.raise_alert(
-                    tx, AlertKind.FEED_ID_PATTERN_CHANGED, {"items": len(result.bad_ids)}
-                )
             await self._states.save(tx, state)
         if report is not None:
             report.new_ndrs += len(result.inserted)
             report.order_violation |= violation
-            report.pattern_violation |= bool(result.bad_ids)
         return result
+
+    def _parked_since(self, state: PollStateRow) -> datetime:
+        """A record not seen since then has left the feed: every sweep cycle reads every page."""
+        return (state.sweep_cycle_started_at or self._clock.now()) - 2 * self._settings.sweep_target_cycle
+
+    async def _parked_alert(self, tx: Tx, state: PollStateRow) -> None:
+        count, ids = await self._parked.seen_since(tx, self.tenant_ref, self._parked_since(state))
+        if count:
+            detail = {"count": count, "ndr_ids": ids}
+            await self._recorder.raise_alert(tx, AlertKind.FEED_ITEMS_PARKED, detail)
+        else:
+            await self._recorder.clear_alert(tx, AlertKind.FEED_ITEMS_PARKED)
 
     async def _load(self) -> PollStateRow:
         async with self._db.tx() as tx:

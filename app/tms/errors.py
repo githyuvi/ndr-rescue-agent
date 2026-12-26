@@ -38,6 +38,12 @@ class TmsDeadline(TmsError):
     code = "TMS_DEADLINE"
 
 
+class TmsNoSlot(TmsDeadline):
+    """No rate-limit slot before the deadline, or the key is blocked by a 429: nothing was sent."""
+
+    code = "TMS_NO_SLOT"
+
+
 class TmsRejected(TmsError):
     """409 or 422: the write was definitely not applied."""
 

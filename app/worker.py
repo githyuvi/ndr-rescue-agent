@@ -99,7 +99,7 @@ def build(
             brands=brands,
             settings=settings,
         )
-        poller = Poller(db, tms.own(), upserter, recorder, clock, settings)
+        poller = Poller(db, tms.own(), upserter, crypto, recorder, clock, settings)
     return WorkerProcess(
         turns, brands, JobRunner(queue, handlers), maintenance, Heartbeat(db, clock), poller
     )

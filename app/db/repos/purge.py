@@ -8,7 +8,7 @@ before the TMS got it). ``$1`` is the date in every statement.
 from datetime import datetime
 from typing import Any
 
-from app.db.tx import Tx
+from app.db.tx import Tx, affected
 
 _OLD = "(coalesce(c.resolved_at < $1, false) OR c.updated_at < $1)"
 _BUSY = (
@@ -109,6 +109,10 @@ class PurgeRepo:
             reason_code,
             courier_remark,
         )
+
+    async def drop_parked(self, tx: Tx, before: datetime) -> int:
+        """Feed records that were never stored. The feed parks one again if it still sends it."""
+        return affected(await tx.execute("DELETE FROM feed_item_parked WHERE last_seen_at < $1", before))
 
     async def stale_contacts(self, tx: Tx, before: datetime, after_id: str, limit: int) -> list[Any]:
         """Contacts with nothing newer than the date. The phone hash and the opt-out stay."""

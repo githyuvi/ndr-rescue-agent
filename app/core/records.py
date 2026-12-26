@@ -99,7 +99,6 @@ class ShipmentRow(_Row):
 class NewNdr(_Row):
     tenant_ref: str
     ndr_id: str
-    ndr_seq: int
     awb: str
     brand: str
     reason_code: str

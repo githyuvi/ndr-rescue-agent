@@ -11,13 +11,14 @@ import pytest
 from pydantic import SecretStr
 
 from app.core.deadline import Deadline
-from app.core.enums import AlertKind, Priority, ReasonCode, Slot
+from app.core.enums import AlertKind, Priority, Slot
 from app.core.logging import JsonFormatter
 from app.tms.client import TmsClient, backoff, iter_pages, parse_retry_after
 from app.tms.errors import (
     TmsAuthError,
     TmsClientError,
     TmsDeadline,
+    TmsNoSlot,
     TmsNotFound,
     TmsProtocolError,
     TmsRateLimited,
@@ -28,6 +29,7 @@ from app.tms.errors import (
 from app.tms.limiter import Admitted, DeadlineExceeded
 from app.tms.models import (
     AddressBody,
+    BadItem,
     KeyRef,
     ReattemptBody,
     RtoBody,
@@ -240,12 +242,80 @@ async def test_find_ndr_and_pagination(make, deadline):
         reply(200, page(2, None, ndr("AWB2"))),
     )
     found = await client.find_ndr("AWB1", priority=Priority.P1, deadline=deadline)
-    assert found.status == "closed" and found.reason_code is ReasonCode.ADDRESS_ISSUE
+    assert found.status == "closed" and found.reason_code == "ADDRESS_ISSUE"
     assert dict(transport.requests[0].url.params) == {"awb": "AWB1"}
     assert await client.find_ndr("AWB1", priority=Priority.P1, deadline=deadline) is None
     pages = [p async for p in iter_pages(client, "open", 1, priority=Priority.P2, deadline_per_page_s=60)]
     assert [p.page for p in pages] == [1, 2]
     assert dict(transport.requests[3].url.params) == {"status": "open", "page": "2", "per_page": "50"}
+
+
+async def test_find_ndr_picks_the_one_named_or_the_open_one(make, deadline):
+    two = page(1, None, ndr(status="closed"), ndr(ndr_id="NDR2", status="open"))
+    client, _, _ = make(*[reply(200, two) for _ in range(4)])
+
+    async def find(awb="AWB1", **which):
+        found = await client.find_ndr(awb, priority=Priority.P1, deadline=deadline, **which)
+        return found and found.ndr_id
+
+    assert await find() == "NDR2"
+    assert await find(ndr_id="NDR1") == "NDR1"
+    assert await find(ndr_id="NDR3") is None
+    assert await find("AWB9") is None
+
+
+async def test_one_bad_record_does_not_hide_the_others(make, deadline):
+    no_id, no_phone = ndr("AWB4"), ndr("AWB5", ndr_id="NDR5", customer={"name": "Private Name"})
+    del no_id["ndr_id"]
+    speaks = {"name": "A", "phone": "9000000000"}
+    records = [
+        ndr(reason_code="CUSTOMER_UNAVAILABLE"),
+        ndr("AWB2", ndr_id="odd id"),
+        no_id,
+        no_phone,
+        ndr("AWB6", ndr_id="NDR6", courier_remark="nul \x00"),
+        "not a record",
+        ndr("AWB7", ndr_id="NDR7", reason_code=None),
+        ndr("AWB8", ndr_id="ODD.8", customer=speaks | {"preferred_language": "fr"}),
+        ndr("AWB9", ndr_id="NDR9", customer=speaks | {"preferred_language": 7}),
+    ]
+    client, _, _ = make(reply(200, page(1, 2, *records)))
+    found = await client.list_ndr("open", 1, priority=Priority.P1, deadline=deadline)
+    assert (found.page, found.total, found.next_page) == (1, 2, 2)
+    good = [i for i in found.items if not isinstance(i, BadItem)]
+    assert [(i.ndr_id, i.reason_code, i.customer.preferred_language) for i in good] == [
+        ("NDR1", "CUSTOMER_UNAVAILABLE", None),
+        ("NDR7", "", None),
+        ("ODD.8", "ADDRESS_ISSUE", "fr"),
+        ("NDR9", "ADDRESS_ISSUE", None),
+    ]
+    bad = [i for i in found.items if isinstance(i, BadItem)]
+    assert [(i.ndr_id, i.field) for i in bad] == [
+        (None, "ndr_id"),
+        (None, "ndr_id"),
+        ("NDR5", "customer.phone"),
+        ("NDR6", "text"),
+        (None, "record"),
+    ]
+    assert bad[2].raw == no_phone
+    assert "Private Name" not in repr(found) and "9000000000" not in repr(found)
+
+
+async def test_an_answer_that_is_not_a_page_is_an_error(make, deadline):
+    whole = page(1, None, ndr())
+    for missing in ("data", "total", "next_page"):
+        client, _, _ = make(reply(200, {k: v for k, v in whole.items() if k != missing}))
+        with pytest.raises(TmsProtocolError):
+            await client.list_ndr("open", 1, priority=Priority.P1, deadline=deadline)
+
+
+async def test_no_slot_is_told_apart_from_a_slow_answer(make, clock):
+    client, transport, _ = make(limiter=RecordingLimiter(full=True))
+    with pytest.raises(TmsNoSlot):
+        await read(client, Deadline.after(clock, 5))
+    with pytest.raises(TmsDeadline) as caught:
+        await read(client, Deadline.after(clock, 0))
+    assert not isinstance(caught.value, TmsNoSlot) and transport.requests == []
 
 
 async def test_bad_pincode_and_bad_awb_are_never_sent(make, deadline):
@@ -268,8 +338,8 @@ async def test_schema_mismatch_alerts_without_the_data(make, deadline, caplog):
     broken = ndr(customer={"name": "Private Name", "phone": 9000000000})
     client, _, _ = make(reply(200, page(1, None, broken)), alerts=sink)
     with pytest.raises(TmsProtocolError) as caught:
-        await client.list_ndr("open", 1, priority=Priority.P1, deadline=deadline)
-    assert alerts == [(AlertKind.TMS_SCHEMA_MISMATCH, {"model": "NdrPage", "field": "data.0.customer.phone"})]
+        await client.find_ndr("AWB1", priority=Priority.P1, deadline=deadline)
+    assert alerts == [(AlertKind.TMS_SCHEMA_MISMATCH, {"model": "NdrItem", "field": "customer.phone"})]
     everything = "".join(traceback.format_exception(caught.value)) + caplog.text
     assert "Private Name" not in everything and "9000000000" not in everything
 

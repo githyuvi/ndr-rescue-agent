@@ -53,17 +53,16 @@ class NdrRepo:
         The shipment and the contact must exist.
         """
         return await tx.fetchval(
-            "INSERT INTO ndr_event (tenant_ref, ndr_id, ndr_seq, awb, brand, reason_code, courier_remark, "
+            "INSERT INTO ndr_event (tenant_ref, ndr_id, awb, brand, reason_code, courier_remark, "
             "attempt_no, attempted_at, payment_mode, cod_amount, contact_id, address_enc, items, "
             "first_contact_deadline, is_new, tms_status, last_seen_open_at) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, "
-            "CASE WHEN $17 = 'open' THEN now() END) "
+            "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16, "
+            "CASE WHEN $16 = 'open' THEN now() END) "
             "ON CONFLICT (tenant_ref, ndr_id) DO UPDATE SET last_seen_open_at = "
             "CASE WHEN excluded.tms_status = 'open' THEN now() ELSE ndr_event.last_seen_open_at END "
             "RETURNING (xmax = 0)",
             ndr.tenant_ref,
             ndr.ndr_id,
-            ndr.ndr_seq,
             ndr.awb,
             ndr.brand,
             ndr.reason_code,
@@ -148,7 +147,7 @@ class NdrRepo:
             f"SELECT {_COLUMNS} FROM ndr_event n WHERE n.tenant_ref = $1 AND n.tms_status = 'open' "
             "AND (n.last_seen_open_at IS NULL OR n.last_seen_open_at < $2) AND NOT EXISTS "
             "(SELECT 1 FROM conversation c WHERE c.tenant_ref = n.tenant_ref AND c.ndr_id = n.ndr_id "
-            "AND c.state = 'CLOSED') ORDER BY n.last_seen_open_at NULLS FIRST, n.ndr_seq LIMIT $3",
+            "AND c.state = 'CLOSED') ORDER BY n.last_seen_open_at NULLS FIRST, n.ndr_id LIMIT $3",
             tenant_ref,
             seen_before,
             limit,

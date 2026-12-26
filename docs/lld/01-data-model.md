@@ -80,7 +80,7 @@ CREATE TABLE shipment (
 CREATE TABLE ndr_event (
   tenant_ref              text NOT NULL,
   ndr_id                  text NOT NULL,
-  ndr_seq                 bigint NOT NULL,          -- numeric suffix of ndr_id (03 §3.2)
+  ndr_seq                 bigint,                   -- no longer written (0006); dropped with phase 14
   awb                     text NOT NULL,
   brand                   text NOT NULL,
   reason_code             text NOT NULL,            -- as the TMS sent it, any text (SD-58)
@@ -403,7 +403,54 @@ MaskedDetails = dict[str, DetailValue]
 
 `AlertKind` in the same file, shown on the console:
 
-`feed_order_violation, feed_id_pattern_changed, feed_count_mismatch, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
+`feed_order_violation, feed_id_pattern_changed, feed_count_mismatch, feed_items_parked, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
+
+### 1.11 Feed records and ingestion state (phase 14)
+
+**Migration `0006`** (built): `ndr_event.ndr_seq` may be null, and feed records that cannot be used have a table.
+
+```sql
+CREATE TABLE feed_item_parked (
+  tenant_ref     text NOT NULL,
+  item_key       bytea NOT NULL,          -- Crypto.lookup_hash of the ndr_id, or of the whole record without one
+  ndr_id         text,                    -- only when it is a Code (§1.9)
+  reason         text NOT NULL,           -- path of the bad field, or 'store_failed'; never a value
+  payload_enc    bytea NOT NULL,          -- the record, sealed
+  first_seen_at  timestamptz NOT NULL,
+  last_seen_at   timestamptz NOT NULL,
+  PRIMARY KEY (tenant_ref, item_key)
+);
+```
+
+**Migration `0007`** (step 2 of phase 14, not built), for the sweep of 03. It is separate, because its one-time `UPDATE` must come after the last NDR the earlier poller stores: a row without a mark is never judged closed.
+
+```sql
+ALTER TABLE ndr_event ADD COLUMN feed_sweep_id int;            -- last sweep that saw it open; null: never seen by the poller
+UPDATE ndr_event SET feed_sweep_id = 0;                        -- rows of the earlier poller: judged by the first load
+
+ALTER TABLE poll_state
+  ADD COLUMN open_total             int,
+  ADD COLUMN sweep_id               int NOT NULL DEFAULT 0,    -- 1 is the first load
+  ADD COLUMN next_page              int,                       -- null: no sweep runs; 0: all pages read
+  ADD COLUMN first_page             int,
+  ADD COLUMN sweep_started_at       timestamptz,
+  ADD COLUMN sweep_closed_total     int,                       -- closed total of the TMS when it started
+  ADD COLUMN sweep_doubt            boolean NOT NULL DEFAULT false,
+  ADD COLUMN sweep_lookups          int NOT NULL DEFAULT 0,
+  ADD COLUMN closed_total_base      int NOT NULL DEFAULT 0,    -- closed total at the start of the last believed sweep
+  ADD COLUMN last_sweep_started_at  timestamptz,
+  ADD COLUMN last_sweep_ended_at    timestamptz,
+  ADD COLUMN load_completed_at      timestamptz,               -- new versus backlog line (T14)
+  ADD COLUMN last_tail_at           timestamptz,               -- last good tail poll
+  ADD COLUMN catchup_since          timestamptz,               -- null: no catch-up is waiting
+  ADD COLUMN closed_marker          text[] NOT NULL DEFAULT '{}';
+```
+
+- The new state has its own columns, because an old worker still running during a deploy reads and writes the old ones. Row models ignore columns they do not know (§1.8).
+- `feed_sweep_id` has no index, so marking a page rewrites no index entries.
+- `ParkedItemRepo` (`repos/ingestion.py`): `known`, `park` (True when it is new), `remove`, `seen_since` (the count and the first 20 NDR IDs).
+- `Tx.savepoint()` wraps one record: an error in it undoes only that record. `ROW_REFUSED` (`app/db/errors.py`) names the errors where PostgreSQL refused the values, as opposed to a lost connection.
+- `feed_id_pattern_changed` stays in the enum but is no longer raised; `0006` clears it. The same goes for `feed_count_mismatch` in `0007`, which also brings the alert kinds `feed_closures_held`, `feed_read_failing` and `ndr_reopened`.
 
 ## 2. Method signatures
 
@@ -566,7 +613,8 @@ The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only wh
   1. **Conversations.** Messages are masked with the PII masker (06 §3.4), told the contact's name, phone, the NDR and draft address, and the address as the general opener shows it (SD-59). The template values in `content.params` are dropped from every message, because they repeat what the text says. A conversation about an address (address flow, an address write, or an address in the draft) loses **all** its message text, replaced by `[purged]`, because free address text cannot be masked reliably. Address write payloads are re-sealed with each field replaced by `[address]`, `[landmark]`, `[city]` or `[pincode]`. The draft is cleared.
   2. **Messages from unknown senders** (no conversation) older than the date: text replaced by `[purged]`.
   3. **NDRs** whose conversations are all stale, or which have none and were last seen before the date: the address is re-sealed with placeholders, and the courier remark is masked. So is the reason code, unless it is one of ours (`known_reason`, 07 §3.5), because the TMS accepts any text there.
-  4. **Contacts** created before the date whose NDRs are all stale: name and phone re-sealed as `[purged]`. The phone hash and the opt-out flag stay, so a purged opted-out contact is still suppressed.
+  4. **Feed records that could not be used** (§1.11), last seen before the date: deleted.
+  5. **Contacts** created before the date whose NDRs are all stale: name and phone re-sealed as `[purged]`. The phone hash and the opt-out flag stay, so a purged opted-out contact is still suppressed.
 - Kept: the timeline, outcomes, cost records, phone hashes and opt-outs. Running it twice changes nothing the second time: placeholders from an earlier run are recognised and skipped.
 - An unreadable ciphertext (`CryptoError`, for example a wrong key) stops the run, and the batch in hand is rolled back.
 
