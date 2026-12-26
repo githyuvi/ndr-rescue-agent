@@ -1137,3 +1137,72 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-037: Hosting cost analysis by block (COST_ANALYSIS.md)
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Analysis | Documentation
+
+### Human Direction
+
+- Asked for a hosting-only (Railway) cost analysis of the major blocks, leaving LLM cost out
+- Asked for no assumed prices: each kind of operation (DB write, API call, memory and so on) gets a relative weight
+- Asked for it in `COST_ANALYSIS.md`
+
+### AI Execution
+
+- Read ARCHITECTURE.md, DEPLOYMENT.md and the worker, job runner, heartbeat, SSE, poller, rate-limiter and repository code to count the operations of each block
+- Defined three separate units (baseline memory-hours, activity cost units, storage) and relative weights for each operation; worked out the cost of each block per day at pilot scale, with unknown traffic as variables
+- Found that about 90% of activity cost does not depend on customer traffic: the rolling sweep updates every open NDR's row about 96 times a day, and the job runner's 1 s fallback poll runs all day
+- Artifacts: `COST_ANALYSIS.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- The weights and the example traffic values (p, t, q, C) are illustrative, and are to be calibrated against a week of Railway usage
+- Listed levers (stale-only sweep refresh, a longer fallback poll, dev down when idle, a slower heartbeat, fuller live events), none of them built
+
+### Human Decisions
+
+- TBD
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+
+## ACT-038: NDR ingestion: fault analysis, proposed design and a problem brief
+
+- **Date:** 2026-12-26 to 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Analysis | Documentation
+
+### Human Direction
+
+- Raised that ingestion can break in production, and supplied facts about the feed: stable order, new NDRs always at the end, IDs without order, at most 30 new a minute in the sandbox, an open count that can double in a day
+- Asked for a self-contained problem brief for someone without access to the repository or the TMS API
+
+### AI Execution
+
+- Found on the local instance that 11 new NDRs were never stored: an unknown `reason_code` rejects the whole page, the ID prefix rule would skip them anyway, and the count mismatch keeps full sweeps running
+- Simulated reading from the end of the feed, a binary search for closures, and the direction of the first read; found that forward reads can lose an NDR when another closes between two pages
+- Wrote the brief with a fake TMS to test against, and left out internal names, URLs, keys and real IDs
+- Corrected a wrong saving in `COST_ANALYSIS.md` (the sweep's row updates are already one statement)
+- Artifacts: `local/ndr-ingestion-problem.md` (not tracked), `COST_ANALYSIS.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Recommended reading backward from the last page, comparing the open count with `total`, and a full read only when they differ; not built
+- Recommended the reschedule flow plus an alert for an unknown reason code; the owner has not decided
+- Set the engineering targets, their order of importance and the technology limits in the brief
+
+### Human Decisions
+
+- TBD
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
