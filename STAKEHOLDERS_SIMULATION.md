@@ -64,6 +64,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-54 | What the agent still does after a re-attempt is booked | Ops Head | Decided |
 | SD-55 | Marking an NDR as done when we close its conversation | Ops Head | Decided |
 | SD-56 | No lockout on the ops login | Project owner | Decided |
+| SD-57 | Eval hooks on the public environments | Project owner | Decided |
 
 ---
 
@@ -551,3 +552,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** Asked by the project owner.
 - **Decision (stakeholder reply):** (c). No login lockout and no other login security added; this is a hackathon (2026-12-26).
 - **Applied in:** `app/api/auth.py` (failure counter and `TOO_MANY_ATTEMPTS` removed); LLD 10 §2 and §3.1; ARCHITECTURE.md §7; README.
+
+### SD-57: Eval hooks on the public environments
+- **Date:** 2026-12-26. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** In which public environments, dev and production on Railway, should the eval hooks (`/api/eval/*`) be on?
+- **Context and evidence:** The requirements ask for env-flag eval hooks and a publicly reachable instance. Graders use the hooks, and with them on anyone with the URL can start an eval conversation, which runs on the caller's own TMS key. Both environments were first set up with the hooks off, the default in `.env.example`.
+- **Options:** (a) production on, dev off; (b) both on; (c) dev on, production off; (d) both off.
+- **Recommendation:** (a), if graders use the production URL.
+- **Decision (stakeholder reply):** (b), on in both (2026-12-26). No reason was given.
+- **Applied in:** `EVAL_HOOKS_ENABLED=true` on both Railway environments; `DEPLOYMENT.md` §2.

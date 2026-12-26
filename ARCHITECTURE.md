@@ -463,12 +463,12 @@ The open feed also grows by itself, because address and prepaid fixes leave the 
 
 ```mermaid
 flowchart LR
-  DEV["Developer / CI<br/>tests + eval harness"] -->|container image| HOST
-  subgraph HOST["Container host (always-on)"]
+  DEV["Developer / CI<br/>tests + eval harness"] -->|"railway up<br/>(image built from the Dockerfile)"| HOST
+  subgraph HOST["Railway, one per environment (always-on)"]
     WEB["Web process<br/>API, SSE, frontend<br/>(console + customer chat)"]
     WRK["Worker process<br/>poller, scheduler, write-back"]
   end
-  HOST --> PG[("Managed PostgreSQL")]
+  HOST --> PG[("Railway PostgreSQL<br/>one per environment")]
   HOST --> TMSX["TMS sandbox"]
   HOST --> LLMX["LLM provider"]
   USERS["Desk, graders"] -->|HTTPS| WEB
@@ -476,11 +476,12 @@ flowchart LR
 ```
 
 - One container image runs as two processes, web and worker, over one database.
-- **Environments:** local, and one public demo and pilot environment.
+- **Environments:** local for development, and two public environments on Railway, dev and production. Each has its own web, worker and database, its own TMS tenant key and its own encryption key, so the two never share NDRs or stored data. A deploy is made by hand from a clean `main` with the Railway CLI, to dev first and then to production; a git push deploys nothing.
+- **Release:** before the new web process takes traffic, migrations run and seed data is topped up, and the deploy goes live only when the readiness check passes. The worker shares the same image.
 - **CI** runs lint, import rules, and the unit, integration and frontend tests, with no secrets and no real TMS or LLM calls. The eval harness runs by hand, because it needs the gold data.
 - **Not serverless:** the poller, the timers and eval turns that can wait 35 s need always-on processes.
 
-Set-up and commands are in the [README](README.md).
+Local set-up is in the [README](README.md); hosting, settings and releases in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
@@ -496,7 +497,7 @@ Chosen by the project owner on 2026-12-24. Library choices are in the [LLD READM
 | Live updates | Server-Sent Events | Updates only flow from server to browser |
 | LLM | DeepSeek `deepseek-flash` (SD-49) | Low cost per call. It does not enforce a schema, so our own validation does. |
 | Testing | pytest, a fault-injecting fake TMS, Vitest | TMS integration is graded under failures |
-| Hosting | A container platform with managed PostgreSQL | Needs a public URL and always-on processes. The platform is not chosen (Q12). |
+| Hosting | Railway: container services built from the repo `Dockerfile`, managed PostgreSQL (chosen by the project owner on 2026-12-26) | Public HTTPS URL, always-on processes, deploys from the CLI. Its edge keeps a request open for up to 5 minutes without data, enough for 35 s eval turns. |
 
 ---
 
@@ -554,7 +555,7 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | Q9 | Voice, if built: which provider, may audio go to a third party, and before or after the reminder? | Project owner | Not built (SD-17) |
 | Q10 | How does the TMS sign its webhook calls? | TMS Engineering | The webhook is only a hint |
 | Q11 | What are the production rate limits, and how many keys? | TMS Engineering | 30 a minute, one key |
-| Q12 | Which host, and what uptime commitment? Its proxy must allow requests of at least 40 s (H3). | Project owner | Eval turns are capped at 35 s |
+| Q12 | What uptime commitment does the live instance have? (The host is Railway, §11.) | Project owner | None stated |
 | Q15 | Do new NDRs always get a higher `ndr_id`, across brands and for late events? | TMS Engineering | The design does not depend on it |
 | H5 | Do NDRs that stay open after an address or prepaid fix ever close? | TMS Engineering | An alert when the sweep falls behind |
 | H6 | How long does the TMS keep an idempotency key, and how long may a key be? | TMS Engineering | Read first after 30 minutes; keys of about 60 characters |
