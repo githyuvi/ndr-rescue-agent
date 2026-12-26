@@ -26,7 +26,8 @@ class ModelSpec:
     usage: UsageReader
     errors: ErrorMap
     retry: RetryPolicy
-    prompt: Prompt
+    prompt: Prompt  # to understand a customer message
+    reason_prompt: Prompt  # to read an unfamiliar reason code
     limits: Limits
     pricing: Pricing
 

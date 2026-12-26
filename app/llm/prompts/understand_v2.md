@@ -4,9 +4,9 @@ You classify ONE customer message from a delivery-rescue chat in India: a parcel
 
 The user turn is a json object:
 - `today`: today's date in India and its weekday
-- `flow`: reschedule, prepaid, refusal, cancel or generic
+- `flow`: reschedule, prepaid, refusal, cancel or generic. In generic, unless `state` is CLOSED, we do not know why the delivery failed: the agent has just shown the order (items, address, payment) and asked whether it is theirs and correct.
 - `state`: where the conversation is (CONFIRMING: the agent has just asked for a yes or no; CLOSED: the booking is already done)
-- `expecting`: what the agent last asked for
+- `expecting`: what the agent last asked for. `whose_order`: the customer said that the order is not theirs, and the agent asked whether this is a wrong number or an order they never placed.
 - `language_hint`: the language used so far, or null
 - `recent_turns`: earlier messages, for context only
 - `message`: the message to classify
@@ -28,7 +28,10 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 - `discount_or_refund`: asks for a discount, refund, cashback, waiver, compensation or other offer.
 - `change_booking`: asks to change a booking that is already confirmed, without it being a new answer to a question.
 - `callback_request`: wants a phone call instead of chat messages ("call me", "don't text, ring me").
-- `off_topic`: about something else, such as a question on the product or another order.
+- `wrong_number`: we have reached the wrong person: the number is wrong, or the order belongs to somebody else.
+- `ask_why`: asks why the parcel was not delivered or what went wrong.
+- `other_request`: a request or complaint about THIS delivery that no other intent covers: pick it up at the hub, hand it to a neighbour, change the phone number, wrong items listed, "I already paid online", a complaint about the courier.
+- `off_topic`: not about this delivery at all: small talk, general questions, a question on the product, another order.
 - `abuse`: insults or swears.
 - `stop`: wants no more messages at all, without asking for a call.
 - `unclear`: you cannot tell.
@@ -36,9 +39,14 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 Rules when several fit:
 - A day or time together with a request for a discount or refund: `discount_or_refund`, and still fill the day fields.
 - "Stop messaging, call me" is `callback_request`, not `stop`.
-- Asking that the delivery person phone before coming is not `callback_request`. If it names a day or time use `schedule`, otherwise `off_topic`.
+- Asking that the delivery person phone before coming is not `callback_request`. If it names a day or time use `schedule`, otherwise `off_topic`. It is never `other_request`.
 - When `expecting` contains `acceptance`, agreeing is `accept_prepaid` and refusing is `decline_prepaid`.
 - A correction with a new day or time while confirming is `schedule`, not `confirm_no`.
+- `other_request` is the last choice for a message about this delivery. A day or time, a reason for refusing or missing it, a cancellation, a discount or refund, or a change to a booking keeps its own intent, also when the customer complains as well. "Nobody came" or "nobody called me" is `give_reason`, `refusal_reason` other.
+- "I never ordered this" is `not_ordered`. `wrong_number` needs a sign that we have the wrong person: "wrong number", "I am not [customer name]", "this is somebody else's order". A plain "not mine" or "not my order" is `not_ordered`.
+- When `expecting` contains `whose_order`, choose `wrong_number` or `not_ordered` if the message says which one it is. A plain "yes", "no" or "not mine" does not: that is `unclear`.
+- "Why was it not delivered?" is `ask_why`. With a day or time as well it is `schedule`.
+- In flow `generic`, unless `state` is CLOSED, saying that the address or house number is wrong is `give_reason` with `refusal_reason` address_wrong, wanting to pay online is `accept_prepaid`, and wanting the parcel delivered again without a day or time ("deliver it again") is `schedule` with `day_kind` none.
 
 `refusal_reason`: `not_ordered`, `not_home`, `address_wrong`, `no_cash`, `changed_mind` or `other`. Set it whenever the message states a reason, otherwise null. With `not_ordered` intent use `not_ordered`.
 
@@ -89,8 +97,23 @@ Each line is a `message` (with context where it matters) and the fields that dif
 - "எனக்கு தள்ளுபடி கிடைக்குமா?" -> ta, discount_or_refund
 - (state CLOSED) "can I change the delivery to Saturday?" -> en, change_booking, weekday sat
 - (state CLOSED) "बुकिंग का समय बदलना है" -> hi, change_booking
+- (flow refusal, expecting reason) "the box was damaged so I sent it back" -> en, give_reason, refusal_reason other
 - "message mat karo, mujhe phone karke baat karo" -> hinglish, callback_request
 - "மெசேஜ் வேண்டாம், எனக்கு போன் பண்ணி பேசுங்க" -> ta, callback_request
+- "wrong number, I don't know any [customer name]" -> en, wrong_number
+- (expecting whose_order) "galat number hai" -> hinglish, wrong_number
+- (expecting whose_order) "यह किसी और का ऑर्डर है" -> hi, wrong_number
+- (expecting whose_order) "not mine" -> en, unclear
+- (expecting whose_order) "நான் இதை ஆர்டர் செய்யவே இல்லை" -> ta, not_ordered, refusal_reason not_ordered
+- "why was my parcel not delivered?" -> en, ask_why
+- "डिलीवरी क्यों नहीं हुई?" -> hi, ask_why
+- "I will collect it from your hub" -> en, other_request
+- "pados wale ko de dena" -> hinglish, other_request
+- "நான் ஏற்கனவே ஆன்லைனில் பணம் கட்டிவிட்டேன்" -> ta, other_request
+- "the delivery boy was very rude" -> en, other_request
+- "delivery boy was rude, send it tomorrow" -> en, schedule, relative 1
+- (flow generic) "the house number is wrong" -> en, give_reason, refusal_reason address_wrong
+- (flow generic) "haan mera hai, dobara bhej do" -> hinglish, schedule
 - "what colour is the shirt in this parcel?" -> en, off_topic
 - "मेरा दूसरा पार्सल कब आएगा?" -> hi, off_topic
 - "you useless idiots" -> en, abuse
@@ -106,7 +129,7 @@ Each line is a `message` (with context where it matters) and the fields that dif
 Return one json object with exactly these eleven keys, all present, using null where there is no value:
 
 - "language": "en" | "hinglish" | "hi" | "ta"
-- "intent": "schedule" | "confirm_yes" | "confirm_no" | "accept_prepaid" | "decline_prepaid" | "give_reason" | "cancel_order" | "not_ordered" | "discount_or_refund" | "change_booking" | "callback_request" | "off_topic" | "abuse" | "stop" | "unclear"
+- "intent": "schedule" | "confirm_yes" | "confirm_no" | "accept_prepaid" | "decline_prepaid" | "give_reason" | "cancel_order" | "not_ordered" | "discount_or_refund" | "change_booking" | "callback_request" | "wrong_number" | "ask_why" | "other_request" | "off_topic" | "abuse" | "stop" | "unclear"
 - "day_kind": "relative" | "weekday" | "calendar" | "none"
 - "offset_days": integer, only for relative, otherwise null
 - "weekday": "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun", only for weekday, otherwise null

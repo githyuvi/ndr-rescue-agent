@@ -4,7 +4,7 @@ Every string a customer can receive from the agent (LLD 09 §1.3). The source is
 
 **Status: not reviewed by a native speaker.** It was written by Claude during the build.
 
-Reviewers, please check: natural and polite wording, the right script (SD-30), and that nothing promises a refund, discount, free delivery or a time for a callback. `{...}` marks a value filled in by code: brand and item come from the NDR (as written there, in Latin script), `ops_contact` from brand config, dates and lists from the tables at the end.
+Reviewers, please check: natural and polite wording, the right script (SD-30), and that nothing promises a refund, discount, free delivery or a time for a callback. `{...}` marks a value filled in by code: brand, item, `awb`, `items` and `address` come from the NDR (as written there, in Latin script), `ops_contact` from brand config, dates, lists and `payment` from the tables at the end. `{count}` is how many more items the order has.
 
 ## Messages
 
@@ -61,6 +61,17 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hinglish | {greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Delivery poori nahi ho paayi. Dobara kis din aur kis time aayein: subah, dopahar ya shaam? | |
 | Hindi | {greeting} हम डेलिवरी (Dellivery) से हैं, आपका {brand} का {item} पहुँचा रहे हैं। डिलीवरी पूरी नहीं हो पाई। हम दोबारा किस दिन और किस समय आएँ: सुबह, दोपहर या शाम? | |
 | Tamil | {greeting} நாங்கள் டெலிவரி (Dellivery) நிறுவனத்திலிருந்து, உங்கள் {brand} {item} பொருளைக் கொண்டு வருகிறோம். டெலிவரியை முடிக்க முடியவில்லை. மீண்டும் எந்த நாள், எந்த நேரத்தில் வர வேண்டும்: காலை, மதியம் அல்லது மாலை? | |
+
+### `opener.general`
+
+Sent when nobody could tell why the delivery failed (SD-59). `address` has no house or flat number.
+
+| Language | Text | OK? |
+|---|---|---|
+| English | {greeting} This is Dellivery. Your order from {brand} could not be delivered.<br>Order: {awb}<br>Items: {items}<br>Address: {address}<br>Payment: {payment}<br>Is this your order, and are these details correct? | |
+| Hinglish | {greeting} Hum Dellivery se hain. Aapka {brand} ka order deliver nahi ho paaya.<br>Order: {awb}<br>Items: {items}<br>Address: {address}<br>Payment: {payment}<br>Kya yeh aapka order hai, aur kya yeh details sahi hain? | |
+| Hindi | {greeting} हम डेलिवरी (Dellivery) से हैं। आपका {brand} का ऑर्डर डिलीवर नहीं हो पाया।<br>ऑर्डर: {awb}<br>सामान: {items}<br>पता: {address}<br>भुगतान: {payment}<br>क्या यह आपका ऑर्डर है, और क्या यह जानकारी सही है? | |
+| Tamil | {greeting} நாங்கள் டெலிவரி (Dellivery) நிறுவனத்திலிருந்து தொடர்பு கொள்கிறோம். உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை.<br>ஆர்டர்: {awb}<br>பொருட்கள்: {items}<br>முகவரி: {address}<br>கட்டண முறை: {payment}<br>இது உங்கள் ஆர்டரா, இந்த விவரங்கள் சரியா? | |
 
 ### `reminder`
 
@@ -160,6 +171,33 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hinglish | Aap kya chahenge?<br>{options} | |
 | Hindi | आप क्या चाहेंगे?<br>{options} | |
 | Tamil | நாங்கள் என்ன செய்ய வேண்டும்?<br>{options} | |
+
+### `ask_order`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Is this your order, and are the details correct? | |
+| Hinglish | Kya yeh aapka order hai, aur kya details sahi hain? | |
+| Hindi | क्या यह आपका ऑर्डर है, और क्या जानकारी सही है? | |
+| Tamil | இது உங்கள் ஆர்டரா, விவரங்கள் சரியா? | |
+
+### `ask_what_wrong`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Which part is not right: the address, the payment, or is it not your order? | |
+| Hinglish | Kya sahi nahi hai: address, payment, ya yeh aapka order hi nahi hai? | |
+| Hindi | क्या सही नहीं है: पता, भुगतान, या यह आपका ऑर्डर ही नहीं है? | |
+| Tamil | எது சரியில்லை: முகவரியா, கட்டணமா, அல்லது இது உங்கள் ஆர்டரே இல்லையா? | |
+
+### `ask_whose`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Did we reach a wrong number, or is the number right but you did not place this order? | |
+| Hinglish | Kya humne galat number par message kiya hai, ya number sahi hai lekin yeh order aapne nahi kiya tha? | |
+| Hindi | क्या हमने ग़लत नंबर पर संदेश भेजा है, या नंबर सही है लेकिन यह ऑर्डर आपने नहीं किया था? | |
+| Tamil | நாங்கள் தவறான எண்ணுக்குச் செய்தி அனுப்பிவிட்டோமா, அல்லது எண் சரிதான், ஆனால் இந்த ஆர்டரை நீங்கள் செய்யவில்லையா? | |
 
 ### `bad_pincode`
 
@@ -287,6 +325,17 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hindi | मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ। | |
 | Tamil | இந்த டெலிவரி தொடர்பாக மட்டுமே என்னால் உதவ முடியும். | |
 
+### `no_clear_reason`
+
+The answer to "why was it not delivered?" when we don't know (SD-62).
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Sorry, we don't have a clear reason why the order was not delivered. | |
+| Hinglish | Maaf kijiye, delivery kyun nahi ho paayi, iski saaf wajah hamare paas nahi hai. | |
+| Hindi | माफ़ कीजिए, डिलीवरी क्यों नहीं हो पाई, इसकी साफ़ वजह हमारे पास नहीं है। | |
+| Tamil | மன்னிக்கவும், டெலிவரி ஏன் நடக்கவில்லை என்பதற்குத் தெளிவான காரணம் எங்களிடம் இல்லை. | |
+
 ### `clarify`
 
 | Language | Text | OK? |
@@ -323,6 +372,17 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hindi | मैं यह चैट बंद कर रहा हूँ। डिलीवरी में मदद चाहिए तो {ops_contact} पर संपर्क करें। | |
 | Tamil | இந்த உரையாடலை முடிக்கிறேன். டெலிவரிக்கு உதவி தேவைப்பட்டால் {ops_contact} என்ற எண்ணைத் தொடர்பு கொள்ளுங்கள். | |
 
+### `off_topic_close`
+
+Sent on the third off-topic message in a row (SD-61).
+
+| Language | Text | OK? |
+|---|---|---|
+| English | I can only help with this delivery, so I am closing this chat now. If you need help with the delivery, please contact {ops_contact}. | |
+| Hinglish | Main sirf is delivery mein madad kar sakta hoon, isliye ab yeh chat band kar raha hoon. Delivery mein madad chahiye to {ops_contact} par contact kijiye. | |
+| Hindi | मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ, इसलिए अब यह चैट बंद कर रहा हूँ। डिलीवरी में मदद चाहिए तो कृपया {ops_contact} पर संपर्क करें। | |
+| Tamil | இந்த டெலிவரி தொடர்பாக மட்டுமே என்னால் உதவ முடியும், அதனால் இந்த உரையாடலை இப்போது முடிக்கிறேன். டெலிவரிக்கு உதவி தேவைப்பட்டால் {ops_contact} என்ற எண்ணைத் தொடர்பு கொள்ளுங்கள். | |
+
 ### `handover_notice`
 
 | Language | Text | OK? |
@@ -331,6 +391,17 @@ Reviewers, please check: natural and polite wording, the right script (SD-30), a
 | Hinglish | Maine yeh hamari team ko de diya hai. Team ka koi member aapse contact karega. Aap {ops_contact} par bhi baat kar sakte hain. | |
 | Hindi | मैंने यह मामला हमारी टीम को सौंप दिया है। टीम का कोई सदस्य आपसे संपर्क करेगा। आप {ops_contact} पर भी संपर्क कर सकते हैं। | |
 | Tamil | இதை எங்கள் குழுவிடம் ஒப்படைத்துள்ளேன். குழு உறுப்பினர் ஒருவர் உங்களைத் தொடர்பு கொள்வார். {ops_contact} என்ற எண்ணிலும் எங்களைத் தொடர்பு கொள்ளலாம். | |
+
+### `wrong_number_notice`
+
+Goes to a stranger, so it must not promise that anybody will contact them (SD-62).
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Thank you for telling us, and sorry for the trouble. Our team has been told. You can ignore this chat. | |
+| Hinglish | Batane ke liye dhanyavaad, aur pareshani ke liye maaf kijiye. Hamari team ko bata diya gaya hai. Aap is chat ko ignore kar sakte hain. | |
+| Hindi | बताने के लिए धन्यवाद, और परेशानी के लिए माफ़ कीजिए। हमारी टीम को बता दिया गया है। आप इस चैट को अनदेखा कर सकते हैं। | |
+| Tamil | தெரிவித்ததற்கு நன்றி, சிரமத்திற்கு மன்னிக்கவும். எங்கள் குழுவிடம் தெரிவிக்கப்பட்டுள்ளது. இந்த உரையாடலை நீங்கள் பொருட்படுத்த வேண்டாம். | |
 
 ### `booking_stands`
 
@@ -389,6 +460,9 @@ Sent when an RTO from the TMS side overrides a re-attempt the customer asked for
 | fix | address | Correct the delivery address | Delivery address theek karna | डिलीवरी का पता ठीक करना | டெலிவரி முகவரியைத் திருத்துதல் | |
 | fix | prepaid | Switch to online payment | Online payment par switch karna | ऑनलाइन भुगतान पर बदलना | ஆன்லைன் கட்டணத்திற்கு மாறுதல் | |
 | fix | cancel | Cancel the order | Order cancel karna | ऑर्डर रद्द करना | ஆர்டரை ரத்து செய்தல் | |
+| payment | cod | cash on delivery | cash on delivery | डिलीवरी पर नकद | டெலிவரியின் போது பணம் | |
+| payment | prepaid | online payment | online payment | ऑनलाइन भुगतान | ஆன்லைன் கட்டணம் | |
+| items | more | +{count} more | +{count} aur | +{count} और | மேலும் {count} | |
 | weekdays | 1 | Mon | Mon | सोमवार | திங்கள் | |
 | weekdays | 2 | Tue | Tue | मंगलवार | செவ்வாய் | |
 | weekdays | 3 | Wed | Wed | बुधवार | புதன் | |

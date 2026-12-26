@@ -6,7 +6,7 @@ import {
   CHANNELS, LANGUAGES, OUTCOMES, REASON_CODES, STATES,
   type Alert, type BrandConfig, type ConversationSummary, type Metrics, type Page,
 } from "../shared/types";
-import { ErrorNote, Loading } from "../shared/ui";
+import { ErrorNote, Loading, Reason } from "../shared/ui";
 import { useLoad } from "../shared/useLoad";
 import { useMe, useOpsEvents } from "./ConsoleApp";
 import { conversationQuery, FILTER_NAMES, metricsQuery } from "./logic";
@@ -183,7 +183,10 @@ export default function Conversations() {
                         aria-current={c.id === id ? "true" : undefined}>{c.awb}</Link>
                     </td>
                     <td data-label="Brand">{c.brand}<small>{c.channel}</small></td>
-                    <td data-label="Reason">{humanise(c.reason_code)}<small>{c.language ?? ""}</small></td>
+                    <td data-label="Reason">
+                      <Reason code={c.reason_code} understood={c.understood_reason} />
+                      <small>{c.language ?? ""}</small>
+                    </td>
                     <td data-label="State">
                       <span className={`pill s-${c.state}`}>{humanise(c.state)}</span>
                       {c.needs_ops && <span className="pill alert">Needs ops</span>}

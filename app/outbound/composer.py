@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -25,12 +26,17 @@ log = logging.getLogger(__name__)
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 FALLBACK = "fallback_safe"
 TONES = ("neutral", "warm", "formal")
+# The TMS sets no limit on these, and a too long opener would be blocked (SD-59).
+MAX_ITEMS = 3
+MAX_ITEM_CHARS = 60
+MAX_ADDRESS_CHARS = 200
 
 _OPENER = ("greeting", "brand", "item")
 # Every key the code may ask for, with its slots. Start-up fails if a language differs.
 TEMPLATE_PARAMS: dict[str, tuple[str, ...]] = {
     **{f"opener.{code.value}": _OPENER for code in ReasonCode},
     "opener.reschedule": _OPENER,  # a brand that does not allow the reason's own fix (LLD 05 §3.1)
+    "opener.general": ("greeting", "brand", "awb", "items", "address", "payment"),  # SD-59
     "reminder": _OPENER,
     "ask_day": (),
     "ask_slot": (),
@@ -42,6 +48,9 @@ TEMPLATE_PARAMS: dict[str, tuple[str, ...]] = {
     "offer_address": (),
     "ask_refusal_reason": (),
     "refusal_options": ("options",),
+    "ask_order": (),
+    "ask_what_wrong": (),
+    "ask_whose": (),
     "bad_pincode": ("pincode_reason",),
     "pincode_not_serviceable": (),
     "pincode_check_retry": (),
@@ -56,11 +65,14 @@ TEMPLATE_PARAMS: dict[str, tuple[str, ...]] = {
     "write_pending_notice": (),
     "decline_discount": (),
     "steer_back": (),
+    "no_clear_reason": (),
     "clarify": (),
     "ask_text_only": (),
     "stop_confirm": (),
     "abuse_close": ("ops_contact",),
+    "off_topic_close": ("ops_contact",),
     "handover_notice": ("ops_contact",),
+    "wrong_number_notice": (),  # to a stranger: it promises nothing (SD-62)
     "booking_stands": ("ops_contact",),
     "rto_override": ("ops_contact",),
     FALLBACK: (),
@@ -73,6 +85,8 @@ _WORD_KEYS: dict[str, tuple[str, ...]] = {
     "pincode_reason": ("too_short", "too_long", "leading_zero", "not_digits", "unknown"),
     "missing": ("line1", "landmark", "pincode"),
     "fix": ("reattempt", "address", "prepaid", "cancel"),
+    "payment": ("cod", "prepaid"),
+    "items": ("more",),
 }
 
 _SCRIPTS = {
@@ -134,6 +148,8 @@ def _check(name: str, language: Language, texts: dict[str, str], words: Words) -
     for table, keys in _WORD_KEYS.items():
         if set(words.tables[table]) != set(keys):
             raise ConfigError(f"{name}: word list {table} is incomplete")
+    if _SLOT.findall(str(words.tables["items"]["more"])) != ["count"]:
+        raise ConfigError(f"{name}: word list items has the wrong slots")
     strings = [*texts.values(), *words.weekdays, *words.months]
     strings += [word for table in words.tables.values() for word in table.values()]
     for text in strings:
@@ -227,8 +243,36 @@ def _localise(name: str, value: Any, language: Language, words: Words) -> str:
         case "options":
             return "\n".join(f"• {words.tables['fix'][v]}" for v in _items(value))
         case "address":
-            return format_address(value, language) if isinstance(value, AddressProposal) else str(value)
+            if isinstance(value, AddressProposal):
+                return format_address(value, language)
+            return _clip(value, MAX_ADDRESS_CHARS)
+        case "items":
+            return _order_items(value, words)
+        case "payment":
+            return _payment(value, words)
     return str(value)
+
+
+def _clip(value: Any, limit: int) -> str:
+    """One line of at most ``limit`` characters."""
+    text = " ".join(str(value).split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _order_items(items: Sequence[tuple[str, int]], words: Words) -> str:
+    shown = [f"{_clip(name, MAX_ITEM_CHARS)} × {qty}" for name, qty in items[:MAX_ITEMS]]
+    if left := len(items) - len(shown):
+        shown.append(words.tables["items"]["more"].format(count=left))
+    return ", ".join(shown) or "—"
+
+
+def _payment(value: tuple[str, Decimal | None], words: Words) -> str:
+    """Every mode but COD is paid online. The amount matters only when it is due in cash."""
+    mode, amount = value
+    if mode != "COD":
+        return words.tables["payment"]["prepaid"]
+    due = "" if amount is None else f", ₹{amount:.2f}".removesuffix(".00")
+    return words.tables["payment"]["cod"] + due
 
 
 def _items(value: Sequence[str] | str) -> Sequence[str]:

@@ -56,6 +56,7 @@ class KnownPII:
     pincode: str = field(repr=False)
     draft_landmark: str | None = field(default=None, repr=False)
     draft_line1: str | None = field(default=None, repr=False)
+    shown_address: str = field(default="", repr=False)  # as the general opener writes it (SD-59)
 
 
 _WORD = r"\w\u0900-\u0963\u0971-\u097F\u0B80-\u0BFF"
@@ -66,6 +67,16 @@ _ANY_PHONE = re.compile(r"(?<!\d)(?:(?:\+|00)?91[\s\-]*|0)?[6-9]\d{4}[\s\-]?\d{5
 _EMAIL = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)*")  # also UPI ids
 _SIX_DIGITS = re.compile(r"(?<!\d)(?:\d{6}|\d{3} \d{3})(?!\d)")
 _LONG_NUMBER = re.compile(r"(?<!\d)(?:\d{4}[ \-]){2,}\d{1,4}(?!\d)|\d{5,}")
+
+# The address parser reads "no answer at door" and "road closed" as parts of an address, which would
+# leave nothing of a courier remark. A phrase made only of these words names no place, so it stays.
+# Never add a word that street names use, such as "station", "hub" or "main".
+_PLAIN_WORDS = frozenset(
+    "phone mobile switched off call calls called answer answered answering response reachable unreachable "
+    "available unavailable busy ringing tried once twice times customer consignee nobody door house locked "
+    "closed shut refused rejected parcel package shipment damaged broken torn lost stolen vehicle breakdown "
+    "heavy rain road blocked flooded cash ready".split()
+)
 
 _NAME_WORD = rf"(?!(?:है|हूँ|हूं|hai|is|and|और){_END})[{_WORD}]+"
 _NAME = rf"(?P<name>{_NAME_WORD}(?:[ \t]+{_NAME_WORD})?)"
@@ -85,6 +96,10 @@ def _loose(value: str) -> str | None:
     if not words:
         return None
     return _START + r"[\s,.\-/#]*".join(map(re.escape, words)) + _END
+
+
+def _names_no_place(value: str) -> bool:
+    return _PLAIN_WORDS.issuperset(re.findall(rf"[{_WORD}]+", value.casefold()))
 
 
 class Masker:
@@ -115,7 +130,12 @@ class Masker:
         replace(_ANY_PHONE, "[phone number]")
         # 2. email
         replace(_EMAIL, "[email]")
-        # 3. address: what we already hold, then what the parser finds, then other pincodes
+        # 3. address: the phrase the general opener showed (some of its parts are too short to be masked
+        # alone), what we already hold, then what the parser finds, then other pincodes
+        if known.shown_address:
+            # The full address first: replacing its end would leave the house number behind.
+            replace(_loose(f"{known.line1} {known.city} {known.pincode}"), "[address]")
+            replace(_loose(known.shown_address), "[address]")
         lines = [line for line in (known.line1, known.draft_line1) if line]
         parts = [part for line in lines for part in line.split(",") if sum(c.isalnum() for c in part) >= 6]
         for value in sorted(lines + parts, key=len, reverse=True):
@@ -128,6 +148,8 @@ class Masker:
         spans = detect_spans(current, known_cities=cities)
         labels = {"city": "[city]", "pincode": "[pincode]", "pin_candidate": "[pincode]"}
         for span in reversed(spans):
+            if _names_no_place(current[span.start : span.end]):
+                continue
             label = labels.get(span.kind, "[address]")
             current = (
                 current[: span.start] + keep(label, current[span.start : span.end]) + current[span.end :]
@@ -151,5 +173,10 @@ class Masker:
         return MaskedText(current, _token=_MASKER_TOKEN), mapping
 
     def mask_outbound(self, text: str, known: KnownPII) -> MaskedText:
-        """Agent messages in ``recent_turns``: confirm-backs carry the address."""
-        return self.mask(text, known)[0]
+        """The agent's own messages in ``recent_turns``: they carry the address, but never across lines.
+
+        Line by line, because the address parser reads across lines and would take the question of the
+        general opener for a part of the address. Not for text that a person typed.
+        """
+        lines = [str(self.mask(line, known)[0]) for line in text.split("\n")]
+        return MaskedText("\n".join(lines), _token=_MASKER_TOKEN)

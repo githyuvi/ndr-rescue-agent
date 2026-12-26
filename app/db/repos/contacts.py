@@ -22,7 +22,8 @@ class ContactRepo:
     async def upsert(
         self, tx: Tx, tenant_ref: str, phone_e164: str, name: str, preferred_language: str | None
     ) -> ContactRow:
-        """One contact per tenant and phone. The opt-out flag is never changed here.
+        """One contact per tenant and phone. The opt-out flag is never changed here, and a language
+        that was not given does not replace a known one.
 
         Raises ValueError for a phone number that is not an Indian mobile.
         """
@@ -33,7 +34,7 @@ class ContactRepo:
             "VALUES ($1, $2, $3, $4, $5, $6) "
             "ON CONFLICT (tenant_ref, phone_hash) DO UPDATE SET name_enc = excluded.name_enc, "
             "phone_enc = excluded.phone_enc, preferred_language = "
-            "coalesce(excluded.preferred_language, customer_contact.preferred_language) "
+            "coalesce(nullif(btrim(excluded.preferred_language), ''), customer_contact.preferred_language) "
             f"RETURNING {_COLUMNS}",
             new_ulid(),
             tenant_ref,

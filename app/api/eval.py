@@ -22,7 +22,7 @@ from app.conversation.turn_service import TurnService
 from app.core.clock import Clock
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
-from app.core.enums import Priority, Source, State, TimelineType
+from app.core.enums import Outcome, Priority, Source, State, TimelineType
 from app.core.errors import AppError
 from app.core.ids import new_ulid, tenant_ref_for
 from app.core.records import MessageRow, NewConversation, NewNdr, Sealed
@@ -160,8 +160,10 @@ class EvalService:
             raise ConversationNotFound("conversation not found")
         if not request.text.strip():
             raise BadRequest("text is empty")
-        closed = conv.state is State.CLOSED and not self._rules.is_exact_stop(request.text)
-        if not await self._load_key(conversation_id) and not closed:
+        # A turn on a closed conversation needs no key. After an off-topic close it can open again (SD-63).
+        closed = conv.state is State.CLOSED and conv.outcome is not Outcome.OFF_TOPIC_CLOSED
+        needs_key = not closed or self._rules.is_exact_stop(request.text)
+        if not await self._load_key(conversation_id) and needs_key:
             raise EvalSessionExpired("the eval session has expired, start the conversation again")
         deadline = self._deadline()
         message_id = await self._inbound.accept(

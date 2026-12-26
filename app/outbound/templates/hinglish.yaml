@@ -22,6 +22,8 @@ words:
     address: Delivery address theek karna
     prepaid: Online payment par switch karna
     cancel: Order cancel karna
+  payment: {cod: cash on delivery, prepaid: online payment}
+  items: {more: "+{count} aur"}
 templates:
   opener.CUSTOMER_NOT_REACHABLE: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Courier ka aapse contact nahi ho paaya. Dobara kis din aur kis time aayein: subah, dopahar ya shaam?"
   opener.FUTURE_DELIVERY_REQUESTED: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Delivery baad mein karne ko kaha gaya tha. Kaunsa din aur time theek rahega: subah, dopahar ya shaam?"
@@ -29,6 +31,7 @@ templates:
   opener.COD_NOT_READY: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Cash taiyaar na hone se delivery nahi ho paayi. Kya aap online payment par switch karna chahenge? Payment link Dellivery se aayega."
   opener.CUSTOMER_REFUSED: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Courier ne bataya ki order accept nahi hua. Kya aap wajah bata sakte hain?"
   opener.reschedule: "{greeting} Hum Dellivery se hain, aapka {brand} ka {item} deliver kar rahe hain. Delivery poori nahi ho paayi. Dobara kis din aur kis time aayein: subah, dopahar ya shaam?"
+  opener.general: "{greeting} Hum Dellivery se hain. Aapka {brand} ka order deliver nahi ho paaya.\nOrder: {awb}\nItems: {items}\nAddress: {address}\nPayment: {payment}\nKya yeh aapka order hai, aur kya yeh details sahi hain?"
   reminder: "{greeting} Dellivery se dobara message hai. Aapke {brand} ke {item} ke baare mein jawab nahi mila. Aap kya chahte hain, yahan reply karke bataiye."
   ask_day: "Dobara kis din aayein? Aaj ya agle 3 din mein se koi din chuniye, Sunday chhodkar."
   ask_slot: "Kaunsa time theek rahega: subah, dopahar ya shaam?"
@@ -40,6 +43,9 @@ templates:
   offer_address: "Hum delivery address theek kar sakte hain. Ghar ya flat number aur gali, paas ka koi landmark, aur 6 digit ka pincode bhejiye."
   ask_refusal_reason: "Aapne order accept kyun nahi kiya, bata sakte hain?"
   refusal_options: "Aap kya chahenge?\n{options}"
+  ask_order: "Kya yeh aapka order hai, aur kya details sahi hain?"
+  ask_what_wrong: "Kya sahi nahi hai: address, payment, ya yeh aapka order hi nahi hai?"
+  ask_whose: "Kya humne galat number par message kiya hai, ya number sahi hai lekin yeh order aapne nahi kiya tha?"
   bad_pincode: "{pincode_reason} 6 digit ka pincode bhejiye."
   pincode_not_serviceable: "Is pincode par hum delivery nahi kar sakte. Koi doosra pincode bhejiye."
   pincode_check_retry: "Abhi yeh pincode check nahi ho paaya. Ek baar phir bhejiye."
@@ -54,11 +60,14 @@ templates:
   write_pending_notice: "Aapki request abhi confirm ho rahi hai. Abhi confirm nahi hui hai."
   decline_discount: "Maaf kijiye, hum koi discount ya refund nahi de sakte."
   steer_back: "Main sirf is delivery mein madad kar sakta hoon."
+  no_clear_reason: "Maaf kijiye, delivery kyun nahi ho paayi, iski saaf wajah hamare paas nahi hai."
   clarify: "Maaf kijiye, samajh nahi aaya."
   ask_text_only: "Text message mein reply kijiye. Main photo, audio ya sticker nahi padh sakta."
   stop_confirm: "Theek hai. Ab hum aapko koi message nahi bhejenge."
   abuse_close: "Main yeh chat band kar raha hoon. Delivery mein madad chahiye to {ops_contact} par contact kijiye."
+  off_topic_close: "Main sirf is delivery mein madad kar sakta hoon, isliye ab yeh chat band kar raha hoon. Delivery mein madad chahiye to {ops_contact} par contact kijiye."
   handover_notice: "Maine yeh hamari team ko de diya hai. Team ka koi member aapse contact karega. Aap {ops_contact} par bhi baat kar sakte hain."
+  wrong_number_notice: "Batane ke liye dhanyavaad, aur pareshani ke liye maaf kijiye. Hamari team ko bata diya gaya hai. Aap is chat ko ignore kar sakte hain."
   booking_stands: "Pehle jo confirm hua tha, wahi rahega. Is chat mein use badla nahi ja sakta. Madad ke liye {ops_contact} par contact kijiye."
   rto_override: "Aapka order seller ko wapas bheja ja raha hai; madad ke liye {ops_contact} par contact kijiye."
   fallback_safe: "Maaf kijiye, hamari taraf se kuch gadbad hui. Apna reply dobara bhejiye."

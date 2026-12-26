@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
@@ -47,9 +48,14 @@ class Question(StrEnum):
     REASON = "reason"
     OPTIONS = "options"
     CONFIRM = "confirm"
+    # Only in the general flow (SD-59, SD-62):
+    ORDER = "order"  # is this your order, and are the details correct?
+    WHAT_WRONG = "what_wrong"  # which detail is not correct?
+    WHOSE = "whose"  # is this a wrong number, or an order you never placed?
 
 
 MAX_TRIES = 3  # SD-22
+OFF_TOPIC = "off_topic"  # the key in ``tries`` that counts off-topic messages in a row (SD-61)
 
 
 class _Model(BaseModel):
@@ -93,11 +99,16 @@ class NdrFacts:
     ndr_id: str
     awb: str
     brand: str
-    reason_code: ReasonCode
+    reason_code: ReasonCode | None  # None: nobody could tell what the TMS value means (SD-58)
     courier_remark: str | None = field(repr=False, default=None)
     payment_mode: str = "COD"
     city: str = field(repr=False, default="")
     item: str = "order"
+    # What the general opener shows (SD-59)
+    items: tuple[tuple[str, int], ...] = ()  # (name, quantity)
+    address_hint: str = field(repr=False, default="")  # without the house or flat number
+    cod_amount: Decimal | None = None
+    closed_in_tms: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,6 +149,7 @@ class TurnContext:
     draft: Draft
     writes: WritesSummary
     now: datetime
+    superseded: bool = False  # closed, and another conversation is active for the same NDR
 
 
 # --------------------------------------------------------------------------------------- observation
@@ -195,6 +207,22 @@ class OffTopic(Sig):
 
 class NonText(Sig):
     pass
+
+
+class WrongNumber(Sig):
+    pass
+
+
+class AskWhy(Sig):
+    pass
+
+
+class OtherRequest(Sig):
+    pass
+
+
+class Redeliver(Sig):
+    """Wants the delivery, but named no day or slot yet."""
 
 
 class Unclear(Sig):

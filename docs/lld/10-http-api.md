@@ -1,6 +1,6 @@
 # LLD 10: HTTP API, frontend shell and eval harness
 
-Covers the ops console, the customer web chat, auth, the eval hooks, SSE, metrics, health, the frontend and the eval harness. Implements ARCHITECTURE.md §4.5 (eval hooks), §6.2 (interfaces), §7 (access) and requirements M5 and G1. Decisions applied: SD-01 to SD-03, SD-06 and SD-23 (metric definitions), SD-16 (web chat, sign-in by phone number only), SD-24 (desk rights), SD-31 (eval conversations in the metrics), SD-45 (chat sign-in guessing), SD-49 (costs in USD) and SD-50 (demo users). Code: `app/api/`, `app/web.py`, `frontend/`, `eval_harness/`.
+Covers the ops console, the customer web chat, auth, the eval hooks, SSE, metrics, health, the frontend and the eval harness. Implements ARCHITECTURE.md §4.5 (eval hooks), §6.2 (interfaces), §7 (access) and requirements M5 and G1. Decisions applied: SD-01 to SD-03, SD-06 and SD-23 (metric definitions), SD-16 (web chat, sign-in by phone number only), SD-24 (desk rights), SD-31 (eval conversations in the metrics), SD-45 (chat sign-in guessing), SD-49 (costs in USD), SD-50 (demo users), SD-58 (unfamiliar reason codes) and SD-62 (off-topic closes in the metrics). Code: `app/api/`, `app/web.py`, `frontend/`, `eval_harness/`.
 
 All routes are FastAPI routers in `app/api/`. `app/web.py` builds the services and mounts the routers. The web process runs **one** uvicorn worker (T18), because a grader key's rate limit is counted in that process's memory. The same process serves the one React frontend (§3.12), which holds both the ops console and the customer chat (SD-16). It listens on `WEB_HOST:WEB_PORT` (default `127.0.0.1:8000`; `0.0.0.0` in a container).
 
@@ -24,7 +24,9 @@ Both cookies hold `secrets.token_urlsafe(32)` and are always `Secure`. The datab
 
 ```python
 class ConversationSummary(BaseModel):
-    id: str; ndr_id: str; awb: str; brand: str; reason_code: str; channel: str
+    id: str; ndr_id: str; awb: str; brand: str; channel: str
+    reason_code: str                           # as the TMS sent it: any text
+    understood_reason: ReasonReading | None    # what the agent made of it; null for a code of ours, or before first contact (SD-58)
     language: str | None; state: State; mode: Mode; assigned_to: int | None      # an ops_user id
     outcome: Outcome | None; needs_ops: bool; needs_ops_reason: str | None
     is_new: bool; deadline_at: datetime; first_contact_at: datetime | None; last_message_at: datetime | None
@@ -209,9 +211,10 @@ GET /api/chat/threads/{id}/messages?after=…:
 
 POST /api/chat/threads/{id}/read: check ownership; inbound_router.mark_read(id, up_to_message_id, now); 204
 
-GET /api/chat/threads (ChatRepo.threads): the contact's web chat conversations in every state, each with
-  brand, the first item's name, open = state != CLOSED, the last visible message, and unread = outbound
-  visible messages not yet read; newest first by the last visible message, or by creation
+GET /api/chat/threads (ChatRepo.threads): the contact's web chat conversations in every state, but not one
+  that has nothing visible, was never opened and is past NEW (09 §3.4). Each with brand, the first item's
+  name, open = state != CLOSED, the last visible message, and unread = outbound visible messages not yet
+  read; newest first by the last visible message, or by creation
 ```
 
 `?after=` compares creation time, as the schema allows; a reply that is committed later but created earlier than the last message fetched is seen on the next full reload. Logging out or a session expiring does not end an open chat stream: it receives events until it reconnects.
@@ -222,10 +225,10 @@ All metrics come from our own tables (Arch §5.2), with a 5 s cache per `(from, 
 
 | Field | Definition |
 |---|---|
-| `attempted` | conversations in the window (`opened_at` set: the conversation started) |
+| `attempted` | conversations in the window (`opened_at` set: the conversation started). One that went straight to the desk without a message (SD-60) never started: only `open_ndrs` can count it |
 | `contacted` | `first_contact_at` is set (opener delivered, SD-23) |
 | `replied` | conversations with at least one inbound message |
-| `resolved` | outcome in (`rescued_*`, `rto`, `opted_out`, `abuse_closed`, `closed_in_tms`). Handed-over conversations are **not** counted (SD-23). |
+| `resolved` | outcome in (`rescued_*`, `rto`, `opted_out`, `abuse_closed`, `off_topic_closed`, `closed_in_tms`) (SD-62). Handed-over conversations are **not** counted (SD-23). |
 | `rescued` | outcome in `rescued_reattempt`, `rescued_address`, `rescued_prepaid` (SD-01, SD-02) |
 | `reattempt_success_rate` | `rescued / attempted`, null when `attempted = 0` (SD-03) |
 | `by_outcome` | count per outcome (every resolved outcome present, 0 if none), with `handed_over` an object keyed by `outcome_reason` |
@@ -320,7 +323,7 @@ The harness replays the gold conversations through the real application and scor
 |---|---|---|
 | Conversations | All, every channel | Only their own contact's web chat conversations, on our own tenant |
 | Messages | All, including `queued`, `blocked` and `failed`, with the reason | Their own messages, plus our messages that are `sent`, `delivered` or `read` |
-| Customer name, phone, address | Raw [Arch A5] | Only what is in the messages, such as the confirm-back of their own address |
+| Customer name, phone, address | Raw [Arch A5] | Only what is in the messages: the confirm-back of their own address, and the address without the house number in the general opener (SD-59) |
 | Writes, timeline, tries, needs-ops, costs | Yes | No |
 
 ### 3.12 Frontend shell (one React SPA, SD-16; `frontend/`)
@@ -334,12 +337,12 @@ React 19 with React Router 7, built with Vite and type-checked with TypeScript; 
 | `/chat/threads` | WhatsApp-style chat list: brand, item, last message, time, unread badge | `GET /api/chat/threads`, `/api/chat/stream` |
 | `/chat/threads/:id` | Thread: our messages and the customer's, a composer at the bottom. The customer's own messages show as sending, with a retry on failure that reuses the same `client_message_id` (`chat/outbox.ts`). The thread is fetched again, all pages, on each event; the header comes from the thread list. | `GET …/messages`, `POST …/messages`, `POST …/read` |
 | `/console/login` | Ops login | `POST /api/auth/login` |
-| `/console` | Live conversation list with filters and search by exact AWB or NDR id. The mode column shows "Agent", "You", or "User #n" for another user's id. | `GET /api/conversations`, `/api/stream` |
-| `/console/conversations/:id` | Conversation view: messages (blocked ones greyed out, with the reason), writes, timeline, takeover, desk reply, desk actions, ops-resolved | detail, timeline, takeover, messages, actions |
+| `/console` | Live conversation list with filters and search by exact AWB or NDR id. The mode column shows "Agent", "You", or "User #n" for another user's id. The reason column shows a code of ours in words, and any other code as the TMS sent it, cut to 60 characters, followed by what the agent made of it: "gibberish, read as customer not reachable", "…, not understood" (`UNKNOWN`) or "…, customer can't fix it" (`NOT_FIXABLE`). | `GET /api/conversations`, `/api/stream` |
+| `/console/conversations/:id` | Conversation view: the reason as in the list, with the courier remark under it; messages (blocked ones greyed out, with the reason), details (with the full raw reason code and remark), writes, timeline, takeover, desk reply, desk actions, ops-resolved | detail, timeline, takeover, messages, actions |
 | `/console/metrics` | Metrics with filters and the per-channel breakdown | `GET /api/metrics` |
 | `/console/brands` | Brand config (editable by ops leads) | `GET` and `PUT /api/brands` |
 
-A 401 from any API call sends the user to the right login: `/chat` for the chat, `/console/login` for the console (keeping the page to return to). Live events are coalesced before refetching (`shared/coalesce.ts`).
+A 401 from any API call sends the user to the right login: `/chat` for the chat, `/console/login` for the console (keeping the page to return to). Live events are coalesced before refetching (`shared/coalesce.ts`). Text from the TMS can be anything of any length: React escapes it, `Reason` (`shared/ui.tsx`) isolates it from the text around it, and long words wrap.
 
 ## 4. Error handling
 
@@ -370,16 +373,16 @@ A 401 from any API call sends the user to the right login: `/chat` for the chat,
 
 **API unit tests** (FastAPI test client, repositories faked)
 - `tests/unit/test_api.py`: every error has the envelope; a bad body is a 400 that echoes nothing; with the flag off both eval paths are a plain 404; API docs are served only when asked.
-- `tests/unit/test_chat_api.py`: the ways of writing one number give one session phone; a bad phone is a 422; the cookie is locked down and expires after seven days; without a session every route is a 401; another customer's thread is a 404 everywhere; send, read and logout; a bad message is a 400 that echoes nothing. SSE: a new client gets an id then only its own events; reconnecting replays the gap for that key only; an unknown or too old id gives `resync`; a full queue gives `resync` and drops the client; heartbeats, and close ends a stream; reset changes the boot id; chat events are keyed and lose the contact key; the ops stream and metrics use the given guard. Metrics: moments are IST unless they say otherwise; a bad range is a 400; `handed_over` is split by reason; cost is a USD range and null while a call is unpriced.
+- `tests/unit/test_chat_api.py`: the ways of writing one number give one session phone; a bad phone is a 422; the cookie is locked down and expires after seven days; without a session every route is a 401; another customer's thread is a 404 everywhere; a conversation that ended before we wrote is not a thread; send, read and logout; a bad message is a 400 that echoes nothing. SSE: a new client gets an id then only its own events; reconnecting replays the gap for that key only; an unknown or too old id gives `resync`; a full queue gives `resync` and drops the client; heartbeats, and close ends a stream; reset changes the boot id; chat events are keyed and lose the contact key; the ops stream and metrics use the given guard. Metrics: moments are IST unless they say otherwise; a bad range is a 400; an off-topic close is a resolved outcome; `handed_over` is split by reason; cost is a USD range and null while a call is unpriced.
 - `tests/unit/test_console.py`: login sets a strict cookie and logout ends it; wrong, unknown and disabled users all look the same; failed logins never lock anyone out (SD-56); a write from another origin is refused, and a forwarded host counts as ours; a desk user cannot change a brand; cursors round-trip and bad cursors are refused; `If-Match`; demo passwords hash with argon2id.
 - `tests/unit/test_static.py`: deep links load the page and are revalidated; files have their type and only hashed assets are immutable; everything else stays the plain 404; API routes are unchanged; nothing outside the build is resolved, including encoded traversal; a very long name is not an error; without a build the app is as before; a build made after start is served; the `FRONTEND_DIST` setting.
 
 **Integration** (PostgreSQL, fake TMS, fake LLM)
-- `tests/integration/test_console.py`: login, session, logout and expiry; list, detail, cursor and timeline; takeover blocks the agent and the desk replies; desk actions and resolving; brands and the origin check.
-- `tests/integration/test_chat_api.py`: the thread from opener to reply and read; blocked and queued messages stay hidden; one customer cannot reach another's thread; a number with no conversations signs in and sees an empty list; events reach ops and only the owning customer; a reconnect replays the gap and a lost listener gives `resync`; an open stream does not block the server shutdown; every metrics figure equals the hand-computed value, with filters and unpriced calls.
+- `tests/integration/test_console.py`: login, session, logout and expiry; list, detail, cursor and timeline; an unfamiliar reason is shown raw and as understood; the off-topic outcome filter; takeover blocks the agent and the desk replies; desk actions and resolving; brands and the origin check.
+- `tests/integration/test_chat_api.py`: the thread from opener to reply and read; blocked and queued messages stay hidden; a conversation handed over without a message is not a thread; a customer can write in a closed thread; one customer cannot reach another's thread; a number with no conversations signs in and sees an empty list; events reach ops and only the owning customer; a reconnect replays the gap and a lost listener gives `resync`; an open stream does not block the server shutdown; every metrics figure equals the hand-computed value, with filters and unpriced calls; an off-topic close is resolved and not rescued.
 - `tests/integration/test_end_to_end.py`: from opener to booking with live updates, through every endpoint.
 - `tests/integration/test_frontend.py`: the build is served and deep links load; the real build is served.
 - `tests/integration/test_scripts.py`: `setup.sh` twice changes nothing the second time; the reset flags delete only after a yes; `server.sh` starts the web process and skips what is not built.
 - The eval contract is covered by `tests/integration/test_conversation.py` (05 §6) and the eval harness (§3.10).
 
-**Frontend** (`npm test`, Vitest): the chat outbox (retry with the same id), the API client, SSE reconnects, and the shared logic.
+**Frontend** (`npm test`, Vitest): the chat outbox (retry with the same id), the API client, SSE reconnects, the shared logic, and how any reason code is shown and escaped.

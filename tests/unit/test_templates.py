@@ -3,6 +3,7 @@
 import shutil
 import string
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,9 @@ SAMPLES = {
     "date": date(2026, 12, 26),
     "slot": Slot.MORNING,
     "address": ADDRESS,
+    "awb": "AWB20261225001",
+    "items": (("Kurta", 1), ("Socks", 2)),
+    "payment": ("COD", Decimal("399.00")),
 }
 SCRIPTS = {"en": Script.LATIN, "hinglish": Script.LATIN, "hi": Script.DEVANAGARI, "ta": Script.TAMIL}
 
@@ -93,6 +97,71 @@ def test_tone_changes_the_greeting_and_parts_are_joined():
     )
     assert both.body.count("\n\n") == 1 and both.params == ()
     assert both.template_keys == ("decline_discount", "ask_slot")
+
+
+def test_the_general_opener_shows_the_order():
+    """SD-59: what was ordered, where it goes and how it is paid, one fact on each line."""
+    body = compose("opener.general", Language.EN, address="MG Road, Pune 411021").body
+    assert body.splitlines() == [
+        "Hello! This is Dellivery. Your order from Sugar Cosmetics could not be delivered.",
+        "Order: AWB20261225001",
+        "Items: Kurta × 1, Socks × 2",
+        "Address: MG Road, Pune 411021",
+        "Payment: cash on delivery, ₹399",
+        "Is this your order, and are these details correct?",
+    ]
+
+
+@pytest.mark.parametrize(
+    "language, more, cod, online",
+    [
+        (Language.EN, "+2 more", "cash on delivery", "online payment"),
+        (Language.HINGLISH, "+2 aur", "cash on delivery", "online payment"),
+        (Language.HI, "+2 और", "डिलीवरी पर नकद", "ऑनलाइन भुगतान"),
+        (Language.TA, "மேலும் 2", "டெலிவரியின் போது பணம்", "ஆன்லைன் கட்டணம்"),
+    ],
+)
+def test_items_and_payment_are_written_in_the_reply_language(language, more, cod, online):
+    items = tuple((name, 1) for name in "ABCDE")
+    line = compose("opener.general", language, items=items).params[3]
+    assert line == f"A × 1, B × 1, C × 1, {more}"
+    assert compose("opener.general", language, items=items[:3]).params[3] == "A × 1, B × 1, C × 1"
+
+    def payment(mode, amount):
+        return compose("opener.general", language, payment=(mode, amount)).params[5]
+
+    assert payment("COD", Decimal("1200.00")) == f"{cod}, ₹1200"
+    assert payment("COD", Decimal("99.90")) == f"{cod}, ₹99.90"
+    assert payment("COD", None) == cod
+    for mode in ("PREPAID", "PREPAID_PENDING", "anything"):
+        assert payment(mode, Decimal(399)) == online
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_general_opener_with_very_long_values_still_goes_out(language):
+    message = compose(
+        "opener.general",
+        language,
+        items=(("Very long\nname " * 200, 1),) * 9,
+        address="Some long street name, " * 200,
+        payment=("COD", Decimal("99999999.99")),
+    )
+    assert message.blocked is None
+    assert len(message.body) < 1000 and len(message.body.splitlines()) == 6
+    assert GUARDRAIL.check(message.body, language, reviewed_template=False) == Pass()
+
+
+def test_an_order_without_items_still_gets_an_opener():
+    assert "Items: —\n" in compose("opener.general", Language.EN, items=()).body
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_stranger_is_not_promised_a_contact(language):
+    """SD-62: a wrong number gets thanks, not the hand-over wording or a number to call."""
+    notice = CATALOGUE.templates[language]["wrong_number_notice"]
+    contact = {"en": "contact", "hinglish": "contact", "hi": "संपर्क", "ta": "தொடர்பு"}[language.value]
+    assert contact in CATALOGUE.templates[language]["handover_notice"]
+    assert contact not in notice and "{" not in notice
 
 
 def test_every_reason_code_has_an_opener():
@@ -237,6 +306,8 @@ def broken(tmp_path: Path, change) -> Path:
         (lambda d: d["templates"].update(ask_day="{day}"), "wrong slots"),
         (lambda d: d["templates"].update(ask_day="Which day?"), "script"),
         (lambda d: d["words"]["fix"].pop("cancel"), "word list fix"),
+        (lambda d: d["words"]["payment"].pop("cod"), "word list payment"),
+        (lambda d: d["words"]["items"].update(more="और"), "word list items"),
         (lambda d: d.pop("words"), "missing or incomplete"),
     ],
 )

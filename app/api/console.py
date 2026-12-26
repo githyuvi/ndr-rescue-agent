@@ -21,7 +21,7 @@ from app.conversation.types import Draft
 from app.core.clock import Clock
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
-from app.core.enums import Action, Mode, Outcome, Source, State, TimelineType, WriteStatus
+from app.core.enums import Action, Mode, Outcome, ReasonReading, Source, State, TimelineType, WriteStatus
 from app.core.errors import AppError
 from app.core.ids import new_ulid
 from app.core.records import ConversationRow, MessageRow, NdrRow, NewOutbound, StopPlan, WriteRow
@@ -88,7 +88,8 @@ class ConversationSummary(BaseModel):
     ndr_id: str
     awb: str
     brand: str
-    reason_code: str
+    reason_code: str  # as the TMS sent it: any text
+    understood_reason: ReasonReading | None  # null when the code is one of ours, or not read yet (SD-58)
     channel: str
     language: str | None
     state: State
@@ -482,6 +483,7 @@ class ConsoleService:
                     awb=ndr.awb,
                     brand=ndr.brand,
                     reason_code=ndr.reason_code,
+                    understood_reason=conv.understood_reason,
                     channel=conv.channel,
                     language=conv.language,
                     state=conv.state,

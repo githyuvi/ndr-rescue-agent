@@ -61,6 +61,14 @@ class PurgeRepo:
     async def set_message_text(self, tx: Tx, message_id: str, text: str) -> None:
         await tx.execute("UPDATE message SET text = $2 WHERE id = $1", message_id, text)
 
+    async def drop_message_values(self, tx: Tx, conversation_id: str) -> None:
+        """The values a template was filled with, such as an address. They repeat what the text says."""
+        await tx.execute(
+            "UPDATE message SET content = content - 'params' "
+            "WHERE conversation_id = $1 AND content ? 'params'",
+            conversation_id,
+        )
+
     async def address_writes(self, tx: Tx, conversation_id: str) -> list[Any]:
         """The only write payload that holds customer data."""
         return await tx.fetch(
@@ -73,7 +81,8 @@ class PurgeRepo:
 
     async def stale_ndrs(self, tx: Tx, before: datetime, after: tuple[str, str], limit: int) -> list[Any]:
         return await tx.fetch(
-            "SELECT n.tenant_ref, n.ndr_id, n.address_enc, n.courier_remark, k.name_enc, k.phone_enc "
+            "SELECT n.tenant_ref, n.ndr_id, n.address_enc, n.reason_code, n.courier_remark, "
+            "k.name_enc, k.phone_enc "
             "FROM ndr_event n JOIN customer_contact k ON k.id = n.contact_id "
             f"WHERE (n.tenant_ref, n.ndr_id) > ($2, $3) AND {_NDR_STALE} "
             "ORDER BY n.tenant_ref, n.ndr_id LIMIT $4 FOR UPDATE OF n",
@@ -83,14 +92,21 @@ class PurgeRepo:
         )
 
     async def set_ndr(
-        self, tx: Tx, tenant_ref: str, ndr_id: str, address_enc: bytes, courier_remark: str | None
+        self,
+        tx: Tx,
+        tenant_ref: str,
+        ndr_id: str,
+        address_enc: bytes,
+        reason_code: str,
+        courier_remark: str | None,
     ) -> None:
         await tx.execute(
-            "UPDATE ndr_event SET address_enc = $3, courier_remark = $4 "
+            "UPDATE ndr_event SET address_enc = $3, reason_code = $4, courier_remark = $5 "
             "WHERE tenant_ref = $1 AND ndr_id = $2",
             tenant_ref,
             ndr_id,
             address_enc,
+            reason_code,
             courier_remark,
         )
 

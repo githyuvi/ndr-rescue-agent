@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { api, ApiError, fetchAllPages, takeover } from "../shared/api";
-import { formatDateTime, formatDay, formatRupees, formatTime, formatUsd, formatValue, humanise } from "../shared/format";
+import {
+  formatDateTime, formatDay, formatRupees, formatTime, formatUsd, formatValue, humanise, reasonReading, shorten,
+} from "../shared/format";
 import { SLOTS, type ConversationDetail, type Page, type TimelineEvent } from "../shared/types";
-import { ErrorNote, Loading, Pairs } from "../shared/ui";
+import { ErrorNote, Loading, Pairs, Reason } from "../shared/ui";
 import { useLoad } from "../shared/useLoad";
 import { useMe, useOpsEvents } from "./ConsoleApp";
 import { actionPayload, permissions, type DeskAction } from "./logic";
@@ -91,7 +93,12 @@ function Detail({ id }: { id: string }) {
     <aside className="detail card" aria-label={`Conversation ${c.awb}`}>
       {back}
       <h2 ref={heading} tabIndex={-1}>{c.awb}</h2>
-      <p className="muted">{c.brand} · {humanise(c.reason_code)} · {c.channel}</p>
+      <p className="muted">
+        {c.brand} · <Reason code={c.reason_code} understood={c.understood_reason} /> · {c.channel}
+      </p>
+      {c.ndr.courier_remark && (
+        <p className="muted any">Courier remark: <bdi>{shorten(c.ndr.courier_remark, 200)}</bdi></p>
+      )}
       <p>
         <span className={`pill s-${c.state}`}>{humanise(c.state)}</span>
         {c.outcome && <span className="pill">{humanise(c.outcome)}</span>}
@@ -149,9 +156,11 @@ function Detail({ id }: { id: string }) {
           <h3>Failed delivery</h3>
           <Pairs values={{
             ndr_id: c.ndr_id,
+            reason_code: c.reason_code,
+            agent_reading: reasonReading(c.understood_reason),
+            courier_remark: c.ndr.courier_remark,
             attempt_no: c.ndr.attempt_no,
             attempted_at: formatDateTime(c.ndr.attempted_at),
-            courier_remark: c.ndr.courier_remark,
             payment_mode: c.ndr.payment_mode,
             cod_amount: c.ndr.cod_amount === null ? null : formatRupees(c.ndr.cod_amount),
           }} />
