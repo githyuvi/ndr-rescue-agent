@@ -3,12 +3,15 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.enums import Language, Slot, State
+from app.core.enums import Language, ReasonReading, Slot, State
 from app.domain.dates import CalendarDay, RelativeDay, Weekday, WeekdayDay
 from app.understanding.masker import KnownPII, Masker
 from app.understanding.schema import (
+    REASON_WIRE_SCHEMA,
     WIRE_SCHEMA,
     Intent,
+    ReasonAnswer,
+    ReasonInput,
     RefusalReason,
     Schedule,
     Understanding,
@@ -36,8 +39,9 @@ def wire(**changes) -> dict:
 
 def test_input_accepts_masked_text_and_state_values():
     inp = UnderstandInput(
-        message=masked(), recent_turns=(("agent", masked("ok")),), flow="reschedule", state=State.CONFIRMING
-    )
+        message=masked(), recent_turns=(("agent", masked("ok")),), flow="reschedule", state=State.CONFIRMING,
+        expecting=("whose_order",),
+    )  # fmt: skip
     assert str(inp.message) == "kal aana"
 
 
@@ -57,6 +61,14 @@ def test_input_refuses(changes):
     with pytest.raises(ValidationError) as caught:
         UnderstandInput(**values)
     assert "9876500001" not in str(caught.value)
+
+
+def test_reason_input_takes_only_masked_text():
+    assert ReasonInput(code=masked("OTHER")).remark is None
+    for values in ({"code": "9876500001"}, {"code": masked(), "remark": "9876500001"}, {}):
+        with pytest.raises(ValidationError) as caught:
+            ReasonInput(**values)
+        assert "9876500001" not in str(caught.value)
 
 
 # ----- output -----
@@ -142,7 +154,36 @@ def test_missing_key_and_non_object_are_refused():
             Understanding.from_wire(bad)
 
 
+@pytest.mark.parametrize("value", [r.value for r in ReasonReading])
+def test_every_reading_is_accepted(value):
+    assert ReasonAnswer.from_wire({"reading": value, "confidence": 1}).reading == value
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"reading": "LOST", "confidence": 0.9},
+        {"reading": None, "confidence": 0.9},
+        {"reading": "UNKNOWN"},
+        {"confidence": 0.9},
+        {"reading": "UNKNOWN", "confidence": "0.9"},
+        {"reading": "UNKNOWN", "confidence": 1.01},
+        {"reading": "UNKNOWN", "confidence": -0.1},
+        {"reading": "UNKNOWN", "confidence": 0.9, "why": "free text"},  # I7
+        [],
+        "UNKNOWN",
+        None,
+    ],
+)
+def test_an_invalid_reading_is_refused(data):
+    with pytest.raises(ValueError):
+        ReasonAnswer.from_wire(data)
+
+
 def test_wire_schema_matches_the_validator():
     assert WIRE_SCHEMA["required"] == list(wire())
     assert WIRE_SCHEMA["additionalProperties"] is False
-    assert "callback_request" in WIRE_SCHEMA["properties"]["intent"]["enum"]
+    assert WIRE_SCHEMA["properties"]["intent"]["enum"] == [i.value for i in Intent]
+    assert REASON_WIRE_SCHEMA["required"] == list(ReasonAnswer.model_fields)
+    assert REASON_WIRE_SCHEMA["additionalProperties"] is False
+    assert REASON_WIRE_SCHEMA["properties"]["reading"]["enum"] == [r.value for r in ReasonReading]

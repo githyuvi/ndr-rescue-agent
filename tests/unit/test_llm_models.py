@@ -6,7 +6,9 @@ from decimal import Decimal
 
 import pytest
 
+from app.core.errors import ConfigError
 from app.llm.client import ModelSpec
+from app.llm.prompts.base import prompt_text
 from app.llm.registry import MODELS
 from app.llm.types import CostRange, Usage
 
@@ -21,12 +23,19 @@ def test_every_feature_is_there(spec):
     for part in (spec.pricing, spec.limits):
         assert part.source.startswith("https://") and date.fromisoformat(part.checked)
     assert spec.retry.attempts >= 1 and spec.retry.call_timeout_s > spec.retry.min_budget_s
-    assert spec.prompt.system and spec.prompt.version
+    prompts = (spec.prompt, spec.reason_prompt)
+    assert all(p.system and p.version for p in prompts)
+    assert len({p.version for p in prompts}) == len({p.system for p in prompts}) == len(prompts)
 
 
 def test_a_model_cannot_be_half_integrated():
     with pytest.raises(TypeError):
         ModelSpec(id="x", provider="y")
+
+
+def test_a_missing_prompt_file_stops_the_start(tmp_path):
+    with pytest.raises(ConfigError, match="prompt file absent.md is missing"):
+        prompt_text(str(tmp_path / "absent.py"))
 
 
 FLASH = MODELS["deepseek-flash"].pricing

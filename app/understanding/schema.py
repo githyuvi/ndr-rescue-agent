@@ -1,4 +1,4 @@
-"""The gateway contract and the wire schema sent to the model (LLD 06 §1.4, §1.5 and §3.7).
+"""The gateway contract and the wire schemas sent to the model (LLD 06 §1.4, §1.5 and §3.7).
 
 The LLM output is data, never a command (I7): the schema has no free-text field, and everything the
 model returns is validated here before any code acts on it.
@@ -9,13 +9,15 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, InstanceOf, StrictFloat, StrictInt, model_validator
 
-from app.core.enums import Language, Slot
+from app.core.enums import Language, ReasonReading, Slot
 from app.domain.dates import CalendarDay, DayExpr, RelativeDay, Weekday, WeekdayDay
 from app.understanding.masker import MaskedText
 
 MAX_RECENT_TURNS = 4
 # Offsets outside 0..3 are passed on, so that resolve_day can answer "past" or "beyond the window".
 MIN_OFFSET_DAYS, MAX_OFFSET_DAYS = -7, 14
+# A wrong reading tells the customer something false; UNKNOWN only asks one more question (SD-59).
+MIN_REASON_CONFIDENCE = 0.6
 
 
 class Intent(StrEnum):
@@ -30,6 +32,9 @@ class Intent(StrEnum):
     DISCOUNT_OR_REFUND = "discount_or_refund"
     CHANGE_BOOKING = "change_booking"
     CALLBACK_REQUEST = "callback_request"  # SD-34: "call me instead". Goes to the desk, not an opt-out.
+    WRONG_NUMBER = "wrong_number"  # SD-62: we reached somebody else
+    ASK_WHY = "ask_why"  # SD-62: "why was it not delivered?"
+    OTHER_REQUEST = "other_request"  # SD-60: about this delivery, and nothing the agent can do
     OFF_TOPIC = "off_topic"
     ABUSE = "abuse"
     STOP = "stop"
@@ -61,8 +66,15 @@ class UnderstandInput(_Frozen):
     )
     flow: Literal["reschedule", "prepaid", "refusal", "cancel", "generic"]
     state: Literal["OPENED", "REMINDED", "COLLECTING", "CONFIRMING", "CLOSED"]
-    expecting: tuple[Literal["day", "slot", "acceptance", "reason", "yes_no"], ...] = ()
+    expecting: tuple[Literal["day", "slot", "acceptance", "reason", "yes_no", "whose_order"], ...] = ()
     language_hint: Language | None = None
+
+
+class ReasonInput(_Frozen):
+    """An unfamiliar reason code and the courier remark, for ``LlmGateway.read_reason`` (SD-58)."""
+
+    code: InstanceOf[MaskedText]
+    remark: InstanceOf[MaskedText] | None = None
 
 
 # -------------------------------------------------------------------------------------------- output
@@ -140,11 +152,26 @@ class Understanding(_Frozen):
         )
 
 
+class ReasonAnswer(_Frozen):
+    """What an unfamiliar reason means. It is also the flat object the model returns."""
+
+    reading: ReasonReading
+    confidence: StrictFloat = Field(ge=0, le=1)
+
+    @classmethod
+    def from_wire(cls, data: Any) -> Self:
+        """Raises ValueError on anything that does not fit. A guess is read as UNKNOWN."""
+        answer = cls.model_validate(data)
+        if answer.confidence < MIN_REASON_CONFIDENCE:
+            return answer.model_copy(update={"reading": ReasonReading.UNKNOWN})
+        return answer
+
+
 class GatewayError(_Frozen):
     kind: Literal["timeout", "transient", "invalid_output", "refused", "misconfigured", "deadline"]
 
 
-# ---------------------------------------------------------------------------------------- wire schema
+# --------------------------------------------------------------------------------------- wire schemas
 
 
 def _nullable(kind: str, values: list[str] | None = None) -> dict[str, Any]:
@@ -152,6 +179,15 @@ def _nullable(kind: str, values: list[str] | None = None) -> dict[str, Any]:
     if values is not None:
         schema["enum"] = [*values, None]
     return schema
+
+
+def _object(properties: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(properties),
+        "properties": properties,
+    }
 
 
 def _build_wire_schema() -> dict[str, Any]:
@@ -168,12 +204,13 @@ def _build_wire_schema() -> dict[str, Any]:
         "refusal_reason": _nullable("string", [v.value for v in RefusalReason]),
         "confidence": {"type": "number"},
     }
-    return {
-        "type": "object",
-        "additionalProperties": False,
-        "required": list(properties),
-        "properties": properties,
-    }
+    return _object(properties)
 
 
 WIRE_SCHEMA: dict[str, Any] = _build_wire_schema()
+REASON_WIRE_SCHEMA: dict[str, Any] = _object(
+    {
+        "reading": {"type": "string", "enum": [v.value for v in ReasonReading]},
+        "confidence": {"type": "number"},
+    }
+)

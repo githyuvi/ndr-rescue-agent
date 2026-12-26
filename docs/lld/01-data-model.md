@@ -62,7 +62,7 @@ CREATE TABLE customer_contact (
   phone_hash          bytea NOT NULL,
   phone_enc           bytea NOT NULL,
   name_enc            bytea NOT NULL,
-  preferred_language  text CHECK (preferred_language IN ('en','hi','ta')),
+  preferred_language  text,                         -- as the TMS sent it, any text; read at first contact (SD-58)
   opted_out           boolean NOT NULL DEFAULT false,      -- suppression list, per contact (Q8)
   opted_out_at        timestamptz,
   created_at          timestamptz NOT NULL DEFAULT now(),
@@ -83,7 +83,7 @@ CREATE TABLE ndr_event (
   ndr_seq                 bigint NOT NULL,          -- numeric suffix of ndr_id (03 §3.2)
   awb                     text NOT NULL,
   brand                   text NOT NULL,
-  reason_code             text NOT NULL,
+  reason_code             text NOT NULL,            -- as the TMS sent it, any text (SD-58)
   courier_remark          text,
   attempt_no              int NOT NULL,
   attempted_at            timestamptz NOT NULL,
@@ -95,7 +95,8 @@ CREATE TABLE ndr_event (
   first_contact_deadline  timestamptz NOT NULL,     -- attempted_at + 30 min
   is_new                  boolean NOT NULL,         -- first seen after the baseline sweep (T14, SD-06)
   tms_status              text NOT NULL CHECK (tms_status IN ('open','closed')),
-  handled_by_us           boolean NOT NULL DEFAULT false,   -- SD-10; also set when we close its conversation (SD-55)
+  handled_by_us           boolean NOT NULL DEFAULT false,   -- SD-10; also set when we close its conversation
+                                                    -- (SD-55); false again when that is reopened (SD-63)
   first_seen_at           timestamptz NOT NULL DEFAULT now(),
   last_seen_open_at       timestamptz,              -- set whenever a feed page shows it open
   closed_seen_at          timestamptz,
@@ -116,6 +117,8 @@ CREATE TABLE conversation (
   ndr_id                 text NOT NULL,
   channel                text NOT NULL,             -- 'webchat' | 'eval' | later providers (09 §1)
   flow                   text NOT NULL,
+  understood_reason      text,                      -- ReasonReading: what the LLM made of a reason code that is
+                                                    -- not one of ours (SD-58); null when the code is known
   state                  text NOT NULL,
   mode                   text NOT NULL DEFAULT 'agent' CHECK (mode IN ('agent','human')),
   assigned_to            bigint REFERENCES ops_user(id),
@@ -125,7 +128,7 @@ CREATE TABLE conversation (
   lease_token            bigint NOT NULL DEFAULT 0, -- fencing token, +1 on every acquire
   lease_until            timestamptz,
   draft_enc              bytea,                     -- json Draft (05 §1.3): may hold address PII
-  tries                  jsonb NOT NULL DEFAULT '{}',   -- {question_key: count} (SD-22)
+  tries                  jsonb NOT NULL DEFAULT '{}',   -- {question_key: count} (SD-22), and off_topic (SD-61)
   declined               text[] NOT NULL DEFAULT '{}',  -- fixes the customer declined (fallbacks)
   stop_plan              jsonb,                     -- 05 §3.6
   outcome                text,
@@ -371,6 +374,7 @@ class Sealed(BaseModel, frozen=True):
 
 class ConversationRow(BaseModel, frozen=True):
     id: str; tenant_ref: str; ndr_id: str; channel: ChannelName; flow: Flow; state: State
+    understood_reason: ReasonReading | None
     mode: Mode; assigned_to: int | None; language: Language | None; version: int
     lease_token: int; draft: Sealed | None; tries: dict[str, int]; declined: tuple[str, ...]
     stop_plan: StopPlan | None; outcome: Outcome | None; outcome_reason: str | None
@@ -395,7 +399,7 @@ MaskedDetails = dict[str, DetailValue]
 
 `TimelineType` in `app/core/enums.py`:
 
-`NDR_INGESTED, NDR_CLOSED_IN_TMS, CONVERSATION_OPENED, CONVERSATION_RESUMED, CONVERSATION_CLOSED, MESSAGE_IN, MESSAGE_OUT, MESSAGE_DELIVERY, MESSAGE_BLOCKED, LLM_CALL, INTENT, VALIDATION_FAILED, CONFIRM_REQUESTED, CONFIRMED, WRITE_REQUESTED, WRITE_REFUSED, WRITE_ATTEMPT, WRITE_CONFIRMED, WRITE_REPLAYED, WRITE_REJECTED, WRITE_RECONCILED, WRITE_FAILED, REMINDER_SENT, HANDED_OVER, TAKEOVER, HANDBACK, OPTED_OUT, ABUSE_FLAGGED, GUARDRAIL_TRIPPED, OPS_RESOLVED`
+`NDR_INGESTED, NDR_CLOSED_IN_TMS, CONVERSATION_OPENED, CONVERSATION_RESUMED, CONVERSATION_CLOSED, MESSAGE_IN, MESSAGE_OUT, MESSAGE_DELIVERY, MESSAGE_BLOCKED, LLM_CALL, INTENT, REASON_READ, VALIDATION_FAILED, CONFIRM_REQUESTED, CONFIRMED, WRITE_REQUESTED, WRITE_REFUSED, WRITE_ATTEMPT, WRITE_CONFIRMED, WRITE_REPLAYED, WRITE_REJECTED, WRITE_RECONCILED, WRITE_FAILED, REMINDER_SENT, HANDED_OVER, TAKEOVER, HANDBACK, OPTED_OUT, ABUSE_FLAGGED, GUARDRAIL_TRIPPED, OPS_RESOLVED`
 
 `AlertKind` in the same file, shown on the console:
 
@@ -433,11 +437,13 @@ class ConversationRepo:                                  # repos/conversations.p
     async def set_first_contact_at(self, tx, conversation_id: str, at: datetime) -> bool: ...   # first time only
     # reads:
     async def list_page(self, tx, f: ConversationFilter, ...) -> ...: ...    # console list (10 §3.4)
+        """The reason_code filter finds the TMS value as sent, one of our codes in another spelling
+        (07 §3.5), and what the code was understood as."""
     async def list_for_contact(self, tx, tenant_ref: str, phone_hash: bytes) -> list[ConversationRow]: ...
 
 class ContactRepo:                                       # repos/contacts.py
     async def upsert(self, tx, tenant_ref: str, phone: str, name: str,
-                     preferred_language: str | None) -> ContactRow: ...
+                     preferred_language: str | None) -> ContactRow: ...   # none given: the known one stays
     async def get(self, tx, contact_id: str) -> ContactRow: ...
     async def set_opted_out(self, tx, contact_id: str) -> bool: ...    # True when it changed
     async def get_fresh_opt_out(self, tx, contact_id: str) -> bool: ...   # the gate's fresh read (I3)
@@ -462,7 +468,7 @@ class MessageRepo:                                       # repos/messages.py
 
 class ShipmentRepo:  ensure, get, lock (FOR UPDATE, 08 §3.1), set_status          # repos/shipments.py
 class NdrRepo:       upsert, get, get_many, existing_ids, touch_open, count_open, mark_closed,
-                     set_handled_by_us, sweep_candidates                           # 03 §3.6–§3.8
+                     set_handled_by_us(…, handled=True), sweep_candidates          # 03 §3.6–§3.8
 class WriteRepo:     # repos/write.py, imported only by app.writeback (I5); 08 §2
 class JobRepo:       # repos/jobs.py; 04 §2
 class OutboundRepo:  context(tx, conversation_id, *, lock=False) -> SendContext; lock_message; anything_exchanged   # 09 §3.3
@@ -557,9 +563,9 @@ The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only wh
 - Without `--apply` it is a **dry run**: every transaction is rolled back, so the printed counts show exactly what would change and nothing changes.
 - A conversation is **stale** when it was resolved or last updated before the date. A stale conversation is **skipped as busy** while a turn holds its lease or a write on our own key is still `pending` or `sent`, because its payload would otherwise be masked before the TMS got it. The busy count is reported.
 - Work is done in batches of 1,000 rows, one transaction a batch, in id order:
-  1. **Conversations.** Messages are masked with the PII masker (06 §3.4), told the contact's name, phone and the NDR and draft address. A conversation about an address (address flow, an address write, or an address in the draft) loses **all** its message text, replaced by `[purged]`, because free address text cannot be masked reliably. Address write payloads are re-sealed with each field replaced by `[address]`, `[landmark]`, `[city]` or `[pincode]`. The draft is cleared.
+  1. **Conversations.** Messages are masked with the PII masker (06 §3.4), told the contact's name, phone, the NDR and draft address, and the address as the general opener shows it (SD-59). The template values in `content.params` are dropped from every message, because they repeat what the text says. A conversation about an address (address flow, an address write, or an address in the draft) loses **all** its message text, replaced by `[purged]`, because free address text cannot be masked reliably. Address write payloads are re-sealed with each field replaced by `[address]`, `[landmark]`, `[city]` or `[pincode]`. The draft is cleared.
   2. **Messages from unknown senders** (no conversation) older than the date: text replaced by `[purged]`.
-  3. **NDRs** whose conversations are all stale, or which have none and were last seen before the date: the address is re-sealed with placeholders, and the courier remark is masked.
+  3. **NDRs** whose conversations are all stale, or which have none and were last seen before the date: the address is re-sealed with placeholders, and the courier remark is masked. So is the reason code, unless it is one of ours (`known_reason`, 07 §3.5), because the TMS accepts any text there.
   4. **Contacts** created before the date whose NDRs are all stale: name and phone re-sealed as `[purged]`. The phone hash and the opt-out flag stay, so a purged opted-out contact is still suppressed.
 - Kept: the timeline, outcomes, cost records, phone hashes and opt-outs. Running it twice changes nothing the second time: placeholders from an earlier run are recognised and skipped.
 - An unreadable ciphertext (`CryptoError`, for example a wrong key) stops the run, and the batch in hand is rolled back.
@@ -596,5 +602,6 @@ The rank is `queued 0 < sent 1 < delivered 2 < read 3`. `failed` applies only wh
 - Lease: acquire twice gives `None` the second time; acquire after expiry increments the token; `commit_fenced` with an old token raises `FencingLost`; a takeover (`set_mode`) between acquire and commit is preserved after the commit.
 - Timeline trigger rejects `UPDATE` and `DELETE`.
 - `pg_notify` inside a rolled-back transaction is never received by a listener.
-- Purge: after `purge-raw-pii`, no `text` and no `*_enc` column of an affected row contains a PII canary value, timeline rows are unchanged, and a purged opted-out contact is still blocked by the gate.
+- Purge: after `purge-raw-pii`, no message `text` or `content`, reason code, courier remark or `*_enc` column of an affected row contains a PII canary value, our own reason codes are unchanged, timeline rows are unchanged, and a purged opted-out contact is still blocked by the gate.
 - Migrations: apply from empty, then re-run, which must do nothing.
+- Any text as preferred language is kept, and an empty one replaces nothing. The reason filter finds the raw value, another spelling and the understood reason.

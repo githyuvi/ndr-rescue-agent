@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { actionPayload, conversationQuery, metricsQuery, permissions } from "../console/logic";
 import { coalesce } from "./coalesce";
-import { addDays, formatDuration, formatFraction, formatRupees, formatUsd, humanise, isoDay } from "./format";
+import {
+  addDays, formatDuration, formatFraction, formatRupees, formatUsd, humanise, isoDay, reasonName, reasonReading, shorten,
+} from "./format";
 
 const desk = { id: 1, username: "d", role: "desk" as const };
 const lead = { id: 2, username: "l", role: "ops_lead" as const };
@@ -53,6 +55,37 @@ describe("format", () => {
     expect(humanise("CUSTOMER_REFUSED")).toBe("Customer refused");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(isoDay(new Date("2026-12-24T20:00:00Z"))).toBe("2026-12-25"); // India time
+  });
+});
+
+describe("reason codes, which can be any text (SD-58)", () => {
+  it("humanises any string", () => {
+    expect(humanise("off_topic_closed")).toBe("Off topic closed");
+    expect(humanise("  LOST__in.transit\n")).toBe("Lost in transit");
+    expect(humanise("")).toBe("");
+    expect(humanise("___")).toBe("___");
+    expect(humanise("🚚_LATE")).toBe("🚚 late");
+    expect(humanise("ग्राहक_नहीं मिला")).toBe("ग्राहक नहीं मिला");
+    expect(humanise("X".repeat(5000))).toHaveLength(5000);
+  });
+
+  it("shows our own codes as words and leaves every other text alone", () => {
+    expect(reasonName("ADDRESS_ISSUE")).toBe("Address issue");
+    expect(reasonName("CNR_lvl2")).toBe("CNR_lvl2");
+    expect(reasonName(" ")).toBe("(no code)");
+  });
+
+  it("says what the agent made of the code", () => {
+    expect(reasonReading(null)).toBe("");
+    expect(reasonReading("CUSTOMER_NOT_REACHABLE")).toBe("read as customer not reachable");
+    expect(reasonReading("UNKNOWN")).toBe("not understood");
+    expect(reasonReading("NOT_FIXABLE")).toBe("customer can't fix it");
+  });
+
+  it("shortens without cutting a character in half", () => {
+    expect(shorten("abc", 3)).toBe("abc");
+    expect(shorten("abcd", 3)).toBe("ab…");
+    expect(shorten("🚚🚚🚚🚚", 3)).toBe("🚚🚚…");
   });
 });
 

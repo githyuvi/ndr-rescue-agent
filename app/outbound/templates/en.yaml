@@ -22,6 +22,8 @@ words:
     address: Correct the delivery address
     prepaid: Switch to online payment
     cancel: Cancel the order
+  payment: {cod: cash on delivery, prepaid: online payment}
+  items: {more: "+{count} more"}
 templates:
   opener.CUSTOMER_NOT_REACHABLE: "{greeting} This is Dellivery, delivering your {item} from {brand}. Our courier could not reach you. Which day and time should we try again: morning, afternoon or evening?"
   opener.FUTURE_DELIVERY_REQUESTED: "{greeting} This is Dellivery, delivering your {item} from {brand}. A later delivery was requested. Which day and time suits you: morning, afternoon or evening?"
@@ -29,6 +31,7 @@ templates:
   opener.COD_NOT_READY: "{greeting} This is Dellivery, delivering your {item} from {brand}. The delivery could not be completed because the cash was not ready. Would you like to switch to online payment? The payment link comes from Dellivery."
   opener.CUSTOMER_REFUSED: "{greeting} This is Dellivery, delivering your {item} from {brand}. Our courier reported that the order was not accepted. Could you tell us why?"
   opener.reschedule: "{greeting} This is Dellivery, delivering your {item} from {brand}. We could not complete the delivery. Which day and time should we try again: morning, afternoon or evening?"
+  opener.general: "{greeting} This is Dellivery. Your order from {brand} could not be delivered.\nOrder: {awb}\nItems: {items}\nAddress: {address}\nPayment: {payment}\nIs this your order, and are these details correct?"
   reminder: "{greeting} This is Dellivery again. We have not heard from you about your {item} from {brand}. Please reply here to tell us what you would like."
   ask_day: "Which day should we try again? You can choose today or one of the next 3 days, except Sunday."
   ask_slot: "Which time suits you: morning, afternoon or evening?"
@@ -40,6 +43,9 @@ templates:
   offer_address: "We can correct the delivery address. Please send the house or flat number and street, a nearby landmark, and the 6-digit pincode."
   ask_refusal_reason: "Could you tell us why you did not accept the order?"
   refusal_options: "What would you like us to do?\n{options}"
+  ask_order: "Is this your order, and are the details correct?"
+  ask_what_wrong: "Which part is not right: the address, the payment, or is it not your order?"
+  ask_whose: "Did we reach a wrong number, or is the number right but you did not place this order?"
   bad_pincode: "{pincode_reason} Please send the 6-digit pincode."
   pincode_not_serviceable: "We can't deliver to that pincode. Please send a different pincode."
   pincode_check_retry: "We couldn't check that pincode just now. Please send it again."
@@ -54,11 +60,14 @@ templates:
   write_pending_notice: "We are still confirming your request. It is not confirmed yet."
   decline_discount: "Sorry, we can't offer a discount or a refund."
   steer_back: "I can only help with this delivery."
+  no_clear_reason: "Sorry, we don't have a clear reason why the order was not delivered."
   clarify: "Sorry, I didn't understand that."
   ask_text_only: "Please reply with a text message. I can't read photos, audio or stickers."
   stop_confirm: "Done. We will not send you any more messages."
   abuse_close: "I am ending this chat. If you need help with your delivery, contact {ops_contact}."
+  off_topic_close: "I can only help with this delivery, so I am closing this chat now. If you need help with the delivery, please contact {ops_contact}."
   handover_notice: "I have passed this to our team. A team member will contact you. You can also reach us at {ops_contact}."
+  wrong_number_notice: "Thank you for telling us, and sorry for the trouble. Our team has been told. You can ignore this chat."
   booking_stands: "What was confirmed earlier stays as it is. It can't be changed in this chat. For help, contact {ops_contact}."
   rto_override: "Your order is being returned to the seller; for help contact {ops_contact}."
   fallback_safe: "Sorry, something went wrong on our side. Please send your reply again."

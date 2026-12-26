@@ -19,7 +19,7 @@ class ConversationFilter:
 
     state: State | None = None
     outcome: Outcome | None = None
-    reason_code: str | None = None
+    reason_code: str | None = None  # the TMS value, or the reason it was understood as
     brand: str | None = None
     language: str | None = None
     mode: Mode | None = None
@@ -193,12 +193,18 @@ class ConversationRepo:
             ("c.needs_ops", where.needs_ops),
             ("c.assigned_to", where.assigned_to),
             ("c.channel", where.channel),
-            ("n.reason_code", where.reason_code),
             ("n.brand", where.brand),
             ("n.is_new", where.is_new),
         ):
             if value is not None:
                 add(column + " = {}", value)
+        if where.reason_code is not None:
+            # as the TMS sent it, one of our codes in another spelling, or what the code was read as (SD-58)
+            spelled = r"upper(trim(both '_' from regexp_replace(n.reason_code, '[\s_-]+', '_', 'g')))"
+            add(
+                "(n.reason_code = {0} OR c.understood_reason = {0} OR " + spelled + " = {0})",
+                where.reason_code,
+            )
         if where.q is not None:
             add("(n.awb = {0} OR n.ndr_id = {0})", where.q)
         if after is not None:

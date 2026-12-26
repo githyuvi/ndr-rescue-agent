@@ -18,7 +18,9 @@ from app.api.sse import EventStream, SseHubs, stream_router
 from app.config import Settings
 from app.core.clock import IST
 from app.core.crypto import Crypto
+from app.core.enums import Outcome
 from app.core.errors import AppError
+from app.db.repos.metrics import RESCUED, RESOLVED
 
 KEY = SecretStr("A" * 43 + "=")
 
@@ -346,6 +348,12 @@ async def test_a_bad_range_is_a_400(clock) -> None:
             response = await http.get(f"/api/metrics{query}")
             assert response.status_code == 400
             assert response.json()["error"]["code"] == "BAD_RANGE"
+
+
+def test_an_off_topic_close_is_a_resolved_outcome() -> None:  # SD-62
+    assert "off_topic_closed" in RESOLVED and "off_topic_closed" not in RESCUED
+    assert _by_outcome([])["off_topic_closed"] == 0
+    assert set(_by_outcome([])) == {outcome.value for outcome in Outcome}
 
 
 def test_handed_over_is_split_by_reason() -> None:

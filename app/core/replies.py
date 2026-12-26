@@ -11,6 +11,8 @@ brand, item and ops_contact come from the compose context and need not be given.
     bad_pincode       pincode_reason: too_short|too_long|leading_zero|not_digits|unknown
     confirm_reattempt, booking_confirmed   date: date, slot: Slot
     confirm_address   address: AddressProposal or an already formatted str
+    opener.general    awb: str; items: sequence of (name, quantity); address: str without the house
+                      number; payment: (payment mode, COD amount or None)
 """
 
 from collections.abc import Mapping

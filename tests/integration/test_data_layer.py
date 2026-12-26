@@ -20,6 +20,7 @@ from app.core.enums import (
     Flow,
     JobKind,
     Mode,
+    ReasonReading,
     Source,
     State,
     TimelineType,
@@ -159,7 +160,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002", "0003", "0004"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005"]]
         assert await migrate(first) == []
         assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -189,7 +190,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002, 0003, 0004"
+    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005"
     assert run() == "migrations: up to date"
 
 
@@ -571,6 +572,9 @@ async def test_ingestion_repositories(db):
         later = now() + timedelta(hours=1)
         assert [n.ndr_id for n in await NDRS.sweep_candidates(tx, TENANT, later)] == ["NDR1"]
         await NDRS.set_handled_by_us(tx, TENANT, "NDR1")
+        assert (await NDRS.get(tx, TENANT, "NDR1")).handled_by_us
+        await NDRS.set_handled_by_us(tx, TENANT, "NDR1", False)  # the conversation was opened again
+        assert not (await NDRS.get(tx, TENANT, "NDR1")).handled_by_us
         assert await NDRS.mark_closed(tx, TENANT, "NDR1")
         assert not await NDRS.mark_closed(tx, TENANT, "NDR1")
         await SHIPMENTS.set_status(tx, TENANT, "AWB1", "RTO_CONFIRMED", later)
@@ -619,6 +623,39 @@ async def test_conversation_lists_and_outside_lease_columns(db):
         phone_hash = CRYPTO.phone_hash("9876500001")
         assert [c.id for c in await CONVERSATIONS.list_for_contact(tx, TENANT, phone_hash)] == [conv.id]
         assert await CONVERSATIONS.list_for_contact(tx, "ffffffff", phone_hash) == []
+
+
+@pytest.mark.parametrize(
+    ("raw", "understood", "listed"),
+    [
+        ("ADDRESS_ISSUE", None, {"ADDRESS_ISSUE"}),
+        ("Address issue", None, {"ADDRESS_ISSUE", "Address issue"}),
+        ("BAD_ADDR", ReasonReading.ADDRESS_ISSUE, {"ADDRESS_ISSUE", "BAD_ADDR"}),
+        ("gibberish", ReasonReading.UNKNOWN, {"UNKNOWN", "gibberish"}),
+    ],
+)
+async def test_the_reason_filter_finds_what_the_code_was_read_as(db, raw, understood, listed):
+    conv = await seed_conversation(db)
+    async with db.tx() as tx:
+        await tx.execute("UPDATE ndr_event SET reason_code = $1", raw)
+        lease = await CONVERSATIONS.try_acquire_lease(tx, conv.id, "worker", 60)
+        await CONVERSATIONS.commit_fenced(
+            tx, conv.id, lease, ConversationChanges(understood_reason=understood)
+        )
+        assert (await CONVERSATIONS.get(tx, conv.id)).understood_reason is understood
+        found = set()
+        for value in ("ADDRESS_ISSUE", "COD_NOT_READY", "UNKNOWN", raw):
+            where = ConversationFilter(reason_code=value)
+            if await CONVERSATIONS.list_page(tx, where, after=None, limit=10):
+                found.add(value)
+    assert found == listed
+
+
+async def test_any_preferred_language_is_kept_and_a_missing_one_replaces_nothing(db):
+    async with db.tx() as tx:
+        for given, kept in (("Hindi", "Hindi"), ("", "Hindi"), (None, "Hindi"), ("python", "python")):
+            contact = await CONTACTS.upsert(tx, TENANT, "9876500001", "Asha", given)
+            assert contact.preferred_language == kept
 
 
 async def test_write_lifecycle_and_recovery_query(db):

@@ -8,8 +8,11 @@ keywords: [
   floor, pg, hostel, lines, kunj, ghar number, ghar no, house number, village, mohalla, chowk, salai,
   फ्लैट, फ़्लैट, मकान, घर नंबर, प्लॉट, कमरा, सेक्टर, ब्लॉक, गली, लेन, रोड, मार्ग, नगर, कॉलोनी, विहार,
   अपार्टमेंट, सोसाइटी, निवास, टावर, मोहल्ला, चौक, गाँव, गांव,
-  வீடு, எண், பிளாட், கதவு, தெரு, சாலை, நகர், காலனி, அபார்ட்மெண்ட், அபார்ட்மென்ட், குடியிருப்பு, மாடி, கிராமம்
+  வீடு, வீட்டு எண், கதவு எண், பிளாட் எண், பிளாட், கதவு, தெரு, சாலை, நகர், காலனி, அபார்ட்மெண்ட், அபார்ட்மென்ட், குடியிருப்பு, மாடி, கிராமம்
 ]
+
+# A keyword only in front of a number. Without one it can be a phone number: "தவறான எண்" is "wrong number".
+before_a_number: [எண்]
 
 # Talk that is not part of an address. It is trimmed from both ends of a segment, and a segment
 # without an address keyword or house number that holds one is left out.
