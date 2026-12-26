@@ -1242,12 +1242,12 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Raised four open points (SD-62); the owner accepted three
 - Pointed out that a rule against chats returning from ops would reverse SD-22(c); the owner kept SD-22(c)
 - Proposed where resuming does not fit (SD-63); the owner accepted all three
-- Left four details that came up while building as SD-64 (Proposed)
+- Raised four details that came up while building (SD-64) and recommended keeping them as built; the owner accepted
 - When the model is unsure or down, the general question is asked instead of guessing a reason
 
 ### Human Decisions
 
-- SD-58 to SD-63
+- SD-58 to SD-64
 - SD-22(c) stays: the agent resumes after a late reply; the rule against it was dropped
 
 ### Human Review

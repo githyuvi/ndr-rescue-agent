@@ -249,7 +249,7 @@ with lease (no wait; first_contact job: ConversationBusy → Requeue(1)):
 `read_reason(ctx)` (SD-58), only for a code that `known_reason` (07 §3.5) does not know:
 1. The code and the courier remark are masked like a customer message (§3.4) and go to `gateway.read_reason` (06 §3.5), for at most 12 s.
 2. A blank code with a blank remark is `UNKNOWN` without a call. A `GatewayError` is `UNKNOWN`: first contact does not wait for the model.
-3. `COD_NOT_READY` for an order that is not COD is `UNKNOWN`: no cash was due, so the opener would be false.
+3. `COD_NOT_READY` for an order that is not COD is `UNKNOWN`: no cash was due, so the opener would be false (SD-64).
 
 The commit moves the conversation out of `NEW`, so a second run of the job neither calls the model nor sends anything.
 
@@ -288,7 +288,7 @@ Takeover needs no lease (10 §3.4). If a desk user takes over during steps 3–8
 observe(ctx, msg, deadline):
   if msg has no text, or only whitespace: return Observation(non_text = True, language = conv.language or en)
   rule = rules.check(text, state, flow, conv.language)              # 06 §3.3; see "plain yes" below
-  llm_allowed = flow != ADDRESS                                       # address text never reaches the LLM
+  llm_allowed = flow != ADDRESS                                       # address text never reaches the LLM (SD-05, SD-64)
                 and state not in (NEW, STOPPING)
                 and (state != CLOSED or outcome in rescued_*          # D11: only to spot a change request
                      or can_reopen(ctx))                              # SD-63
@@ -350,7 +350,7 @@ if 'opt_out' not in plan.steps_done:
 lost = any write in plan.awaiting ended rejected or failed
 commit: state CLOSED, outcome opted_out, resolved_at, steps_done = [opt_out],
         needs_ops = 'stop_opt_out_failed' if failed, else 'stop_write_failed' if lost,
-                    else kept if left_with_ops (the parcel is still theirs), else cleared;
+                    else kept if left_with_ops (still theirs, SD-64), else cleared;
         timeline CONVERSATION_CLOSED {outcome: opted_out}
 
 wait: live → return (the stop_plan job runs again in 30 s); eval → needs_ops('stop_unsettled'), return

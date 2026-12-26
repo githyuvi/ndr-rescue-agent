@@ -63,7 +63,7 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 - **A new failure on the same shipment** is a separate case (SD-07).
 - **Fallbacks** (SD-22): if the customer declines the main fix, offer the other allowed fixes, with cancellation last. After 3 failed tries on the same question, hand over to ops. If the customer replies after a hand-over, the agent picks up again unless a desk user has taken over. The ops contact comes from brand config.
 - **Unfamiliar reason**: the TMS can send a reason code we don't know. If the code and the courier remark mean the same as a known reason, take that path; if the code is gibberish, use the remark only (SD-58). If neither helps, tell the customer the order is undelivered, show the AWB, items, address (no house number until they confirm the order) and payment mode, ask whether this is their order, and work out what they want (SD-59). If it is not their order, ask whether the number is wrong or they never ordered. If they ask why it was not delivered, say we have no clear reason, never invent one, and offer to reschedule (SD-62).
-- **Off-topic**: steer back to the delivery twice. On the third off-topic message in a row, close politely and offer the ops contact (SD-61). If the customer then writes about the delivery, carry on; otherwise stay silent (SD-63).
+- **Off-topic**: steer back to the delivery twice. On the third off-topic message in a row, close politely and offer the ops contact (SD-61). If the customer then writes about the delivery, carry on; otherwise stay silent (SD-63). While an address is being collected, off-topic messages and a wrong number are not recognised, because nothing goes to the LLM then (SD-05); that chat goes to ops after 3 failed tries (SD-64).
 - **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
 - **STOP**: call the opt-out endpoint and never message the customer again. If a booking the customer confirmed is still being made, it is sent first (SD-46). A STOP on another shipment of the same customer is recorded in the TMS too, with no second confirmation (SD-43).
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
@@ -144,7 +144,7 @@ In scope is what the agent can handle itself. Everything else goes to ops.
 
 | Out of scope: goes to ops | Decision |
 |---|---|
-| A reason the customer can't fix, such as a damaged or lost parcel. The agent does not message the customer, and the chat stays with ops | SD-60, SD-63 |
+| A reason the customer can't fix, such as a damaged or lost parcel, bad weather or a vehicle breakdown. The agent does not message the customer, and the chat stays with ops | SD-60, SD-63, SD-64 |
 | The phone number belongs to someone else. Nothing is written to the TMS, and the chat stays with ops | SD-62, SD-63 |
 | No progress: 3 failed tries on the same question | SD-22 |
 | No allowed fix is left | SD-22 |
