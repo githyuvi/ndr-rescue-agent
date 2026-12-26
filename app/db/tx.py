@@ -3,12 +3,20 @@
 Get one from Database.tx(). Leaving the block commits; an exception rolls back.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 
 class Tx:
     def __init__(self, connection: Any) -> None:
         self._connection = connection
+
+    @asynccontextmanager
+    async def savepoint(self) -> AsyncIterator[None]:
+        """An exception undoes only what the block did. The caller's transaction stays usable."""
+        async with self._connection.transaction():
+            yield
 
     async def execute(self, sql: str, *args: Any) -> str:
         return await self._connection.execute(sql, *args)

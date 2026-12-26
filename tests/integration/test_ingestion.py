@@ -224,16 +224,136 @@ async def test_an_id_the_cursor_cannot_see_forces_a_full_sweep(world):
     assert await world.stored(50) is not None
 
 
-async def test_an_id_of_another_pattern_is_skipped_and_alerted(world):
+async def test_an_id_of_another_pattern_is_stored_like_any_other(world):
     world.seed(10)
     poller = world.worker().poller
     await poller.step()
-    world.tenant.add("ODD1", world.fake._now())
+    world.tenant.add("ODD-1", world.fake._now())
     report = await poller.cursor_tick()
-    assert report.pattern_violation
-    assert await world.value("SELECT count(*) FROM ndr_event") == 10
-    assert AlertKind.FEED_ID_PATTERN_CHANGED in await world.alerts()
-    assert not (await world.state())["cursor_trusted"]
+    assert report.new_ndrs == 1 and not report.order_violation
+    [row] = await world.rows("SELECT * FROM ndr_event WHERE awb = 'ODD-1'")
+    assert row["is_new"] and row["ndr_seq"] is None
+    assert await world.value("SELECT count(*) FROM job WHERE kind = 'first_contact' AND priority = 2") == 1
+
+    world.tenant.add("ODD-2", world.fake._now())
+    assert (await poller.cursor_tick()).new_ndrs == 1
+    await world.full_cycle(poller)
+    assert await world.alerts() == set()
+
+
+def spoil(world, number: int, **changes) -> dict:
+    """A feed record as the TMS might send it. A value of None removes the field."""
+    record = world.tenant.ndrs[awb(number)]
+    for name, value in changes.items():
+        holder = record["customer"] if name in ("phone", "name", "preferred_language") else record
+        if value is None:
+            del holder[name]
+        else:
+            holder[name] = value
+    return record
+
+
+async def test_a_page_of_odd_records_stores_the_usable_and_parks_the_rest(world, caplog):
+    world.seed(9)
+    spoil(world, 100, reason_code="CUSTOMER_UNAVAILABLE", preferred_language="Klingon")
+    spoil(world, 101, reason_code="9000000000 at home?")
+    spoil(world, 102, reason_code=None)
+    spoil(world, 103, phone=None)
+    spoil(world, 104, phone="12345")
+    spoil(world, 105, ndr_id=None)
+    spoil(world, 106, attempt_no=2**40)  # fits the model, not the column
+    spoil(world, 107, brand="nul \x00")
+    worker = world.worker()
+    await worker.poller.step()
+
+    stored = await world.rows("SELECT ndr_id, reason_code FROM ndr_event ORDER BY ndr_id")
+    assert [(r["ndr_id"], r["reason_code"]) for r in stored] == [
+        ("NDR" + awb(100), "CUSTOMER_UNAVAILABLE"),
+        ("NDR" + awb(101), "9000000000 at home?"),
+        ("NDR" + awb(102), ""),
+        ("NDR" + awb(108), "CUSTOMER_NOT_REACHABLE"),
+    ]
+    told = await world.rows("SELECT details->>'reason_code' AS code FROM timeline_event ORDER BY ndr_id")
+    assert [r["code"] for r in told] == ["UNKNOWN"] * 3 + ["CUSTOMER_NOT_REACHABLE"]
+    parked = await world.rows("SELECT * FROM feed_item_parked ORDER BY ndr_id NULLS LAST")
+    assert [(r["ndr_id"], r["reason"]) for r in parked] == [
+        ("NDR" + awb(103), "customer.phone"),
+        ("NDR" + awb(104), "customer.phone"),
+        ("NDR" + awb(106), "store_failed"),
+        ("NDR" + awb(107), "text"),
+        (None, "ndr_id"),
+    ]
+    # nothing of a refused record is left behind
+    assert await world.value("SELECT count(*) FROM shipment") == 4
+    assert await world.value("SELECT count(*) FROM conversation") == 4
+    [alert] = await world.rows("SELECT * FROM alert WHERE cleared_at IS NULL")
+    ids = ["NDR" + awb(n) for n in (103, 104, 106, 107)]
+    assert alert["kind"] == AlertKind.FEED_ITEMS_PARKED
+    assert alert["detail"] == {"count": 5, "ndr_ids": ids}
+    assert "12345" not in caplog.text
+
+
+async def test_the_same_bad_records_again_are_no_new_event_and_no_mismatch(world):
+    world.seed(5)
+    spoil(world, 102, phone="12345")
+    spoil(world, 103, ndr_id=None)
+    first = world.worker().poller
+    await first.step()
+    await first.close()
+    since = await world.value("SELECT raised_at FROM alert")
+
+    poller = world.worker().poller  # a restart remembers nothing in memory
+    for _ in range(3):
+        await world.clock.sleep(60)
+        report = await poller.cursor_tick()
+        assert (report.new_ndrs, report.order_violation, report.count_mismatch) == (0, False, False)
+    assert await world.value("SELECT count(*) FROM feed_item_parked") == 2
+    assert await world.value("SELECT raised_at FROM alert") == since
+    assert await world.alerts() == {AlertKind.FEED_ITEMS_PARKED}
+
+
+async def test_a_parked_record_is_stored_once_it_is_repaired(world):
+    world.seed(3)
+    spoil(world, 101, phone="12345")
+    worker = world.worker()
+    await worker.poller.step()
+    assert await world.stored(101) is None
+
+    spoil(world, 101, phone="9000000001")
+    await world.clock.sleep(60)
+    await worker.poller.cursor_tick()
+    assert (await world.stored(101))["is_new"]
+    assert await world.value("SELECT count(*) FROM feed_item_parked") == 0
+    assert await world.alerts() == set()
+    while await worker.runner.run_one():
+        pass
+    assert await world.value("SELECT count(*) FROM message WHERE kind = 'opener'") == 3
+
+
+async def test_the_alert_ends_when_the_bad_record_has_left_the_feed(world):
+    world.seed(3)
+    spoil(world, 101, phone="12345")
+    poller = world.worker().poller
+    await poller.step()
+    world.close_in_tms(101)
+    await world.full_cycle(poller)
+    assert await world.alerts() == {AlertKind.FEED_ITEMS_PARKED}
+    await world.clock.sleep(46 * 60)
+    await world.full_cycle(poller)
+    assert await world.alerts() == set()
+
+
+async def test_a_stored_ndr_that_turns_bad_stays_open(world):
+    world.seed(3)
+    poller = world.worker().poller
+    await poller.step()
+    spoil(world, 101, phone="12345")
+    spoil(world, 102, attempt_no="two")
+    await world.clock.sleep(60)
+    world.close_in_tms(100)
+    await world.full_cycle(poller)
+    assert [(await world.stored(n))["tms_status"] for n in (100, 101, 102)] == ["closed", "open", "open"]
+    assert await world.value("SELECT count(*) FROM feed_item_parked") == 0
 
 
 async def test_closure_is_confirmed_by_lookup_and_a_moved_ndr_stays_open(world):

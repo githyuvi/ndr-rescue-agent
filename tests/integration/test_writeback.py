@@ -78,7 +78,6 @@ class World:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=f"NDR{i}",
-                    ndr_seq=i,
                     awb=awb,
                     brand="Plum",
                     reason_code="CUSTOMER_NOT_REACHABLE",

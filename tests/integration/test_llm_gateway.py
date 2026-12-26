@@ -50,7 +50,7 @@ async def seed_conversation(db) -> ConversationRef:
         await NdrRepo().upsert(
             tx,
             NewNdr(
-                tenant_ref=TENANT, ndr_id="NDR1", ndr_seq=1, awb="AWB1", brand="BrandA",
+                tenant_ref=TENANT, ndr_id="NDR1", awb="AWB1", brand="BrandA",
                 reason_code="FUTURE_DELIVERY_REQUESTED", attempt_no=1, attempted_at=clock.now(),
                 payment_mode="COD", cod_amount=Decimal("499.00"), contact_id=contact.id,
                 address=Sealed.model_validate(CRYPTO.seal("{}")), items=[],

@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–13 built. **Next:** open items below. **Branch:** `feat/phase-13-llm-modules` (00–12 merged to `main`; 13 in PR #11).
+**Updated:** 2026-12-27. **Phase:** 00–13 built and merged to `main`; 14 approved, step 1 of 4 built. **Next:** phase 14 step 2.
 
 ## Done
 | Phase | Delivered |
@@ -19,11 +19,12 @@
 | 11 | React frontend served by the web process |
 | 12 | Eval harness (`eval_harness/`), fault soak, PII canary, `purge-raw-pii`, CI workflow |
 | 13 | Per-model modules in `app/llm/`, USD cost ranges, migration `0002` |
+| 14, step 1 | Feed records read and stored one by one, unusable ones parked with an alert, migration `0006` |
 
 Results are in each phase file.
 
-## Test results (2026-12-24)
-`scripts/test-unit.sh`: 2967 passed, 21 frontend tests, 8 import contracts kept. `scripts/test-integration.sh`: 140 passed. `scripts/eval-harness.sh`: 299/300 with the stand-in.
+## Test results (2026-12-27)
+`scripts/test-unit.sh`: 13121 passed, 30 frontend tests. `scripts/test-integration.sh`: 209 passed. `scripts/eval-harness.sh` (2026-12-24): 299/300 with the stand-in.
 
 ## Local state
 The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with reminders queued. Starting the server again runs those jobs.
@@ -34,7 +35,8 @@ The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with 
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
 - Not verified: Docker, native-language wording, NDR closure and the sweep cycle live, writes to the live sandbox, Safari.
 - Address parser: weak on unseen phrasing.
-- No phase covers deployment.
+- No phase covers deployment. It is described in `DEPLOYMENT.md`.
+- Ingestion still runs the ID cursor and forward sweep (DEV-033). It stores every usable record, but stays in slow full sweeps when it misses one. Phase 14 step 2 replaces it.
 
 ## Next action
-Review phase 13 ([phase file](phases/phase-13-llm-modules.md)), then merge PR #11.
+Build phase 14 step 2 ([phase file](phases/phase-14-ingestion-redesign.md), design in LLD 03).

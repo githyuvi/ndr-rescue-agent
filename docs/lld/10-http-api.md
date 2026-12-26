@@ -285,7 +285,7 @@ eval_start(req):
         item is None → 404 NDR_NOT_FOUND; item.status == 'closed' → 409 NDR_CLOSED
   store, in one transaction:
       contact upsert (a phone that cannot be normalised → 404 NDR_NOT_FOUND), shipment, ndr_event
-      (ndr_seq = the trailing digits of the id; is_new = attempted within the last 30 min, because eval has
+      (is_new = attempted within the last 30 min, because eval has
       no baseline); timeline NDR_INGESTED {attempt_no, reason_code} the first time
       the active conversation for (tenant, ndr_id), or a new one (channel eval, flow = initial_flow)
       an active conversation on another channel → 409 CONVERSATION_BUSY (the hooks never take over a customer chat)
@@ -337,7 +337,7 @@ React 19 with React Router 7, built with Vite and type-checked with TypeScript; 
 | `/chat/threads` | WhatsApp-style chat list: brand, item, last message, time, unread badge | `GET /api/chat/threads`, `/api/chat/stream` |
 | `/chat/threads/:id` | Thread: our messages and the customer's, a composer at the bottom. The customer's own messages show as sending, with a retry on failure that reuses the same `client_message_id` (`chat/outbox.ts`). The thread is fetched again, all pages, on each event; the header comes from the thread list. | `GET …/messages`, `POST …/messages`, `POST …/read` |
 | `/console/login` | Ops login | `POST /api/auth/login` |
-| `/console` | Live conversation list with filters and search by exact AWB or NDR id. The mode column shows "Agent", "You", or "User #n" for another user's id. The reason column shows a code of ours in words, and any other code as the TMS sent it, cut to 60 characters, followed by what the agent made of it: "gibberish, read as customer not reachable", "…, not understood" (`UNKNOWN`) or "…, customer can't fix it" (`NOT_FIXABLE`). | `GET /api/conversations`, `/api/stream` |
+| `/console` | Live conversation list with filters and search by exact AWB or NDR id. The mode column shows "Agent", "You", or "User #n" for another user's id. The reason column shows a code of ours in words, and any other code as the TMS sent it, cut to 60 characters, followed by what the agent made of it: "gibberish, read as customer not reachable", "…, not understood" (`UNKNOWN`) or "…, customer can't fix it" (`NOT_FIXABLE`). Active alerts stand above the list; `feed_items_parked` also says how many records and which NDR IDs (SD-65). | `GET /api/conversations`, `/api/alerts`, `/api/stream` |
 | `/console/conversations/:id` | Conversation view: the reason as in the list, with the courier remark under it; messages (blocked ones greyed out, with the reason), details (with the full raw reason code and remark), writes, timeline, takeover, desk reply, desk actions, ops-resolved | detail, timeline, takeover, messages, actions |
 | `/console/metrics` | Metrics with filters and the per-channel breakdown | `GET /api/metrics` |
 | `/console/brands` | Brand config (editable by ops leads) | `GET` and `PUT /api/brands` |

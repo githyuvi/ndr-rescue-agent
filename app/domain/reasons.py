@@ -32,6 +32,12 @@ def known_reason(raw: str) -> ReasonCode | None:
     return _REASONS.get(_key(raw))
 
 
+def reason_label(raw: str) -> str:
+    """For the timeline, which takes codes only. The raw value can be any text, customer data included."""
+    known = known_reason(raw)
+    return known.value if known else "UNKNOWN"
+
+
 def read_language(raw: str | None) -> Language | None:
     """One of our four languages, or None when the value is empty, unknown or gibberish."""
     key = _key(raw or "")

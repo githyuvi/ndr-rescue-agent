@@ -83,7 +83,6 @@ async def seed_ndr(tx, ndr_id="NDR1", awb="AWB1", phone="9876500001", **extra):
     ndr = NewNdr(
         tenant_ref=TENANT,
         ndr_id=ndr_id,
-        ndr_seq=int(ndr_id[3:]),
         awb=awb,
         brand="BrandA",
         reason_code="ADDRESS_ISSUE",
@@ -160,7 +159,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005", "0006"]]
         assert await migrate(first) == []
         assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -168,7 +167,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
             "schema_migrations", "eval_key", "brand_config", "ops_user", "ops_session", "customer_session",
             "customer_contact", "shipment", "ndr_event", "conversation", "message", "write_action",
             "timeline_event", "cost_record", "job", "poll_state", "rate_key", "rate_window",
-            "pincode_cache", "process_heartbeat", "alert",
+            "pincode_cache", "process_heartbeat", "alert", "feed_item_parked",
         }  # fmt: skip
     finally:
         await first.close()
@@ -190,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005"
+    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005, 0006"
     assert run() == "migrations: up to date"
 
 
@@ -733,6 +732,8 @@ async def test_migration_0002_prices_the_calls_already_recorded(make_database, t
     try:
         shutil.copy(first, tmp_path)
         await migrate(connection, tmp_path)
+        # today's code writes the seed row, and it no longer sets this column (0006)
+        await connection.execute("ALTER TABLE ndr_event ALTER COLUMN ndr_seq DROP NOT NULL")
         database = await Database.connect(url)
         try:
             conv = await seed_conversation(database)

@@ -176,6 +176,7 @@ class AlertKind(StrEnum):
     FEED_ORDER_VIOLATION = "feed_order_violation"
     FEED_ID_PATTERN_CHANGED = "feed_id_pattern_changed"
     FEED_COUNT_MISMATCH = "feed_count_mismatch"
+    FEED_ITEMS_PARKED = "feed_items_parked"
     SWEEP_CYCLE_OVERRUN = "sweep_cycle_overrun"
     WORKER_STALE = "worker_stale"
     WRITES_FAILED = "writes_failed"

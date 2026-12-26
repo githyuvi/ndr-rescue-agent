@@ -21,15 +21,16 @@ class KeyRef:
 `extra="ignore"` everywhere, because the docs are thin and new fields must not break us. `hide_input_in_errors=True`, and every customer field (name, phone, line1, pincode, landmark, courier remark, timeline detail) is left out of `repr`.
 
 ```python
-class TmsCustomer(BaseModel):  name: str; phone: str; preferred_language: Literal["en","hi","ta"] | None = None
+class TmsCustomer(BaseModel):  name: str; phone: str; preferred_language: str | None = None   # any text (SD-58)
 class TmsAddress(BaseModel):   line1: str; city: str; pincode: str; landmark: str | None = None
 class TmsItem(BaseModel):      sku: str; name: str; qty: int
 class NdrItem(BaseModel):
-    ndr_id: str; awb: str; brand: str; reason_code: ReasonCode; courier_remark: str | None = None
+    ndr_id: str; awb: str; brand: str; reason_code: str = ""; courier_remark: str | None = None
     attempt_no: int; attempted_at: datetime; payment_mode: str; cod_amount: Decimal | None = None
     customer: TmsCustomer; address: TmsAddress; items: list[TmsItem]
     status: Literal["open", "closed"] | None = None      # sent only for a lookup by awb (§3.6)
-class NdrPage(BaseModel):      data: list[NdrItem]; page: int; per_page: int; total: int; next_page: int | None
+class NdrEnvelope(BaseModel):  data: list[Any]; page: int; per_page: int; total: int; next_page: int | None
+# BadItem, FeedPage: 03 §1. read_item(raw) -> NdrItem | BadItem: §3.8
 class NextAttempt(BaseModel):  date: date; slot: Slot
 class ShipmentEvent(BaseModel): at: datetime; event: str; detail: str | None = None   # detail can hold an address
 class ShipmentSnapshot(BaseModel):          # what a write response carries: no brand, amount or timeline
@@ -131,8 +132,9 @@ class TmsClient:
 
     # reads: retried inside the client (§3.3)
     async def list_ndr(self, status: Literal["open","closed"], page: int, *,
-                       priority: Priority, deadline: Deadline) -> NdrPage: ...
-    async def find_ndr(self, awb: str, *, priority: Priority, deadline: Deadline) -> NdrItem | None: ...
+                       priority: Priority, deadline: Deadline) -> FeedPage: ...
+    async def find_ndr(self, awb: str, *, ndr_id: str | None = None,
+                       priority: Priority, deadline: Deadline) -> NdrItem | None: ...   # §3.8
     async def get_shipment(self, awb: str, *, priority: Priority, deadline: Deadline) -> Shipment: ...
     async def check_pincode(self, pincode: str, *, deadline: Deadline) -> PincodeInfo: ...
         """Raises ValueError unless pincode matches ^[1-9][0-9]{5}$ (07 §3.3); nothing is sent. Always P0."""
@@ -149,7 +151,7 @@ class TmsClient:
     async def create_test_ndr(self, reason_code: ReasonCode, language: str, customer_name: str, *,
                               deadline: Deadline | None = None) -> NdrItem: ...
 
-async def iter_pages(client, status, start_page, *, priority, deadline_per_page_s) -> AsyncIterator[NdrPage]: ...  # §3.6
+async def iter_pages(client, status, start_page, *, priority, deadline_per_page_s) -> AsyncIterator[FeedPage]: ...  # §3.6
 
 class TmsClientFactory:
     def __init__(self, settings: Settings, http: httpx.AsyncClient, db: Database, clock: Clock,
@@ -177,6 +179,7 @@ class TmsUnavailable(TmsError):   ...  # TMS_UNAVAILABLE: 5xx or network failure
 class TmsTransient(TmsError):     ...  # TMS_TRANSIENT: one write attempt hit 5xx or any httpx.RequestError: outcome unknown
 class TmsRateLimited(TmsError):   retry_after_s: float   # TMS_RATE_LIMITED: a 429 on a write
 class TmsDeadline(TmsError):      ...  # TMS_DEADLINE: the limiter or a backoff would pass the deadline; for a write, nothing was sent
+class TmsNoSlot(TmsDeadline):     ...  # TMS_NO_SLOT: the limiter had no slot before the deadline; nothing was sent
 class TmsRejected(TmsError):      http_status: int; tms_code: str   # TMS_REJECTED: 409 or 422, a definite "not applied"
 class TmsAuthError(TmsError):     ...  # TMS_AUTH: 401 or 403, or a key with characters that cannot be sent
 class TmsNotFound(TmsError):      ...  # TMS_NOT_FOUND: 404, or an AWB that fails the path check (§3.3)
@@ -246,7 +249,7 @@ Every request (read or write) first checks that the deadline has not expired, th
 def _read(method, path, cls, deadline, parse):
   attempt = 0
   loop:
-    admit(key, cls, deadline) or raise TmsDeadline         # 5xx and retries count against the window [Arch]
+    admit(key, cls, deadline) or raise TmsNoSlot           # 5xx and retries count against the window [Arch]
     try: resp = await http.request(method, path, headers=auth, timeout=timeout)
     except httpx.RequestError: resp = None                # any network error; the exception is not kept
     if resp and resp.is_success: return parse(resp.json())       # TmsProtocolError on schema failure
@@ -267,7 +270,7 @@ Repeated 429 waits are bounded by the deadline. Every background caller passes a
 ```text
 def _write(path, body, idempotency_key, deadline):
   if not idempotency_key: raise ValueError                  # the TMS would not dedupe
-  admit(key, P0, deadline) or raise TmsDeadline
+  admit(key, P0, deadline) or raise TmsNoSlot
   try resp = POST path, content=canonical_json(body), headers={Authorization, Content-Type, Idempotency-Key}
   except httpx.RequestError:  raise TmsTransient             # the TMS may have applied it
   5xx  -> raise TmsTransient
@@ -299,10 +302,10 @@ The body sent is the same canonical JSON whose hash went into the idempotency ke
 
 ### 3.6 Pagination helper
 
-`list_ndr` asks for `per_page=50`. `find_ndr` sends only `awb=` and returns the item whose `awb` matches, with its own `status`; the TMS ignores a status filter there.
+`list_ndr` asks for `per_page=50`. `find_ndr` sends only `awb=` and returns one NDR (§3.8) with its own `status`; the TMS ignores a status filter there.
 
 ```python
-async def iter_pages(client, status, start_page, *, priority, deadline_per_page_s) -> AsyncIterator[NdrPage]:
+async def iter_pages(client, status, start_page, *, priority, deadline_per_page_s) -> AsyncIterator[FeedPage]:
     page = start_page
     while page is not None:
         p = await client.list_ndr(status, page, priority=priority,
@@ -321,6 +324,15 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 4. Every hour (the first run 24 h after start) the web process runs `sweep_idle`, which drops entries idle for 7 days and limiters no key uses, and deletes expired `eval_key` rows (10 §3.9).
 5. The key is also sealed into `eval_key` at the start call. An eval message with no key in memory reads it back and registers it (DEV-032).
 
+### 3.8 Reading the feed record by record
+
+- `list_ndr` returns a `FeedPage` (03 §1). The envelope stays strict: a body without `data`, `total` or `next_page` is a `TmsProtocolError`. Each record is then parsed on its own, and one that fails becomes a `BadItem` with the path of the bad field, never a value.
+- `NdrItem.reason_code` is `str`: any text, and `""` when it is missing or not text. `preferred_language` is `str | None`; a value that is not text is `None`.
+- `ndr_id` must be a `Code` (01 §1.9) and `awb` one path segment, because they go into the timeline, logs and paths. Text that PostgreSQL cannot store (NUL, half a surrogate pair) makes a record a `BadItem` with the field `text`.
+- `find_ndr(awb, ndr_id=None)`: with an `ndr_id`, exactly that NDR; without one (eval start), the open NDR of the AWB if there is one, else the first. The path of a single record stays strict: an unusable one is a `TmsProtocolError`.
+- `TmsNoSlot(TmsDeadline)`: the limiter had no slot before the deadline, or the key is blocked by a 429. Nothing was sent. Callers that catch `TmsDeadline` need no change; the poller does not count it as a failure.
+- Classes: P1 for the tail poll, P2 for sweep, first load, closed check, catch-up and lookups.
+
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
@@ -328,7 +340,7 @@ The caller decides how far to go (03 §3.3). The helper only follows `next_page`
 | 5xx on a read | Status ≥ 500 | Up to 3 retries with backoff (6–14% of reads failed, all recovered within 3 retries [Obs]). Then `TmsUnavailable`. | Caller-specific: poll tick retried next tick (03), eval start 502 (10), pincode reply asks to resend (05) |
 | 5xx, timeout or dropped connection on a write | Status, or a network exception after the request was sent | `TmsTransient`. Write-back retries **with the same key** (08). | None, if a retry or the reconciliation settles it |
 | 429 | Status 429 | Shared `blocked_until` for every process (own key) or the bucket (grader key). Reads wait in the limiter and continue, up to the deadline. Writes record the block and raise `TmsRateLimited`; write-back decides when to retry (08 §3.2). | Up to 33 s of waiting [Obs] |
-| Deadline would pass while waiting for a slot | Admit loop | `TmsDeadline` | Eval: the honest "confirming" reply (05 §3.11) |
+| Deadline would pass while waiting for a slot | Admit loop | `TmsNoSlot` | Eval: the honest "confirming" reply (05 §3.11) |
 | 409 or 422 | Status | `TmsRejected(code)` | Customer is asked again (08, 05) |
 | 401 or 403 on our own key | Status | `TmsAuthError`. Alert `tms_auth_failed` [LLD]. | Polling and writes stop until the key is fixed |
 | 401 or 403 on a grader key | Status | `TmsAuthError`, mapped to 401 `TMS_KEY_REJECTED` by the eval API (10 §3.9). No alert. | Grader sees the error |

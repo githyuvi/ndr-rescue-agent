@@ -1254,3 +1254,45 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-040: Ingestion redesign: solution review, design, phase 14 plan and its step 1
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Analysis | Design | Documentation | Implementation | Testing
+
+### Human Direction
+
+- Worked out a solution to the problem brief (ACT-038) in a separate AI session and asked for subagents to analyse it
+- Rejected two simplifications proposed by the AI: the TMS is the source of truth, so our own open count must not be used as a sign of closures
+- Confirmed that the closed list is never purged
+- Asked for a design and a new phase in the development plan, because the work takes several sessions
+- Approved phase 14 after merging PR #25
+
+### AI Execution
+
+- Three subagents reviewed the solution: one tried to break it, one rebuilt and measured it, one compared it with our code. They found that it holds in normal use, and that overlapping pollers, an empty answer and an insert in the middle could close open NDRs by mistake
+- Simulated the final design: 20 one-day runs at each of three sizes, and 23 fault cases. The simulation caught an error in a draft (a long read back that never ends with a short deadline)
+- Wrote the design (ARCHITECTURE, LLD 01, 02, 03, 05, 08), phase 14 in four steps, DEV-033 and SD-65
+- Built step 1: every feed record is read and stored on its own, unusable ones are kept sealed in a table of their own with an alert, and an ID may have any form. Both test suites pass. On the live sandbox, the 24 NDRs that had been skipped were stored and got their opener
+- Found an error in the design while building: marking stored rows in the first migration would have hidden the closures of NDRs stored before step 2. The migration was split
+- Artifacts: `ARCHITECTURE.md`, `docs/lld/`, `docs/development/`, `docs/deviations.md`, `STAKEHOLDERS_SIMULATION.md`, `README.md`, `AI_USAGE_LOG.md`, `app/`, `tests/`, `local/ingestion-sim/` (not tracked)
+
+### AI Decisions / Recommendations
+
+- Look an NDR up in the TMS when a sweep's result is in doubt, instead of closing it or waiting
+- Only the poller sets the TMS status of an NDR; write-back no longer does (follows SD-55)
+- Store records that cannot be used in a table of their own
+- Build on PR #25, which already handles any reason code after an NDR is stored
+
+### Human Decisions
+
+- The TMS is the source of truth for closures; the closed list is never purged
+- Phase 14 approved
+- SD-65: the console shows how many feed records can't be used, with their NDR IDs
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
