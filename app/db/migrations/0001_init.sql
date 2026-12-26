@@ -175,7 +175,7 @@ CREATE TABLE write_action (
   awb               text NOT NULL,
   action            text NOT NULL CHECK (action IN ('reattempt','address','payment_mode','rto','opt_out')),
   payload_enc       bytea NOT NULL,                 -- canonical JSON; the address holds PII
-  payload_hash      text NOT NULL,                  -- 16 hex (HLD §4.10)
+  payload_hash      text NOT NULL,                  -- 16 hex (LLD 08 §3.6)
   idempotency_key   text NOT NULL,                  -- not unique: a failed write may be re-requested with the same key (08 §3.1)
   key_ref           text NOT NULL CHECK (key_ref IN ('own','eval')),
   source            text NOT NULL CHECK (source IN ('agent','human')),
@@ -297,7 +297,7 @@ CREATE TABLE process_heartbeat (
 );
 
 CREATE TABLE alert (
-  kind        text PRIMARY KEY,                     -- HLD §4.4 kinds, plus 'jobs_dead', 'feed_id_pattern_changed'
+  kind        text PRIMARY KEY,                     -- LLD 01 §1.10
   raised_at   timestamptz NOT NULL,
   detail      jsonb NOT NULL DEFAULT '{}',          -- ids and counts only
   cleared_at  timestamptz                           -- null while active

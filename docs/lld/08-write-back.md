@@ -1,6 +1,6 @@
 # LLD 08: Write-back
 
-Implements HLD §2.6 (write lifecycle), §3.4 (F4: ledger rules L1–L5, execution, reconciliation), §4.10 (idempotency key), invariant I5 (only Write-back creates outbox rows or calls TMS write methods), T5–T8, and requirements M2 and M4 (no double booking, full timeline). Decisions applied: SD-10, SD-11, SD-13, SD-19, SD-20, SD-24, SD-41, SD-46. Code: `app/writeback/` (`executor.py`, `ledger.py`, `keys.py`, `reconcile.py`, `reads.py`), `app/core/writes.py` and `app/db/repos/write.py`.
+Implements ARCHITECTURE.md §4.3 (write lifecycle, ledger rules L1–L6, lost responses), invariant I5 (only Write-back creates outbox rows or calls TMS write methods), T5–T8, and requirements M2 and M4 (no double booking, full timeline). Decisions applied: SD-10, SD-11, SD-13, SD-19, SD-20, SD-24, SD-41, SD-46, SD-53. Code: `app/writeback/` (`executor.py`, `ledger.py`, `keys.py`, `reconcile.py`, `reads.py`), `app/core/writes.py` and `app/db/repos/write.py`.
 
 ## 1. Data structures
 
@@ -21,7 +21,7 @@ WriteResult = Confirmed(replayed: bool = False) | Reconciled() | Rejected(code: 
 
 # app/writeback/executor.py
 RETRY_SCHEDULE = (timedelta(minutes=1), timedelta(minutes=5), timedelta(minutes=15), timedelta(minutes=60))
-    # offsets from the first attempt (HLD §3.4)
+    # offsets from the first attempt
 READ_BEFORE_RETRY_AFTER = timedelta(minutes=30)      # T8: the TMS may have forgotten the key (H6)
 INLINE_MAX_ATTEMPTS = 4                              # attempts inside one execute() call [LLD]
 BACKGROUND_DEADLINE_S = 60
@@ -45,7 +45,7 @@ class WriteBack:
                       payload: WriteBody | Mapping[str, Any] | None = None, *,
                       source: Literal["agent","human"], user_id: int | None = None) -> WriteHandle | Refused: ...
         """Runs inside the caller's transaction: the one that moves the conversation to WRITING
-        (or STOPPING), so the outbox row and the state commit together (HLD §5.1 'write durability').
+        (or STOPPING), so the outbox row and the state commit together (Arch §4.2).
         The payload may be a plain mapping, so that code without TMS imports can describe a write."""
     async def execute(self, write_id: str, *, deadline: Deadline, priority: Priority = Priority.P0,
                       background: bool = False) -> WriteResult: ...
@@ -81,7 +81,7 @@ def write_body(w: WriteRow, crypto: Crypto) -> WriteBody: ...       # holds an a
 
 ## 3. Algorithms
 
-### 3.1 Request: the ledger (HLD §3.4)
+### 3.1 Request: the ledger (Arch §4.3)
 
 ```text
 request(tx, conv, action, payload, source, user_id):
@@ -151,7 +151,7 @@ execute(write_id, deadline, priority, background):
                                      if attempt < INLINE_MAX_ATTEMPTS and deadline.fits(b + 1): sleep b; continue
                                      else break
       else: return settle(CONFIRMED, replayed = r.replayed, shipment_status = r.shipment.status if any)
-  # outcome still unknown: reconcile by reading the shipment (HLD §3.4 stage 4)
+  # outcome still unknown: reconcile by reading the shipment
   if deadline.fits(2) and reconciler.check(w, tms, reads, deadline) is True: return settle(RECONCILED)
   return schedule_next(w)
 
@@ -195,7 +195,7 @@ Retry timing, for a write first attempted at T: T + 1, + 5, + 15 min, each a nor
 | Two rows for one outcome (a bug, or an agent and a desk user at once) | The shipment lock and the ledger refuse the second (L1 or L5). If two keys were ever made, the payload-derived key still collapses them into one TMS effect (T7). |
 | A write queued before an RTO | Checked again before sending (§3.2): reconciled if it was applied before the RTO, else `rejected(AFTER_RTO)` (SD-19). |
 
-### 3.5 Reconciliation evidence (HLD §3.4 table) [Obs]
+### 3.5 Reconciliation evidence [Obs]
 
 ```text
 check(w, tms, priority, deadline):
@@ -212,7 +212,7 @@ check(w, tms, priority, deadline):
     OPT_OUT:      s.opted_out is True
 ```
 
-### 3.6 Canonical payload and key (HLD §4.10)
+### 3.6 Canonical payload and key (T7)
 
 ```text
 canonicalise(action, body):

@@ -1,6 +1,6 @@
 # LLD 06: Understanding and the LLM gateway
 
-Implements HLD §4.8 (LLM gateway contract), §4.9 (Understanding port), invariants I2 (only masked text reaches the LLM) and I7 (LLM output is data, never a command), Arch §5.3 (no address text to the LLM), SD-05 (placeholders only) and B3 (native script).
+Implements the LLM gateway of ARCHITECTURE.md §6.2, invariants I2 (only masked text reaches the LLM) and I7 (LLM output is data, never a command), Arch §5.3 (no address text to the LLM), SD-05 (placeholders only) and B3 (native script).
 
 ## 1. Data structures
 
@@ -8,7 +8,7 @@ Code: `app/understanding/` (`script.py`, `rules.py`, `masker.py`, `schema.py`, `
 
 ### 1.1 Script and language
 
-`Script` and `Language` are defined in README §2. Script detection is deterministic. The LLM only separates English from Hinglish in Latin script (Arch §3).
+`Script` and `Language` are defined in README §2. Script detection is deterministic. The LLM only separates English from Hinglish in Latin script.
 
 ### 1.2 Rule results (`rules.py`)
 
@@ -46,7 +46,7 @@ class KnownPII:          # from the context; every field is left out of repr
 
 `_MASKER_TOKEN` is a module-private `object()` in `masker.py`. It stops accidental construction. `UnderstandInput` and the timeline's `MaskedDetails` accept only `MaskedText` instances (01 §1.9).
 
-### 1.4 Gateway contract (HLD §4.8, `schema.py`)
+### 1.4 Gateway contract (`schema.py`)
 
 ```python
 DayExpr = RelativeDay(offset_days: int) | WeekdayDay(weekday: Weekday) | CalendarDay(day: int, month: int)   # app.domain.dates
@@ -59,7 +59,7 @@ class UnderstandInput(BaseModel, frozen=True):
     expecting: tuple[Literal["day","slot","acceptance","reason","yes_no"], ...] = ()
     language_hint: Language | None = None
 
-class Intent(StrEnum):   # the 14 values of HLD §4.8, plus callback_request (SD-34)
+class Intent(StrEnum):   # 15 values
     SCHEDULE; CONFIRM_YES; CONFIRM_NO; ACCEPT_PREPAID; DECLINE_PREPAID; GIVE_REASON; CANCEL_ORDER
     NOT_ORDERED; DISCOUNT_OR_REFUND; CHANGE_BOOKING; CALLBACK_REQUEST; OFF_TOPIC; ABUSE; STOP; UNCLEAR
 class RefusalReason(StrEnum): NOT_ORDERED; NOT_HOME; ADDRESS_WRONG; NO_CASH; CHANGED_MIND; OTHER
@@ -232,7 +232,7 @@ Lexicons live in `app/understanding/lexicons/<name>.<lang>.txt` for each of `en`
 | `callback`, `callback_filler` | "Call me" phrases and their politeness words (SD-34) |
 | `hinglish` (one file, `hinglish.hinglish.txt`) | Hindi words in Latin script, for `hinglish_hint` |
 
-The LLM intents `stop`, `abuse` and `callback_request` are a backup for anything these rules miss (Arch §3). `callback_request` catches freely phrased "call me instead" messages, which also go to the desk and are not an opt-out (SD-34).
+The LLM intents `stop`, `abuse` and `callback_request` are a backup for anything these rules miss (Arch §4.4). `callback_request` catches freely phrased "call me instead" messages, which also go to the desk and are not an opt-out (SD-34).
 
 ### 3.4 PII masking
 
@@ -332,7 +332,7 @@ Notes:
 - `clock_time` matches `^([01]\d|2[0-3]):[0-5]\d$`.
 - `intent = give_reason` ⇒ `refusal_reason` is set.
 
-`schedule` is set only if a day, a slot or a clock time was given. The model returns the expression (for example "+2 days" or "Friday"). Code resolves the date (07 §3.1, Req §9). `stop` and `abuse` from the model are acted on (05 §3.7.1), but STOP is matched in code first.
+`schedule` is set only if a day, a slot or a clock time was given. The model returns the expression (for example "+2 days" or "Friday"). Code resolves the date (07 §3.1, T24). `stop` and `abuse` from the model are acted on (05 §3.7.1), but STOP is matched in code first.
 
 ### 3.8 System prompt (`app/llm/prompts/understand_v1.md`)
 
@@ -377,7 +377,7 @@ The prompt is versioned (`understand_v1`). The version is stored in the `LLM_CAL
 
 **Integration**
 - `tests/integration/test_llm_gateway.py`: cost and timeline rows for each call; the `llm_misconfigured` alert is raised, then cleared.
-- **PII canary** (`tests/integration/test_pii_canary.py`; HLD §5.1): seeded fake names, phones and addresses are driven through real conversations on the live (web chat and worker) and eval paths with a recording fake model and the fake TMS. The test fails if any seeded value reaches a model prompt, a log line, the timeline, an event stream, an alert or the job table. Then `purge-raw-pii` removes them from storage too (01 §3.6).
+- **PII canary** (`tests/integration/test_pii_canary.py`; Arch §7): seeded fake names, phones and addresses are driven through real conversations on the live (web chat and worker) and eval paths with a recording fake model and the fake TMS. The test fails if any seeded value reaches a model prompt, a log line, the timeline, an event stream, an alert or the job table. Then `purge-raw-pii` removes them from storage too (01 §3.6).
 
 **Provider smoke test** (`scripts/smoke-llm.sh`, by hand, real API, costs a little): five synthetic, masked messages through the gateway to the model in `LLM_MODEL`. It prints the synthetic input, the validated output and the token counts, never a setting's value. Nothing is stored. It is never run by the test suites.
 

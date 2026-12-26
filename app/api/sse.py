@@ -1,4 +1,4 @@
-"""Server-Sent Events (LLD 10 section 3.7, HLD section 4.5).
+"""Server-Sent Events (LLD 10 section 3.7).
 
 One dedicated LISTEN connection feeds two streams: every ops client gets ``rescue_events``; a chat
 client gets the ``chat_events`` of its own contact. Payloads carry ids and status only. The hubs live

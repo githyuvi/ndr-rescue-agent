@@ -1,28 +1,28 @@
 # LLD: Dellivery NDR Rescue Agent — index and shared conventions
 
 **Status:** Reviewed and approved by the project owner (2026-12-25). Reconciled with the code on 2026-12-25: the code (`app/`, `frontend/`, `eval_harness/`, `tests/`) is the source of truth, and every file here describes it as built. Earlier decisions folded in: a web chat instead of WhatsApp (SD-16), a script per language (SD-30), eval traffic in the metrics with a per-channel breakdown (SD-31), one registered model with per-model modules and USD costs (SD-49, DEV-031), message text not encrypted, and graders' keys stored sealed (DEV-032). The deviations of [`docs/deviations.md`](../deviations.md) are resolved into these files.
-**Input:** [`docs/hld/HLD.md`](../hld/HLD.md) (accepted 2026-12-24). Also [`ARCHITECTURE.md`](../../ARCHITECTURE.md), [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md) and [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md).
+**Input:** [`ARCHITECTURE.md`](../../ARCHITECTURE.md), which since 2026-12-26 also holds the former high-level design. Also [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md) and [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md). This LLD adds detail to them and does not repeat or change their decisions. If a module needs something different, update the higher document in the same change (`CLAUDE.md` §3).
 **Stack:** Python 3.12, FastAPI (async), Pydantic v2, asyncpg against PostgreSQL 18, httpx, the `openai` SDK (for DeepSeek), pytest, import-linter and ruff; React 19, React Router 7, Vite, TypeScript and Vitest for the frontend. The project owner chose this stack on 2026-12-24 (ARCHITECTURE.md §11) and PostgreSQL 18 (DEV-001).
-**Scope:** every backend module in the HLD, the HTTP and SSE contract of the one frontend (ops console and customer web chat), that frontend's routes (10 §3.12), and the G1 eval harness (10 §3.10). Frontend component internals and styling are not designed here.
+**Scope:** every backend module in ARCHITECTURE.md §3, the HTTP and SSE contract of the one frontend (ops console and customer web chat), that frontend's routes (10 §3.12), and the G1 eval harness (10 §3.10). Frontend component internals and styling are not designed here.
 
-The evidence labels are the ones the HLD uses: [Req], [SD-xx], [Arch], [Obs], [Derived]. One label is new: **[LLD]** marks a choice made in this document and approved with it.
+Labels show where a claim comes from: [Req] the requirements, [SD-xx] a stakeholder decision, [Arch] ARCHITECTURE.md, [Obs] seen in the sandbox, [Derived] computed from the data files, **[LLD]** a choice made here. T-numbers are design decisions: those not in §8 are in ARCHITECTURE.md §12.
 
 ## Files
 
 Each module file has the six sections the `/lld` skill asks for: data structures, method signatures, algorithms, error handling, dependencies and test plan.
 
-| File | Module | HLD sections |
+| File | Module | ARCHITECTURE.md |
 |---|---|---|
-| [01-data-model.md](01-data-model.md) | PostgreSQL schema, repositories, encryption, Recorder (timeline, cost, notifications) | §2.2 I6, §3.9, R1 |
-| [02-tms-client.md](02-tms-client.md) | TMS client, rate limiter (PostgreSQL and in-memory), retries, eval key store | §4.7, §4.11, I1 |
-| [03-ingestion.md](03-ingestion.md) | Cursor poll, rolling sweep, feed checks, closure detection, TMS webhook | §3.1, §4.3 |
-| [04-jobs-scheduler.md](04-jobs-scheduler.md) | Job queue, runner, timers, heartbeat, maintenance | §2.3, §3.5 |
-| [05-conversation-engine.md](05-conversation-engine.md) | `TurnService`, lease, state machine, flows, interrupts, STOP plan | §2.4–§2.5, §3.2–§3.3, §3.6 |
-| [06-understanding-llm.md](06-understanding-llm.md) | Script and language detection, code rules, PII masker, LLM gateway | §4.8, I2, I7 |
-| [07-domain-rules.md](07-domain-rules.md) | Date resolution, address parser, pincode check, brand config | §4.9 DomainRules |
-| [08-write-back.md](08-write-back.md) | Ledger, outbox, idempotency key, execution, reconciliation | §2.6, §3.4, §4.10, I5 |
-| [09-customer-channels.md](09-customer-channels.md) | Provider-neutral channel port, web chat and eval providers, reply composer, guardrail, outbound gate | §3.2 stage 8, I3 |
-| [10-http-api.md](10-http-api.md) | Console API, customer chat API and sign-in, eval hooks, SSE hubs, metrics, health, frontend routes, eval harness | §4.1, §4.4–§4.6, §3.7–§3.8, G1 |
+| [01-data-model.md](01-data-model.md) | PostgreSQL schema, repositories, encryption, Recorder (timeline, cost, notifications) | §5, I6 |
+| [02-tms-client.md](02-tms-client.md) | TMS client, rate limiter (PostgreSQL and in-memory), retries, eval key store | §6.1, I1 |
+| [03-ingestion.md](03-ingestion.md) | Cursor poll, rolling sweep, feed checks, closure detection, TMS webhook | §4.1, §6.1 |
+| [04-jobs-scheduler.md](04-jobs-scheduler.md) | Job queue, runner, timers, heartbeat, maintenance | §2.2, §4.4 (timers), §8 |
+| [05-conversation-engine.md](05-conversation-engine.md) | `TurnService`, lease, state machine, flows, interrupts, STOP plan | §4.2, §4.4, §4.5, I4 |
+| [06-understanding-llm.md](06-understanding-llm.md) | Script and language detection, code rules, PII masker, LLM gateway | §5.3, §6.2, I2, I7 |
+| [07-domain-rules.md](07-domain-rules.md) | Date resolution, address parser, pincode check, brand config | §3, T24, T25 |
+| [08-write-back.md](08-write-back.md) | Ledger, outbox, idempotency key, execution, reconciliation | §4.3, I5 |
+| [09-customer-channels.md](09-customer-channels.md) | Provider-neutral channel port, web chat and eval providers, reply composer, guardrail, outbound gate | §3, §7, I3 |
+| [10-http-api.md](10-http-api.md) | Console API, customer chat API and sign-in, eval hooks, SSE hubs, metrics, health, frontend routes, eval harness | §4.5, §6.2, §7, G1 |
 
 Read them in that order: later files use the types defined in earlier ones.
 
@@ -64,7 +64,7 @@ tests/
 
 `scripts/check_test_isolation.py` fails the unit run if the unit and integration suites import each other. The eval harness takes only `tests/integration/fake_tms.py` from the tests.
 
-**Import rules** (`.importlinter`), run by `scripts/lint_imports.py` in `scripts/test-unit.sh` and CI. The script leaves out module names that do not exist, because import-linter refuses unknown names. Together the contracts enforce the HLD invariants:
+**Import rules** (`.importlinter`), run by `scripts/lint_imports.py` in `scripts/test-unit.sh` and CI. The script leaves out module names that do not exist, because import-linter refuses unknown names. Together the contracts enforce the invariants of ARCHITECTURE.md §2.3:
 
 | Contract | Enforces |
 |---|---|
@@ -107,7 +107,7 @@ ChannelName = NewType("ChannelName", str)   # "webchat", "eval"; here, not in ch
 class TimelineType, AlertKind, JobKind      # 01 §1.10, 04 §1.1; AlertKind lists every alert raised
 ```
 
-`State.STOPPING` comes from HLD §3.6. The §2.4 diagram leaves it out: it is the state between STOP and the end of the STOP write plan.
+`State.STOPPING` is the state between STOP and the end of the STOP write plan (05 §3.6).
 
 ```python
 # app/core/clock.py
@@ -131,8 +131,8 @@ class Deadline:
     def cap(self, seconds: float) -> float: ...    # min(seconds, remaining())
 
 # app/core/ids.py
-def new_ulid() -> str: ...                     # conversation, message, write ids (HLD §4.0)
-def tenant_ref_for(api_key: SecretStr) -> str: ...   # sha256(key)[:8], a label only (HLD §4.1)
+def new_ulid() -> str: ...                     # conversation, message, write ids
+def tenant_ref_for(api_key: SecretStr) -> str: ...   # sha256(key)[:8], a label only
 ```
 
 Every I/O call takes a `Deadline`. Turn deadlines:
@@ -151,7 +151,7 @@ Every I/O call takes a `Deadline`. Turn deadlines:
 ```python
 # app/core/errors.py
 class AppError(Exception):
-    code: ClassVar[str] = "INTERNAL"   # UPPER_SNAKE, sent in the envelope (HLD §4.0, T12)
+    code: ClassVar[str] = "INTERNAL"   # UPPER_SNAKE, sent in the envelope (T12)
     http_status: ClassVar[int] = 500
     def __init__(self, message: str = "", **fields: str | int) -> None: ...
     def to_envelope(self) -> dict: ...  # {"error": {"code": ..., "message": ..., "fields"?: {...}}}
@@ -166,7 +166,7 @@ Errors raised by a module are listed in that module's §4. The API layer maps `A
 - Log messages are constant strings, such as `log.info("tms.request", extra={...})`. Ruff rule G004 bans f-strings in log calls.
 - Redaction is the second line of defence. It runs on the message and on every value except the id fields (`conversation_id`, `ndr_id`, `awb`, `write_id`, `job_id`, `message_id`, `request_id`, `tenant_ref`), whose digit runs look like pincodes (DEV-009). It replaces with `[redacted]`: `Bearer <token>`; `sk-…` API keys; mobiles (10 digits, optionally with `+91`, `91` or `0` in front and one space or hyphen inside); and 6-digit pincodes (also `ddd ddd`) not attached to letters or other digits, so an AWB such as `DLVA43B100000` is kept. Devanagari and Tamil digits are matched too.
 - An exception is logged as its type and its code locations only (`exc_type`, `stack`), never its message: exception messages can carry customer data.
-- Message text is never logged, masked or raw. The masked text goes to the timeline only.
+- Message text is never logged, masked or raw, and the timeline holds only its message id. The one free text on the timeline is the masked ops-resolved note (10 §3.4).
 
 ## 5. Encryption and hashing (`app/core/crypto.py`)
 
@@ -185,18 +185,26 @@ class Crypto:
 
 ## 6. Configuration (`app/config.py`)
 
-`Settings(BaseSettings)` holds the variables in HLD §4.13, with the changes below. `.env.example` lists every variable with a placeholder (CLAUDE.md §1). Durations parse `"35s"`, `"5m"`, `"12h"` and `"1d"`, and must be positive. An empty value or a `your-…-here` placeholder counts as not set; unknown variables are ignored. `require(name)` raises `ConfigError` for a setting a process needs but does not have. `load_settings()` reads the environment and `.env` (or `NDR_ENV_FILE`).
+`Settings(BaseSettings)` holds the variables below; `.env.example` lists each one with a comment and a placeholder (CLAUDE.md §1). Durations parse `"35s"`, `"5m"`, `"12h"` and `"1d"`, and must be positive. An empty value or a `your-…-here` placeholder counts as not set; unknown variables are ignored. `require(name)` raises `ConfigError` for a setting a process needs but does not have. `load_settings()` reads the environment and `.env` (or `NDR_ENV_FILE`).
 
-| Change | Variables | Why |
+| Variable | Purpose | Default |
 |---|---|---|
-| Removed (DEV-031) | `LLM_PROVIDER`, `PRICE_LLM_*` | The model implies the provider, and prices are in its pricing module (06 §3.6) |
-| Default set | `LLM_MODEL = deepseek-flash` | The project owner's choice (06 §3.6) |
-| Dropped | All `WHATSAPP_*` variables, `PRICE_MESSAGE` | No WhatsApp; web chat messages cost nothing (SD-16) |
-| Dropped | `SESSION_SECRET` | Sessions are random tokens stored hashed in the database (10 §1.1) |
-| Added | `WEB_HOST`, `WEB_PORT` (default `127.0.0.1:8000`) | A container must listen on `0.0.0.0` |
-| Added | `FRONTEND_DIST` (default `frontend/dist`) | Where the built frontend is served from (10 §3.12) |
-| Added | `POSTGRES_PASSWORD` | Docker Compose only |
-| Defaults | `APP_ENV=development`; `RATE_CEILING_P0..P3` = 27/20/12/8; `EVAL_HOOKS_ENABLED=false`; `EVAL_TURN_TIME_LIMIT=35s`; `EVAL_NO_REPLY_DELAY=5m`; `NO_REPLY_REMINDER_DELAY` and `NO_REPLY_HANDOVER_DELAY` = 12h; `POLL_INTERVAL=60s`; `SWEEP_TARGET_CYCLE=15m` | — |
+| `APP_ENV` | `development` or `production`; API docs only in development | `development` |
+| `WEB_HOST`, `WEB_PORT` | Where the web process listens; `0.0.0.0` in a container | `127.0.0.1`, `8000` |
+| `FRONTEND_DIST` | Folder of the built frontend (10 §3.12) | `frontend/dist` |
+| `DATABASE_URL` | PostgreSQL | — |
+| `PII_ENCRYPTION_KEY` | Encryption at rest and the keyed hash (§5) | — |
+| `TMS_BASE_URL`, `TMS_API_KEY` | Our TMS tenant. Without the key the worker runs jobs but no ingestion. | — |
+| `RATE_CEILING_P0` … `RATE_CEILING_P3` | Rate-limit ceilings (02 §1.4) | 27, 20, 12, 8 |
+| `LLM_API_KEY`, `LLM_MODEL` | The model, which must be registered (06 §3.6) | —, `deepseek-flash` |
+| `EVAL_HOOKS_ENABLED` | Eval hooks on or off | `false` |
+| `EVAL_TURN_TIME_LIMIT` | Limit of an eval turn | `35s` |
+| `EVAL_NO_REPLY_DELAY` | Both no-reply waits of eval conversations (T17) | `5m` |
+| `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY` | Live no-reply waits (SD-12) | `12h`, `12h` |
+| `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | Ingestion (03) | `60s`, `15m` |
+| `POSTGRES_PASSWORD` | Docker Compose only; not read by `Settings` | — |
+
+Model prices are code, not configuration (06 §3.6). Sessions need no secret: they are random tokens stored hashed (10 §1.1).
 
 The live customer channel is the property `Settings.live_channel`, always `webchat` [LLD]. It becomes an environment variable only if a second live provider is added (09 §3.6). `Settings.rate_ceilings` maps the priority classes to their ceilings.
 
@@ -207,50 +215,49 @@ The live customer channel is the property `Settings.live_channel`, always `webch
 - All SQL is hand-written and lives in the repository modules. The design depends on PostgreSQL features that an ORM hides: `FOR UPDATE SKIP LOCKED`, advisory locks, `LISTEN/NOTIFY`, partial unique indexes and `UPDATE … RETURNING` (trade-off L1 below).
 - Migrations are numbered SQL files (`0001_init`, `0002_cost_usd`, `0003_eval_key`) applied by `python -m app.cli migrate`, recorded in `schema_migrations`. Re-running applies nothing. `/readyz` checks that the newest file shipped has been applied.
 
-## 8. Library choices and trade-offs
+## 8. Module-level choices and trade-offs
 
-These are technical choices, so they live here and not in `STAKEHOLDERS_SIMULATION.md`.
+Choices that stay inside one module. Those that several modules depend on are in ARCHITECTURE.md §12, and business decisions in `STAKEHOLDERS_SIMULATION.md`. IDs are permanent, so gaps are expected. L1 to L6 in 08 are the ledger rules (ARCHITECTURE.md §4.3), not these.
 
 | # | Decision | Chosen | Alternatives | Why |
 |---|---|---|---|---|
-| L1 | Database access | asyncpg with hand-written SQL | SQLAlchemy 2.0 async; an ORM such as Tortoise | Every hard part of the design is a PostgreSQL feature: partial unique index, `SKIP LOCKED`, advisory lock, `LISTEN`, atomic `UPDATE … RETURNING`. Raw SQL states them directly and keeps them reviewable. `LISTEN` needs asyncpg anyway. Cost: no ORM conveniences, and row mapping is written by hand. |
-| L2 | Migrations | Numbered SQL files and a 40-line runner | Alembic | No ORM models to autogenerate from (L1). Plain SQL is easier to review. |
+| L1 | Database access | asyncpg with hand-written SQL | SQLAlchemy 2.0 async; an ORM such as Tortoise | Every hard part of the design is a PostgreSQL feature: partial unique index, `SKIP LOCKED`, advisory lock, `LISTEN`, atomic `UPDATE … RETURNING`. Raw SQL states them directly and keeps them reviewable. Cost: row mapping is written by hand. |
+| L2 | Migrations | Numbered SQL files and a small runner | Alembic | No ORM models to autogenerate from (L1). Plain SQL is easier to review. |
 | L3 | HTTP client for the TMS | `httpx.AsyncClient` | aiohttp | Explicit timeouts and an easy `MockTransport` for the fakes. The LLM SDKs bring their own clients (06 §5). |
-| L4 | LLM access | One registered model, `deepseek-flash`, through the `openai` SDK and DeepSeek's OpenAI-compatible API; everything model-specific in per-feature modules under `app/llm/`, chosen by `LLM_MODEL` (06 §3.6, DEV-031) | Two providers (DeepSeek or Gemini) behind one port, chosen by `LLM_PROVIDER`; Claude Haiku (the earlier ARCHITECTURE.md §11 suggestion); an LLM framework | The project owner's choice (2026-12-24, SD-49): a model cannot be swapped by configuration without its integration code, and its prices live with it. DeepSeek's JSON mode doesn't enforce our schema, which our own validation and retry cover (06 §3.7). |
-| L5 | Console sessions | Random token in an `HttpOnly` cookie, SHA-256 of it stored in `ops_session` | A signed stateless cookie (`SESSION_SECRET`) | Logout and an ops lead's force-release really revoke a session. One indexed read per request costs nothing at 40 users. |
+| L5 | Console sessions | Random token in an `HttpOnly` cookie, only its SHA-256 stored; `Origin` check on writes | A signed stateless cookie | Logging out really ends a session, and the database holds nothing that can be replayed. One indexed read per request costs nothing at 40 users. |
 | L6 | Password hashing | argon2id (`argon2-cffi`) | bcrypt | Current OWASP recommendation. |
-| L7 | Customer channels | A web chat inbox in our own frontend (SD-16), behind a provider-neutral port with declared capabilities (09) | WhatsApp Cloud API (dropped by the project owner as overkill); calling the chat code directly from the gate | No external messaging service, credentials, templates or costs. The port, which the project owner asked for, keeps WhatsApp or Telegram possible later without touching the gate or the engine. |
-| L8 | Customer sign-in | Phone number only, then a random session token in a cookie (10 §3.2) | One-time code by SMS; a password | The project owner's decision for the hackathon (SD-16). Anyone who types a number sees that customer's chats, which is accepted for the demo only. |
-| L9 | SSE event ids | Assigned by the web process (`<boot id>-<counter>`) | A database sequence | NOTIFY order follows commit order, not sequence order, so sequence ids would arrive out of order. A process-local counter is monotonic by construction, and a new boot id tells the client to resync. |
+| L9 | SSE event ids | Assigned by the web process (`<boot id>-<counter>`) | A database sequence | NOTIFY order follows commit order, not sequence order. A process-local counter always rises, and a new boot id tells the client to resync. |
+| L10 | When the ledger is checked (08) | Every rule when a write is requested; L3 again before each send | Every rule before each send; at request only | A queued re-attempt must not undo a later RTO (SD-19). The other rules cannot change for a write already admitted. |
+| L11 | Pincode cache key (07) | Tenant and pincode | Pincode only | Serviceability may differ between TMS tenants. The same pincode may be checked once per tenant. |
+| L12 | Worker health (04) | Heartbeat rows; the web process raises `worker_stale` | An external monitor | A stopped worker is visible on the console with no extra infrastructure. |
+| L13 | Serving the web pages (10) | The web process serves the built files when no route matched | A catch-all route; a separate web server | A catch-all would turn some 404s into 405s. |
+| L14 | Raw PII purge (01) | A command, dry run by default, masking in place | Delete rows; a scheduled job | It cannot be undone, and its date is set when it is run (R-01). |
+| L15 | Measuring accuracy (10) | Replay the gold samples through the eval API with a fake TMS | Score the model's labels alone | It measures what the customer and the TMS see. |
+| T4 | Timers (04) | A guard when the job fires, no cancellation | Cancel the job when the customer replies | A cancellation that never happens can't cause a bug. Cost: a few jobs run and do nothing. |
+| T12 | Error format (10) | The envelope the TMS uses | RFC 9457 problem+json | One error shape everywhere. The console only needs `code`. |
+| T13 | Console pagination (10) | Keyset cursor | Offset | Stable while new rows keep arriving. |
+| T14 | New versus backlog (03) | New = first seen after the baseline sweep | Older than 30 minutes when found = backlog | The age rule would label a late-found new NDR as backlog and hide exactly the misses the metric is for (SD-06). |
+| T16 | Eval start called twice (10) | Return the existing active conversation | Always start a new one | Avoids a double opener and conflicting writes if a grader retries. |
+| T20 | City in an address write (05, 07) | Carried from the NDR and shown in the confirm-back | Ask for the city every time | The pincode endpoint returns no city. One question fewer. Mismatch risk: H11. |
 
-## 9. Where this LLD completes the HLD
+## 9. Rules cited by ID
 
-Each item fills a gap or fixes an inconsistency the HLD left. The project owner approved them with this LLD (2026-12-25), and the HLD now states the same.
-
-| # | HLD reference | LLD | Why |
-|---|---|---|---|
-| D1 | §3.2 stages 8–9: reply, then commit | State changes and the replies they produce are committed **together** as `queued` messages. They are sent after the commit, with a fresh gate check (05 §3.5, 09 §3.3). | A crash can then never commit a state without its reply, or send a reply for a state that was never committed. Delivery stays at-least-once (T19). |
-| D2 | §3.5: reminder armed at first contact | Armed when the opener is **committed**, due 12 h later (04 §3.3); the guard on fire checks that the opener was sent | F1 stage 5 and SD-12 count from the opening message. A delivery receipt may never arrive. |
-| D3 | §2.4 HANDED_OVER(no_reply) | No customer message on a no-reply handover (05 §3.8) | SD-12 allows one reminder, then a handover. A further message would be a second unprompted message. |
-| D4 | §4.4 console API | Adds `GET /api/brands`, `PUT /api/brands/{brand}` for ops leads (10 §2) | SD-24 lets the ops lead edit brand config. |
-| D5 | §4.9 TurnService | Adds `on_ndr_closed` and `on_write_settled` (05 §2) | Interrupt 7 and background write results both change state, and I4 says only TurnService may do that. |
-| D6 | §3.2 stage 1 | STOP fast path: an exact-match STOP turns suppression on in the transaction that **stores** the message, before the turn runs (05 §3.6, 09 §3.5) | Without it, a reply composed before the STOP arrived could still go out afterwards [Arch §7 "takes effect at once"]. |
-| D7 | The customer channel | A web chat in our own frontend (09, 10 §3.5). No templates, session window, demo allow-list or delivery webhook. | SD-16 |
-| D9 | `SESSION_SECRET` | Dropped (L5) | — |
-| D11 | §2.4 Closed: "only STOP has an effect" | A message after a **rescued** close that asks to change or cancel the booking gets the `booking_stands` reply and sets `needs_ops(change_request)`. The conversation stays closed (05 §3.7). | Interrupt 5 (change after booking) can only fire after the booking is confirmed, which is a closed state. |
+| # | Rule | Where |
+|---|---|---|
+| D1 | A state change and the replies it produces are committed together, the replies as `queued` messages, and sent after the commit with a fresh gate check. | 05 §3.5, 09 §3.3 |
+| D2 | The reminder is armed when the opener is **committed**. Its guard checks that the opener was sent. | 04 §3.3 |
+| D3 | A no-reply handover sends the customer nothing, because SD-12 allows one reminder only. | 05 §3.8 |
+| D6 | An exact STOP turns suppression on in the transaction that **stores** the message, before the turn runs, so a reply composed earlier cannot still go out. | 05 §3.6, 09 §3.5 |
+| D11 | After a **rescued** close, a request to change or cancel gets `booking_stands` and `needs_ops(change_request)`. The conversation stays closed. | 05 §3.7 |
 
 ## 10. Open questions
 
-Only these remain open. Each is a question for a stakeholder or about an external system; the code's current behaviour is stated in the file cited.
+Questions about the system as a whole (Q and H numbers not listed here) are in ARCHITECTURE.md §14. These affect one module only.
 
 | # | Question | Owner | Current behaviour | Where |
 |---|---|---|---|---|
-| Q2 | Are the LLM provider's data-retention terms and data location acceptable for production? | Client (legal); ARCHITECTURE.md §14 | Only masked text is sent (I2) | 06 §3.6 |
-| Q8 | A contact who opted out gets a new NDR: should that shipment's TMS opt-out be written, or any message sent? | Ops Head; ARCHITECTURE.md §14 | No message and no TMS write: the conversation closes as `opted_out (suppressed_contact)` | 05 §3.2 |
-| Q10 | How does the TMS authenticate its webhook calls? | TMS Engineering; ARCHITECTURE.md §14 | Any caller is accepted; the webhook only hints the poller | 03 §3.9 |
-| H4+ | Are today's slot cut-offs (morning before 12:00 IST, afternoon before 16:00, evening all day) what the TMS enforces? | TMS Engineering | Enforced in code; a `BAD_SLOT` raises `tms_validation_mismatch` | 07 §3.1 |
+| H4 | How do clock times ("5 baje") map to slots, and until when can today's slots be booked? | TMS Engineering | Morning before 12:00 IST, afternoon before 16:00, evening all day; a `BAD_SLOT` raises `tms_validation_mismatch` | 07 §3.1 |
+| H8 | Does the TMS enforce the no-Sunday rule? | TMS Engineering | Enforced in code either way | 07 §3.1 |
+| H10 | How well are names typed in Devanagari or Tamil caught when the NDR has them only in Latin script? | Testing | Caught after a self-introduction marker | 06 §3.4 |
 | R-01 | When does the pilot end? `purge-raw-pii --before` needs that date plus 30 days (SD-26). | Project owner | The purge is run by hand with an explicit date | 01 §3.6 |
 | ingestion-1 | If the TMS changes its NDR id prefix, how are ids stored under the old prefix ordered against the new ones? | TMS Engineering | The prefix is relearned on sweep page 1 and the cursor restarts at 0; old ids keep their old numbers | 03 §3.2 |
-| ingestion-2 | *Answered by SD-55:* `tms_status` stays a mirror of the TMS; closing a conversation sets `handled_by_us`. | Ops Head | — | 03 §3.5 |
-| domain-1 | *Answered:* the pincode cache is keyed by tenant and pincode (migration 0004). | Project owner | — | 07 §3.3 |
-| api-1 | *No longer applies:* there is no login lockout (SD-56). | Project owner | — | 10 §3.1 |

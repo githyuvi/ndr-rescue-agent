@@ -190,12 +190,11 @@ Demo-only accounts with fake credentials.
 |---------|--------|-------|
 | Requirements doc (`PROJECT_REQUIREMENTS.md`) | ✅ | Drafted; needs checking against the original brief |
 | M1 Discovery note (`docs/discovery.md`) | ✅ | Cut to the five required sections after first draft ran past 2 pages; remaining open items listed in its §6 |
-| Architecture (`ARCHITECTURE.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25 (code is the source of truth): web chat channel behind a provider-neutral interface (SD-16), Python + FastAPI, PostgreSQL 18, DeepSeek `deepseek-flash` with USD costs (SD-49); open questions in §14 |
+| Architecture (`ARCHITECTURE.md`) | ✅ | Approved by the project owner on 2026-12-25; on 2026-12-26 the separate high-level design was merged in and module detail moved to the LLD, review of the merged version TBD. Components, invariants, state machines, data model, targets, 10x analysis, trade-offs; open questions in §14 |
 | Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-56 all decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
-| High-level design (`docs/hld/HLD.md`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25: process placement, state machines, data flows, API contracts (web chat, console, eval hooks), NFR budgets, 10x analysis; open questions in §7 |
 | Low-level design (`docs/lld/`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25. Index plus 10 module files: schema and purge, TMS client and limiter, ingestion, jobs, conversation engine, understanding and LLM gateway, domain rules, write-back, customer channels, HTTP API, frontend routes and eval harness; open questions in the index §10 |
 | WhatsApp Cloud API onboarding | ⬜ | Dropped by the project owner (2026-12-24): the customer channel is a web chat (SD-16) |
-| Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, all built; `docs/deviations.md` lists 32 deviations, all approved and folded into the HLD and LLD (DEV-010 and DEV-012 superseded by later code) |
+| Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, all built; `docs/deviations.md` lists 32 deviations, all approved and folded into the architecture and LLD (DEV-010 and DEV-012 superseded by later code) |
 | Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts, Docker files |
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
@@ -251,3 +250,6 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-25 | Claude Code / Opus 4.8 | Stress-test skill: black-box API attack team (ACT-030) | Human specified the design and decided SD-51/52; AI built; human reviewed and approved |
 | 2026-12-25 | Claude Code / Opus 5.5 | Reconcile ARCHITECTURE, HLD, LLD and deviations with the code (ACT-031) | Human set code as the source of truth, chose how to treat deviations, SDs and the log; AI reconciled; human reviewed |
 | 2026-12-26 | Claude Code / Opus 5.5 | Post-booking rules, desk RTO block, open-NDR count, pincode cache per tenant, no login lockout (ACT-032) | Human decided SD-53 to SD-56, the cache key and the open-NDR count; AI explained, researched PII tools, built and tested; human reviewed |
+| 2026-12-26 | Claude Code / Opus 5.6 | Interactive walkthrough of the design documents (ACT-033) | Human chose the sources; AI wrote and built it; human review TBD |
+| 2026-12-26 | Claude Code / Opus 5.6 | Check document boundaries; merge the HLD into ARCHITECTURE.md (ACT-034) | Human set the document hierarchy, chose the merge, corrected the conflict rule and asked for one architecture skill; AI checked, merged and fixed mismatches; human review TBD |
+| 2026-12-26 | Claude Code / Opus 5.6 | Audit and fix the Claude Code skills, agents and stress-test guard (ACT-035) | Human ran the audit and asked to apply all of it; AI audited, fixed and tested; human review TBD |

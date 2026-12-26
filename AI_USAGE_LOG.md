@@ -1,6 +1,6 @@
 # AI usage log
 
-Detailed record of AI-assisted work, one entry per logical activity, oldest first. The rules are in `CLAUDE.md` (AI Usage Documentation); the summary table is in `README.md`.
+Detailed record of AI-assisted work, one entry per logical activity, oldest first. The rules are in `.claude/rules/ai-usage-log.md`; the summary table is in `README.md`.
 
 Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table, which stays available in git history. PRs named under Artifacts were merged by the owner's account; no GitHub review was recorded on any of them, so a merge is not counted as approval.
 
@@ -992,4 +992,117 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 ### Human Review
 
 - **Reviewed:** Yes, by the project owner (stated 2026-12-26)
+- **Approval:** TBD
+
+## ACT-033: Interactive walkthrough of the design documents
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Generation | Documentation
+
+### Human Direction
+
+- Asked for a walkthrough site with the `walkthrough-builder` skill, using only `ARCHITECTURE.md`, `docs/hld/` and `docs/lld/` as input
+
+### AI Execution
+
+- Built `ndr-rescue-agent-walkthrough/`: a map and step-by-step explanation in 8 levels and 84 steps, with one single-file build in `share/index.html`
+- Typecheck and content check pass with no problems or warnings; every step was opened in headless Chrome to check highlights, arrows and labels
+- Artifacts: `ndr-rescue-agent-walkthrough/`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Chose the audience (a newcomer), the 8 levels and the single example followed through them
+- Found four places where the source documents disagree with each other; reported, not changed
+
+### Human Decisions
+
+- TBD
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+
+## ACT-034: Document boundaries, and the HLD merged into the architecture
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Review | Documentation
+
+### Human Direction
+
+- Stated the rule: each lower document expands the higher one in detail and does not repeat its decisions; if the LLD differs from a higher document, the higher document is updated
+- Asked for a check that requirements, architecture, HLD and LLD each stay within their boundary, and whether architecture and HLD should become one `ARCHITECTURE.md`
+- After the findings, asked for the fix, with the size of the architecture document kept within its purpose
+- Pointed out that most fixes start in the code or LLD, so "the higher document always wins" would work against the latest fixes; suggested a rule in `CLAUDE.md` to check the higher levels before a low-level change
+- Asked to delete the `hld` skill and keep one architecture skill
+- Supplied the guidance on keeping `CLAUDE.md` short, structured and consistent, with path-scoped rules for file-specific instructions
+
+### AI Execution
+
+- Read the documents and checked suspected mismatches against the code
+- Rewrote `ARCHITECTURE.md` with the architecture-level content of both documents (about 6,300 words, from about 22,600 in the two) and deleted `docs/hld/HLD.md`; section numbers 1 to 14 are unchanged
+- Moved detail to the LLD: rate-limit classes and TMS call behaviour (02), alert kinds (01), first-contact and eval-turn budgets (03, 05), the environment variables and module-level trade-offs (LLD README §6, §8)
+- Fixed mismatches: ledger rule L6 and three state changes missing from the higher document, the LLM time limit, a removed login lockout, old interrupt numbers, and a claim that masked message text goes on the timeline
+- Requirements: added decided rules that were only in lower documents (SD-07, SD-13 to SD-15, SD-30, SD-34, SD-42, SD-43, SD-46, SD-53, SD-54), removed design solutions, updated the cost notes (SD-49)
+- Updated references in code comments (no behaviour change), `STAKEHOLDERS_SIMULATION.md`, `docs/deviations.md`, the development plan, the `lld` and `engineering-executor` skills, and the document rules in `CLAUDE.md` §3 and §4
+- Added the change rule to `CLAUDE.md` §3 and pointed the other documents to it; replaced the `hld` skill with an `arch` skill that writes only `ARCHITECTURE.md`
+- Moved file-specific rules from `CLAUDE.md` to `.claude/rules/` (design documents, stakeholder entries, README, AI log); triggers and safety rules stay in `CLAUDE.md`. Corrected a wrong section reference in the `pr-create` skill and made its checks cover every design document
+- Artifacts: the files above, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Recommended one `ARCHITECTURE.md` and a separate LLD
+- Set a limit of about 7,000 words for `ARCHITECTURE.md` in `CLAUDE.md`
+- Left out the HLD's five-question analyses, its bias appendix and its list of applied refinements; they remain in the git history
+- First changed the development plan's conflict rule to "the higher document wins"; replaced after the human's objection by "no level wins automatically: find which side is current, and ask if unclear"
+
+### Human Decisions
+
+- Each document has one level; a lower one does not deviate from a higher one
+- Merge the HLD into `ARCHITECTURE.md` and keep its size limited
+- One architecture skill, no `hld` skill
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+
+## ACT-035: Audit of the Claude Code instruction files
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Review | Modification
+
+### Human Direction
+
+- Ran `/doctor prompt-audit` on the instruction files, then asked to apply all proposed patches and suggestions
+
+### AI Execution
+
+- Audited `CLAUDE.md`, the rules, skills and agents; reported 9 findings with patches and 7 flags
+- `council-review`: removed references to a skill that does not exist, corrected agent counts and question numbers, replaced word caps and statistics with plain criteria, removed version history, and settled that PR reviews are in scope
+- `lld`: replaced an undefined rule with "record the alternatives and why"
+- `stress-test`: corrected instructions that could not run; the guard now honours quotes, accepts the `STRESS_RUN_DIR=` prefix, and blocks command substitution, `..` paths and redirects outside the run folder; it is declared in each agent's own frontmatter, and the agents no longer load `CLAUDE.md` (SD-52)
+- Fixed invalid YAML in the `stress-ops-lead` agent and `stress-test` skill headers
+- Deleted the unused `whatsapp-onboarding` skill (SD-16) and the empty `api-design` folder
+- Checks: 58 guard cases, `council-review/tests/eval.sh`, and the stress scripts against a local dummy server. No stress test with real agents was run.
+- Artifacts: `.claude/skills/`, `.claude/agents/`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Kept PR reviews as a use of `council-review`, where the skill contradicted itself
+- Left the user-level `trace-review` skill unchanged, because it applies to every project
+
+### Human Decisions
+
+- Apply all proposed patches and suggestions
+
+### Human Review
+
+- **Reviewed:** TBD
 - **Approval:** TBD

@@ -1,4 +1,4 @@
-"""The only writer of timeline_event, cost_record and pg_notify (HLD section 2.1, LLD 01 section 2.2)."""
+"""The only writer of timeline_event, cost_record and pg_notify (LLD 01 section 2.2)."""
 
 from collections.abc import Mapping
 from typing import Any

@@ -1,4 +1,4 @@
-"""Settings, parsed once at start-up (LLD README section 6, HLD section 4.13).
+"""Settings, parsed once at start-up (LLD README section 6).
 
 Every variable is listed in .env.example. Unknown variables in .env are ignored.
 An empty value or a ``your-...-here`` placeholder counts as not set.
