@@ -1,6 +1,6 @@
 ---
 name: engineering-executor
-description: Implements software projects from PRD, architecture, HLD and LLD documents. Creates phase-wise development plans, provisions local infrastructure, writes isolated unit and integration tests, verifies the running application, fixes failures, and tracks architectural deviations. 
+description: Implements software projects from PRD, architecture and LLD documents. Creates phase-wise development plans, provisions local infrastructure, writes isolated unit and integration tests, verifies the running application, fixes failures, and tracks architectural deviations.
 ---
 
 # Engineering Executor
@@ -13,14 +13,13 @@ Read and understand the available project documents:
 
 - PRD
 - Architecture document
-- HLD
 - LLD
 
-Treat these documents as the source of truth. Identify contradictions, missing requirements, and ambiguities before implementation.
+Treat these documents as the source of truth when building something new. For a fix to code that already exists, follow the change rule in `CLAUDE.md` §3. Identify contradictions, missing requirements, and ambiguities before implementation.
 
 Maintain traceability across:
 
-`PRD → Architecture → HLD → LLD → Code → Tests`
+`PRD → Architecture → LLD → Code → Tests`
 
 ## 2. Planning (Mandatory First Step)
 
@@ -125,7 +124,7 @@ Maintain `docs/deviations.md`.
 
 Track every deviation across:
 
-`PRD → Architecture → HLD → LLD → Code`
+`PRD → Architecture → LLD → Code`
 
 For each deviation, capture:
 
@@ -138,7 +137,7 @@ For each deviation, capture:
 - Affected phase and files.
 - Resolution and approval status.
 
-Record deviations immediately. Never silently introduce architectural changes or mark them approved without authorization.
+Record deviations immediately. Once one is approved, update every document it makes wrong in the same change (`CLAUDE.md` §3). Never silently introduce architectural changes or mark them approved without authorization.
 
 ## 8. Multi-Session Continuity
 

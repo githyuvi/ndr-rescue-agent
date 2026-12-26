@@ -19,7 +19,7 @@ Run in parallel:
 Rules:
 
 - If the current branch is the base branch, do **not** open a PR. Ask the user for a branch name, create it with `git switch -c <name>`, and continue.
-- If there are uncommitted changes, tell the user. Commit only if they ask (see CLAUDE.md §4); otherwise proceed with what is committed.
+- If there are uncommitted changes, tell the user. Commit only if they ask (see CLAUDE.md §5); otherwise proceed with what is committed.
 - If a PR already exists (`gh pr view --json url,state 2>/dev/null`), report its URL and stop instead of creating a duplicate.
 
 ## 2. Review what goes in the PR
@@ -33,7 +33,7 @@ Before pushing, check the diff and report any problem to the user:
 
 - **Secrets**: scan for `key`, `token`, `secret`, `password`, `AKIA`, `BEGIN ... PRIVATE KEY`, long random strings, and tracked `.env`/`*.pem`/`*.key`/`credentials*.json`. If anything looks real, **stop** and tell the user; it must be rotated first.
 - **README.md**: updated if the change touches features, config, setup, or logins (feature status table, AI usage log entry).
-- **ARCHITECTURE.md**: updated if components, schema, or key design decisions changed.
+- **Design documents**: every level the change makes wrong is updated: requirements, ARCHITECTURE.md, `docs/lld/` (CLAUDE.md §3).
 - **.env.example**: updated if a new env var was added.
 
 ## 4. Push
@@ -64,7 +64,7 @@ gh pr create --base <base> --title "<title>" --body "$(cat <<'EOF'
 ## Checklist
 - [ ] No secrets or real credentials in the diff
 - [ ] README.md updated (feature status, AI usage log) if applicable
-- [ ] ARCHITECTURE.md updated if components/schema/design changed
+- [ ] Requirements, ARCHITECTURE.md and LLD updated where this change makes them wrong
 - [ ] `.env.example` updated if env vars were added
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
