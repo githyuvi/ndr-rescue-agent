@@ -1140,9 +1140,9 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ## ACT-037: Hosting cost analysis by block (COST_ANALYSIS.md)
 
-- **Date:** 2026-12-26
+- **Date:** 2026-12-26 to 2026-12-27
 - **Tool:** Claude Code
-- **Model:** Opus 5.5
+- **Model:** Opus 5.5; Opus 5.6 for the check on 2026-12-27
 - **Activity Type:** Analysis | Documentation
 
 ### Human Direction
@@ -1150,12 +1150,14 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Asked for a hosting-only (Railway) cost analysis of the major blocks, leaving LLM cost out
 - Asked for no assumed prices: each kind of operation (DB write, API call, memory and so on) gets a relative weight
 - Asked for it in `COST_ANALYSIS.md`
+- Asked for a review of ACT-037 and ACT-038, then a commit and push to `main`
 
 ### AI Execution
 
 - Read ARCHITECTURE.md, DEPLOYMENT.md and the worker, job runner, heartbeat, SSE, poller, rate-limiter and repository code to count the operations of each block
 - Defined three separate units (baseline memory-hours, activity cost units, storage) and relative weights for each operation; worked out the cost of each block per day at pilot scale, with unknown traffic as variables
-- Found that about 90% of activity cost does not depend on customer traffic: the rolling sweep updates every open NDR's row about 96 times a day, and the job runner's 1 s fallback poll runs all day
+- Found that most activity cost (about 96% after the corrections below) does not depend on customer traffic: the rolling sweep updates every open NDR's row about 96 times a day, and the job runner's 1 s fallback poll runs all day
+- Checked the figures against the code on 2026-12-27 and corrected two: the fallback poll runs in 8 slots, not one (measured: 48 idle claims in 5.5 s), and the cursor poll also updates the rows it reads. Background loops, not ingestion, are now the largest block. Also corrected the trade-off of a longer fallback poll: it delays retries and timers too
 - Artifacts: `COST_ANALYSIS.md`, `README.md`, `AI_USAGE_LOG.md`
 
 ### AI Decisions / Recommendations

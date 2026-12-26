@@ -66,30 +66,30 @@ Each figure is per environment per day, unless noted.
 - Traffic does not change this. It is the only block that costs the same at zero traffic.
 - Which service holds the most memory is **TBD**: read it from Railway's metrics. Postgres is the likely candidate, because of its buffer cache.
 
-### 3.2 Feed ingestion (poller, rolling sweep): **the largest activity block**
+### 3.2 Feed ingestion (poller, rolling sweep): **the second-largest activity block**
 
 | Part | How often | Cost per run | cu a day |
 |---|---|---|---|
-| Cursor poll | 1 a minute, about 2 TMS requests | TMS request 19 + `poll_state` upsert (`w`+`tx`) 5 = 24 a request | 2,880 × 24 ≈ **69,000** |
+| Cursor poll | 1 a minute, about 2 TMS requests: the last full page and the partly filled one after it | TMS request 19 + about 37.5 row updates on average (113) + `poll_state` upsert (`w`+`tx`) 5 ≈ 137 a request | 2,880 × 137 ≈ **393,000** |
 | Rolling sweep | `O`/50 pages every 15 min: 40 pages, so 3,840 pages a day | TMS request 19 + **50 row updates**, sent as one statement (50 `w` = 150) + `tx` 2 + `poll_state` 5 + reads 2 ≈ 178 | 3,840 × 178 ≈ **684,000** |
 | New NDRs stored | `D` a day | contact, shipment, NDR, conversation, job and timeline writes (6 `w`) + `tx` + `n` ≈ 21 | 400 × 21 ≈ **8,400** |
-| **Total** | | | **≈ 760,000** |
+| **Total** | | | **≈ 1,085,000** |
 
-**What drives it:** each sweep page updates all 50 NDRs on it, to refresh `last_seen_open_at` (`app/db/repos/shipments.py`). So every open NDR gets a new row version about 96 times a day, even when nothing changed. That is about 192,000 row writes a day at pilot scale, which also means dead rows for vacuum to clean up.
+**What drives it:** every page read, by the sweep or the cursor poll, updates all the known NDRs on it, to refresh `last_seen_open_at` (`app/db/repos/shipments.py`). So the sweep gives every open NDR a new row version about 96 times a day, even when nothing changed, and the cursor poll rewrites the NDRs on the last two pages every minute. That is about 192,000 + 108,000 = 300,000 row writes a day at pilot scale, which also means dead rows for vacuum to clean up.
 
-**How it scales:** it grows with `O` (open NDRs), not with customer traffic. The TMS rate limit caps it: sweeps stop at 12 requests a minute (`rate_ceiling_p2`), so at most about 17,000 pages a day per key, or about **3.1 M cu a day**. That ceiling is reached at roughly 4.5× pilot.
+**How it scales:** the sweep grows with `O` (open NDRs), not with customer traffic; the cursor poll stays about the same. The TMS rate limit caps the sweep: sweeps stop at 12 requests a minute (`rate_ceiling_p2`), so at most about 17,000 pages a day per key, or about **3.1 M cu a day**. That ceiling is reached at roughly 4.5× pilot.
 
-### 3.3 Background loops (fixed, no matter the traffic)
+### 3.3 Background loops (fixed, no matter the traffic): **the largest activity block**
 
 | Loop | How often | Cost per run | cu a day |
 |---|---|---|---|
-| Job-runner fallback poll | **every 1 s** when idle (`app/jobs/runner.py`, `POLL_S`), claim by `FOR UPDATE SKIP LOCKED` | `r` + `tx` ≈ 3 | 86,400 × 3 ≈ **259,000** |
+| Job-runner fallback poll | **every 1 s in each of 8 slots** when idle (`app/jobs/runner.py`, `POLL_S` and `concurrency`), so 8 claims a second | 2 small queries (`r` each) + begin and commit with nothing to flush ≈ 3 | 691,200 × 3 ≈ **2,074,000** |
 | Heartbeats, web and worker | every 15 s each | upsert `w` + `tx` = 5 | 11,520 × 5 ≈ **58,000** |
 | Worker monitor (web) | every 30 s | `r` | ≈ **2,900** |
 | Maintenance and recovery | every 10 min | ≈ 15 | ≈ **2,200** |
-| **Total** | | | **≈ 322,000** |
+| **Total** | | | **≈ 2,136,000** |
 
-**What drives it:** the job runner is woken by `NOTIFY`. The 1 s poll is only a fallback for a missed notification, but it runs all day, every day. This block is the second largest, and it costs the same with no customers at all.
+**What drives it:** the job runner is woken by `NOTIFY`. The 1 s poll covers a missed notification and picks up jobs that fall due later (retries, timers), but all 8 slots run it all day, every day. It costs the same with no customers at all. The figure depends heavily on the weight of an empty claim, so calibrate that first (§5).
 
 ### 3.4 First contact and no-reply timers
 
@@ -151,17 +151,17 @@ The example day at pilot scale, per environment (p = 0.6, t = 4, q = 0.5, C = 5)
 | Block | cu a day | Share | Grows with |
 |---|---|---|---|
 | Baseline, 3 always-on services | 72 M (separate unit) | — | Number of services × environments |
-| **Feed ingestion** | **≈ 760,000** | **≈ 63%** | Open NDRs `O`, capped by the TMS rate limit |
-| **Background loops** | **≈ 322,000** | **≈ 27%** | Nothing: fixed |
-| Customer turns | ≈ 76,000 | ≈ 6% | Messages × open consoles |
-| Write-back | ≈ 19,000 | ≈ 2% | Outcomes |
-| First contact and timers | ≈ 16,000 | ≈ 1% | New NDRs |
-| SSE heartbeats | ≈ 11,000 | ≈ 1% | Connection-hours |
-| **Total activity** | **≈ 1.2 M** | | |
+| **Background loops** | **≈ 2,136,000** | **≈ 64%** | Nothing: fixed |
+| **Feed ingestion** | **≈ 1,085,000** | **≈ 32%** | Open NDRs `O`, capped by the TMS rate limit |
+| Customer turns | ≈ 76,000 | ≈ 2% | Messages × open consoles |
+| Write-back | ≈ 19,000 | ≈ 0.6% | Outcomes |
+| First contact and timers | ≈ 16,000 | ≈ 0.5% | New NDRs |
+| SSE heartbeats | ≈ 11,000 | ≈ 0.3% | Connection-hours |
+| **Total activity** | **≈ 3.3 M** | | |
 
 **What this shows:**
 
-1. **About 90% of activity cost does not depend on customers.** The sweep and the background loops run the same whether or not anyone talks to the agent. Work driven by customers (turns, writes, first contact) is about 9%.
+1. **About 96% of activity cost does not depend on customers.** The feed reads and the background loops run the same whether or not anyone talks to the agent. Work driven by customers (turns, writes, first contact) is about 3%.
 2. **Dev costs about as much as production when nobody uses it.** It runs its own poller, sweep, loops and three services. `railway down` (DEPLOYMENT.md) stops web and worker; Postgres stays up.
 3. **The TMS rate limit caps ingestion cost.** At 10× pilot, customer-driven blocks grow 10×, but the sweep stops at its ceiling (§3.2).
 
@@ -169,8 +169,8 @@ The example day at pilot scale, per environment (p = 0.6, t = 4, q = 0.5, C = 5)
 
 | Lever | Block | Effect | Trade-off, and the document to check |
 |---|---|---|---|
-| Refresh `last_seen_open_at` only when it is older than some limit, or not at all | Ingestion | Cuts most of the 192,000 row writes a day | Closed-NDR detection depends on this field (LLD 03) |
-| Raise the job runner's fallback poll from 1 s to something like 10 s | Background loops | ≈ 259,000 down to ≈ 26,000 | Only matters when a `NOTIFY` is lost: those jobs start later (LLD 04) |
+| Raise the job runner's fallback poll from 1 s to something like 10 s | Background loops | ≈ 2,074,000 down to ≈ 207,000 | A job whose `NOTIFY` is lost, and a job due later (a retry or a timer), can start up to 10 s late (LLD 04) |
+| Refresh `last_seen_open_at` only when it is older than some limit, or not at all | Ingestion | Cuts most of the 300,000 row writes a day | Closed-NDR detection depends on this field (LLD 03) |
 | Take dev down when it is not in use | All, in dev | Removes about half the total bill | Dev must be redeployed before use |
 | Heartbeat every 30 s instead of 15 s | Background loops | Halves ≈ 58,000 | Must still meet "worker failure noticed within 2 min" (ARCHITECTURE.md §9.1) |
 | Put changed fields in live events, so consoles do not fetch again | Turns, write-back | Removes most of `6.5 × C` per event | Larger events, and a change to the ids-only design (ARCHITECTURE.md §6.2) |
