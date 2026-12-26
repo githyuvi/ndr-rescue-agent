@@ -186,7 +186,7 @@ TMS NDR events (poll / webhook)
 
 **Engineering and operations**
 - Docs, tests, and env-flag-enabled eval hooks.
-- A deployed, publicly reachable instance. Hosting and uptime commitment: TBD.
+- A deployed, publicly reachable instance. Uptime commitment: TBD.
 
 ---
 

@@ -128,6 +128,17 @@ scripts/server.sh stop --db
 | `scripts/eval-harness.sh` | Accuracy on the 300 gold samples (needs `local/`); add `--live --sample 50` to use DeepSeek (billed) |
 | `scripts/smoke-llm.sh` | Optional: a few real DeepSeek calls with synthetic messages (billed) |
 
+## Deployment
+
+Two public environments on Railway, each with its own web, worker and database. Steps, settings and troubleshooting are in [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
+| Environment | URL | Deploys from |
+|---|---|---|
+| Production | https://web-production-231734b1.up.railway.app | branch `prod` |
+| Dev | https://web-dev-a6c7bb98.up.railway.app | branch `dev` |
+
+To release, pull `main`, then run `git push origin main:dev` or `git push origin main:prod`. Each environment's settings live in the local, gitignored files `.env.dev` and `.env.prod`.
+
 ## More details
 
 - **Database steps alone:** `.venv/bin/python -m app.cli migrate`, `seed-brands` or `seed-demo-users`.
@@ -210,6 +221,7 @@ Demo-only accounts with fake credentials.
 | Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | Phase 13: per-model LLM modules, USD costs | ✅ | Each model has its own completion, usage, errors, retry, prompt, limits and pricing modules; costs are USD ranges; target $0.111 per rescue |
 | Stress-test skill (`.claude/skills/stress-test/`) | 🚧 | Black-box team (lead + ops-lead/desk/customer personas) that attacks one live link over the APIs through a file message board; no spend cap or load ceiling (SD-51), lead is blind too (SD-52); scripts smoke-tested, not yet run end-to-end against the app |
+| Deployment on Railway ([`DEPLOYMENT.md`](DEPLOYMENT.md)) | ✅ | Dev and production, each with web, worker and PostgreSQL; deploys from branches `dev` and `prod`; eval hooks on in both (SD-57); health, frontend, demo login and TMS polling checked on 2026-12-26; uptime commitment TBD (Q12) |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
 
 ## AI usage log
@@ -252,3 +264,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-26 | Claude Code / Opus 5.5 | Post-booking rules, desk RTO block, open-NDR count, pincode cache per tenant, no login lockout (ACT-032) | Human decided SD-53 to SD-56, the cache key and the open-NDR count; AI explained, researched PII tools, built and tested; human reviewed |
 | 2026-12-26 | Claude Code / Opus 5.6 | Check document boundaries; merge the HLD into ARCHITECTURE.md (ACT-034) | Human set the document hierarchy, chose the merge, corrected the conflict rule and asked for one architecture skill; AI checked, merged and fixed mismatches; human reviewed and approved |
 | 2026-12-26 | Claude Code / Opus 5.6 + Haiku | Audit and fix the Claude Code skills, agents and stress-test guard; stress test of the local server (ACT-035) | Human ran the audit, asked to apply all of it, set the stress-test target and team, and asked for the `board.sh` fix; AI audited, fixed, tested and ran the stress test; human reviewed and approved |
+| 2026-12-26 | Claude Code / Opus 5.5 | Deploy dev and production on Railway; `DEPLOYMENT.md` (ACT-036) | Human chose the host, branches, env files, eval hooks (SD-57) and CI wait, and ran the setup commands; AI planned, debugged and wrote the docs |

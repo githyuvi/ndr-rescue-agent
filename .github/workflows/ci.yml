@@ -4,7 +4,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # dev and prod are the deploy branches: Railway waits for these checks (DEPLOYMENT.md)
+    branches: [main, dev, prod]
   pull_request:
 
 permissions:

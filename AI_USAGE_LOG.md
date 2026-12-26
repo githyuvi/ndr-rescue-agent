@@ -1083,3 +1083,53 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** Yes, by the project owner (stated 2026-12-26)
 - **Approval:** Approved by the project owner (stated 2026-12-26)
+
+## ACT-036: Dev and production on Railway, and DEPLOYMENT.md
+
+- **Date:** 2026-12-26
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+- **Activity Type:** Deployment | Debugging | Documentation
+
+### Human Direction
+
+- Asked for the backend, frontend and database to be hosted on Railway in a dev and a production environment, with `DEPLOYMENT.md` written only once everything worked
+- Ran every command at first and asked for them in `!` form; later let the AI run non-destructive commands itself
+- Chose branch `prod` for production and `dev` for dev, with releases cut from `main`
+- Asked for local `.env.dev` and `.env.prod` files
+- Made the dashboard changes: service settings, GitHub source, builder, health-check path
+- Asked that only the owner may push or merge to `main`, `dev` and `prod`, then asked for a commit and a PR
+
+### AI Execution
+
+- Read the Dockerfile, config, entry points, migrations and health checks, and planned one Railway project with two environments, each with web, worker and PostgreSQL
+- Gave commands that keep secrets out of the conversation: keys generated or read from the env files and sent on stdin, and variable listings cut to names
+- Found that `railway environment edit` only stages changes, and moved service settings to the dashboard
+- Debugged the failing web health check: Railway checks `PORT` (default 8080), and an app listening on `::` is refused. Fixed with `PORT=8000` and `WEB_HOST=0.0.0.0`, confirmed by turning the check off, calling `/readyz` on the domain, and turning it back on
+- Created dev as a copy of production with its branch, TMS key, encryption key and `APP_ENV` overridden at creation; checked without printing values that dev's variables match `.env.dev`, that its secrets differ from production's, and that its database is separate
+- Checked both environments: `/healthz`, `/readyz` and the frontend return 200, `/docs` is hidden only in production, demo login works, and the worker polls the TMS
+- Found that branch protection and rulesets are unavailable for this private repository on a free plan; the owner is its only collaborator
+- Added `dev` and `prod` to the CI push triggers, so Railway's wait for CI has checks to wait for
+- Wrote `DEPLOYMENT.md`; updated ARCHITECTURE.md §10, §11 and Q12, the requirements line on hosting, README, and SD-57
+- Artifacts: `DEPLOYMENT.md`, `.github/workflows/ci.yml`, `ARCHITECTURE.md`, `PROJECT_REQUIREMENTS.md`, `STAKEHOLDERS_SIMULATION.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Created the services empty, so nothing deployed before its settings existed
+- Kept `DATABASE_URL`, `WEB_HOST`, `WEB_PORT` and `PORT` out of the env files, so a sync cannot overwrite them
+- Runs migrations and seeds as the web pre-deploy command, because all three are safe to repeat
+- Recommended eval hooks on in production only; the owner chose both (SD-57)
+- Recommended waiting for CI in production only; the owner chose both
+
+### Human Decisions
+
+- Railway as the host; branches `prod` and `dev`; local `.env.prod` and `.env.dev`
+- A separate TMS tenant key per environment; one shared LLM key
+- Eval hooks on in both environments (SD-57)
+- Wait for CI in both environments
+- Only the owner may push or merge to `main`, `dev` and `prod`
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
