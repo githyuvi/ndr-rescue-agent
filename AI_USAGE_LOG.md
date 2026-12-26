@@ -1208,3 +1208,49 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** Yes, by the project owner (stated 2026-12-27)
 - **Approval:** TBD
+
+## ACT-039: Handling of unfamiliar reasons and languages, and the agent's scope
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.6
+- **Activity Type:** Analysis | Documentation | Design | Implementation | Testing
+
+### Human Direction
+
+- Found that the TMS sandbox accepts any reason code and language, and asked what our system does with them
+- Limited the work to handling after an NDR is stored; ingestion is separate work. First planning only, then asked for design, code, tests, documents, a commit and a PR, using subagents
+- Designed the approach: read the meaning of the code and the remark, use only the remark when the code is gibberish, and otherwise ask the customer a general question that shows the order
+- Asked for the agent's scope to be decided and documented
+- Corrected the scope list: off-topic chats and abuse are in scope, because the agent handles them itself
+
+### AI Execution
+
+- Ran the real worker on a throwaway database: a stored NDR with an unknown reason is never contacted, an unknown language opens in English, and off-topic messages never end the chat
+- Read two pages of the live sandbox feed (read-only) to see which values it returns
+- Recorded SD-58 to SD-63 and updated the requirements, including the list of what the agent handles and what goes to ops
+- Designed the change and wrote the shared types, then ran three subagents on separate files: understanding and LLM; conversation engine; texts, console and metrics. Reviewed and integrated their work
+- Built: reading an unfamiliar reason with the LLM, the general question flow, wrong-number and other-request hand-overs, the off-topic close and reopening, migration 0005, texts in four languages, the console view of the raw and the understood reason
+- Checked with the live model on synthetic data, for about 0.02 US dollars in total: 33 of 33 smoke cases, 50 of 50 sampled gold conversations, and 20 full conversations against a fake TMS. All 300 gold conversations with the offline stand-in: 299 pass, the same as before the change
+- Found and fixed on the way: the Tamil answer "wrong number" was masked as an address, so the model never saw it; the purge left addresses in the stored template values (`main` had this for confirmed addresses); STOP in a closed chat with a newer conversation for the same NDR broke a database rule
+- Artifacts: `STAKEHOLDERS_SIMULATION.md`, `PROJECT_REQUIREMENTS.md`, `ARCHITECTURE.md`, `docs/lld/`, `docs/wording-review.md`, `README.md`, `AI_USAGE_LOG.md`, `app/`, `frontend/src/`, `tests/`, `eval_harness/`, `scripts/`
+
+### AI Decisions / Recommendations
+
+- Recommended sending reasons the customer can't fix straight to ops, leaving the house number out of the first message, and closing on the third off-topic message in a row; the owner accepted all three
+- Built the scope list by applying the owner's rule to earlier decisions
+- Raised four open points (SD-62); the owner accepted three
+- Pointed out that a rule against chats returning from ops would reverse SD-22(c); the owner kept SD-22(c)
+- Proposed where resuming does not fit (SD-63); the owner accepted all three
+- Left four details that came up while building as SD-64 (Proposed)
+- When the model is unsure or down, the general question is asked instead of guessing a reason
+
+### Human Decisions
+
+- SD-58 to SD-63
+- SD-22(c) stays: the agent resumes after a late reply; the rule against it was dropped
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
