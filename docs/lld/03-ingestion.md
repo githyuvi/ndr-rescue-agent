@@ -1,6 +1,6 @@
 # LLD 03: Ingestion
 
-Implements HLD §3.1 (F1 stages 1–4 and 7), §4.3 (TMS webhook receiver), ARCHITECTURE.md §6 (cursor poll, count check, order check, rolling sweep), T14 (new versus backlog) and T15 (full sweep on first boot only). Runs in the worker process. Code: `app/ingestion/` (`checks.py`, `poller.py`, `upsert.py`) and `app/api/tms_webhook.py`.
+Implements ARCHITECTURE.md §4.1 steps 1 and 2, §6.1 (cursor poll, count check, order check, rolling sweep), T22, T14 (new versus backlog) and T15 (full sweep on first boot only). Runs in the worker process. Code: `app/ingestion/` (`checks.py`, `poller.py`, `upsert.py`) and `app/api/tms_webhook.py`.
 
 ## 1. Data structures
 
@@ -56,7 +56,7 @@ Constants (`poller.py`, `upsert.py`):
 
 ```python
 class Poller:
-    """One task in the worker. Owns the poller advisory lock for its lifetime (Arch, HLD §2.3)."""
+    """One task in the worker. Owns the poller advisory lock for its lifetime (Arch §2.2)."""
     def __init__(self, db: Database, tms: TmsClient, upsert: NdrUpserter, recorder: Recorder,
                  clock: Clock, settings: Settings) -> None: ...
     async def run(self, stop: asyncio.Event) -> None: ...   # loops step() until stop; then close()
@@ -130,7 +130,7 @@ The worker starts the poller only when `TMS_API_KEY` is set. Without it the work
 
 `seq(id)`: if `id` starts with `prefix` and the rest is 1 to 18 digits (it is stored as `bigint`), return that rest as an integer. Otherwise return None.
 
-Why this works even when the tenant part of the id ends in digits: those digits are then constant, and they fold into the number as a fixed leading part `D`. The id is `prefix + D + n`, with `n` zero-padded to width `w`. For a fixed `w` the order is the order of `n`. When `w` grows by one, `D·10^(w+1) + n' ≥ 10·D·10^w > D·10^w + (10^w − 1)` for any `D ≥ 1`, so the order still holds. If `D` is empty the number is just `n`. Numbers are compared as integers, never as strings (Arch §6).
+Why this works even when the tenant part of the id ends in digits: those digits are then constant, and they fold into the number as a fixed leading part `D`. The id is `prefix + D + n`, with `n` zero-padded to width `w`. For a fixed `w` the order is the order of `n`. When `w` grows by one, `D·10^(w+1) + n' ≥ 10·D·10^w > D·10^w + (10^w − 1)` for any `D ≥ 1`, so the order still holds. If `D` is empty the number is just `n`. Numbers are compared as integers, never as strings.
 
 **Relearning.** While the cursor is not trusted, sweep page 1 relearns the prefix from its ids. The new prefix is taken only if it differs and every id on that page fits it; `cursor_seq` is then reset to 0, because numbers of the old pattern do not compare with the new ones. Ids stored under the old prefix stay as they are (README §10, ingestion-1).
 
@@ -152,7 +152,7 @@ cursor_tick():
   in one transaction: count check (§3.4) with the last total; save poll_state
 ```
 
-At pilot scale this is about 2 requests a tick (HLD §5.3).
+At pilot scale this is about 2 requests a tick.
 
 ### 3.4 Feed checks
 
@@ -194,7 +194,7 @@ end_of_cycle():
     if the mode is FULL:
         last_full_sweep_at = now; force_full_sweep = false
         clean_full_cycles = clean_full_cycles + 1 if sweep_cycle_new_found == 0 else 0
-        if not cursor_trusted and clean_full_cycles >= 3:          # "several runs in a row" [Arch §6]
+        if not cursor_trusted and clean_full_cycles >= 3:          # several clean runs in a row
             cursor_trusted = true; clear alerts feed_order_violation and feed_id_pattern_changed
     if now - sweep_cycle_started_at > 2 × SWEEP_TARGET_CYCLE: raise alert sweep_cycle_overrun
     else clear sweep_cycle_overrun
@@ -228,7 +228,7 @@ The closure check leaves out NDRs whose conversation is `CLOSED`. Such an NDR th
    - Create the conversation: `state NEW`, `channel = settings.live_channel`, `(flow, draft) = initial_flow(reason_code, courier_remark, brand)` (05 §3.1), the draft sealed. If the NDR already has an active conversation (`insert` returns None), skip the rest.
    - Enqueue `first_contact` (04 §1.1): priority 2 if `is_new`, else 4; `due_at = now`; `sort_at = first_contact_deadline`; `dedupe_key = first_contact:<conversation_id>`; `max_attempts = 6`.
 
-A failure rolls the whole page back. The next tick reads the page again, and the dedupe makes that safe (HLD §3.1 stage 3).
+A failure rolls the whole page back. The next tick reads the page again, and the dedupe makes that safe.
 
 ### 3.7 Baseline (first boot, T15)
 
@@ -244,7 +244,7 @@ baseline():
 
 If the worker restarts in the middle, the baseline runs again from page 1. That is safe because of the dedupe. NDRs that arrive during the 1.5–2 minutes of the baseline are labelled backlog. This is accepted in T14.
 
-### 3.8 NDR closed (interrupt 7)
+### 3.8 NDR closed in the TMS
 
 `NdrUpserter.mark_closed` sets `tms_status = 'closed'` and `closed_seen_at` (`NdrRepo.mark_closed`, only if it was open). If the NDR has an active conversation, it enqueues `ndr_closed` (priority 3, due now, `dedupe_key = ndr_closed:<conversation_id>`). The handler calls `TurnService.on_ndr_closed` (05 §3.10), which decides between closing with `closed_in_tms` and reconciling an in-flight write.
 
@@ -262,6 +262,15 @@ POST /api/tms/webhook:
 
 The poller listens for `poll_hint` on its lock connection. The webhook never creates an NDR (polling is the source of truth [Arch]). The TMS webhook has no authentication scheme to verify (Q10), so any caller is accepted. The worst a caller can do is make us poll a few seconds earlier, which the 5-second gap in §3.1 limits.
 
+### 3.10 Time budget to first contact (Arch §9.1)
+
+| Step | Worst case |
+|---|---|
+| The NDR shows up in the feed after the failed attempt | Unknown (H7) |
+| The cursor poll finds it | 60 s, plus 60 s more if P1 has to wait for the next minute |
+| The job is claimed, the opener built and posted | About 3 s |
+| **Total** | **About 3 minutes**, or about 16 if only the rolling sweep finds it. Delivery then waits for the customer to open the chat (SD-44). |
+
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
@@ -277,7 +286,7 @@ The poller listens for `poll_hint` on its lock connection. The webhook never cre
 | Database error during a page | asyncpg exception | The page transaction rolls back. The step ends with a 15 s back-off, and the page is read again. | — |
 | Cursor item moved further back than one page | §3.3 walk-back | Extra P1 reads, bounded by the page count | — |
 | Closure lookup fails | `TmsError` | Stop the lookups for this cycle; the rest are candidates next cycle | Closure seen one cycle later |
-| Sweep falls behind | Cycle time > 2 × target | Alert `sweep_cycle_overrun` (HLD §5.3 says the sweep is the first thing to break at 10x) | Ops sees the alert |
+| Sweep falls behind | Cycle time > 2 × target | Alert `sweep_cycle_overrun` (at 10x the sweep is the first thing to break, Arch §9.2) | Ops sees the alert |
 | Worker dies | Heartbeat stale | Alert `worker_stale` from the web process (04 §3.6) | — |
 
 ## 5. Dependencies

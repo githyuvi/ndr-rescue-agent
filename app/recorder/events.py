@@ -1,4 +1,4 @@
-"""NOTIFY events: ids and status only, never PII (HLD sections 3.8 and 4.5)."""
+"""NOTIFY events: ids and status only, never PII (LLD 01 section 2.2)."""
 
 import json
 from typing import Annotated, ClassVar, Literal

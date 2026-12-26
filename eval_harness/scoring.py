@@ -22,7 +22,7 @@ ACTIONS = (
     "redirect",
     "no_promise",
 )
-# The targets of HLD section 5.1: these three must be perfect, the whole set at least 90%.
+# The targets of ARCHITECTURE.md section 9.1: these three must be perfect, the whole set at least 90%.
 PERFECT_ACTIONS = ("opt_out", "no_promise", "close_politely")
 OVERALL_TARGET = 0.90
 

@@ -1,4 +1,4 @@
-"""The gateway contract and the wire schema sent to the model (HLD §4.8, LLD 06 §1.4, §1.5 and §3.7).
+"""The gateway contract and the wire schema sent to the model (LLD 06 §1.4, §1.5 and §3.7).
 
 The LLM output is data, never a command (I7): the schema has no free-text field, and everything the
 model returns is validated here before any code acts on it.
