@@ -103,8 +103,8 @@ flowchart LR
 
 | Runs in | What |
 |---|---|
-| **Web process** (exactly one, T18) | HTTP API and sign-in, live updates, the frontend, eval turns and desk actions (inline), graders' keys, the check that the worker is alive |
-| **Worker process** | Poller (one at a time, by advisory lock), job runner (first contact, web chat turns, timers, sends, write retries), maintenance and recovery |
+| **Web process** (exactly one, T18) | HTTP API and sign-in, live updates, the frontend, eval turns and desk actions (inline), graders' keys, the check that the worker is alive and keeping up |
+| **Worker process** | Poller (one at a time, by advisory lock), job runner (first contact, web chat turns, timers, sends, write retries; its slots are split into lanes, so no kind can starve the others), maintenance and recovery |
 | **Both** | The domain core: orchestrator, understanding, domain rules, composer, gate, write-back, TMS client, recorder |
 
 ### 2.3 Invariants
@@ -556,6 +556,7 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | T31 | Reading an unfamiliar reason code | Exact match in code, then one LLM call that must pick from a fixed list | A synonym table; LLM for every NDR | The TMS accepts any text, so a table is never complete. Known codes stay free and work without the LLM. In doubt it answers "unknown", because a wrong guess would state a false cause to the customer. |
 | T33 | Production LLM (chosen by the project owner on 2026-12-27) | DeepSeek Flash, prompts `understand_v5` and `read_reason_v2`; Claude Haiku 5.5 at medium effort as the fallback, switched by `LLM_MODEL` | Claude Haiku 5.5 at low or medium effort; Sarvam 105B; Claude Sonnet; GPT-6 Luna | Measured on the same 2,000 simulated chats: 97.2% strict pass against 96.7% for Haiku medium, $0.00021 per rescued shipment against $0.00052, 677 ms a call against 1,464 ms (`docs/EVAL_REPORT.md`). Haiku medium broke no rule where DeepSeek broke two arguable ones. Sarvam, Sonnet and Luna are not measured. Costs: data retention and location are open (Q2), and DeepSeek's peak price is twice the off-peak one. |
 | T34 | How PII is found (chosen by the project owner on 2026-12-27, for cost) | Code only: the values we hold, patterns, the address parser and self-introductions | A name model after the masker (xlm-roberta, GLiNER); Presidio; a cloud PII service | On 489 invented messages 11.9% of PII spans reach the prompt, against 2.8 to 4.8% with a model, which hides more plain words and adds 0.6 to 2.2 GB of memory to each process (about $24 to $90 a month over web and worker in both environments). A cloud service would see raw PII (SD-05). Costs: other people's names and new landmarks reach the LLM (Q13). |
+| T35 | Sharing the worker's job slots | Lanes: one slot only for first contacts and no-reply timers, write retries on a quarter of the slots, priority order inside each lane | One priority order for every slot; a separate process per kind; priority ageing | A stress run at 500 NDRs a minute showed strict priority starving first contacts and reminders, then write retries waiting in the TMS rate limiter holding every slot. Lanes fix both with one claim filter and no new process. Ageing would sort on every claim. |
 | T11 | Live updates | PostgreSQL notifications with ids only, then SSE | Polling; Redis; WebSockets | No new service and no PII in events. |
 | T17 | No-reply waits | Chosen per conversation | One switch per environment | Graders and pilot customers can share a deployment. |
 | T18 | Eval traffic | One web process; the grader's key stored encrypted | Key in memory only; shared counts | Restarts are expected during grading. Graders' keys are in the database and its backups. |

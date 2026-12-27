@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     no_reply_reminder_delay: Duration = timedelta(hours=12)
     no_reply_handover_delay: Duration = timedelta(hours=12)
     poll_interval: Duration = timedelta(seconds=60)
+    worker_concurrency: Annotated[int, Field(ge=1, le=64)] = 8  # job slots in one worker (LLD 04 §3.2)
     sweep_target_cycle: Duration = timedelta(minutes=15)
 
     @model_validator(mode="before")

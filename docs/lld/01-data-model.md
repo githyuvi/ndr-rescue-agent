@@ -389,7 +389,7 @@ MaskedDetails = dict[str, DetailValue]
 
 `AlertKind` in the same file, shown on the console:
 
-`feed_order_violation, feed_closures_held, feed_read_failing, ndr_reopened, feed_items_parked, feed_id_pattern_changed, feed_count_mismatch, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
+`feed_order_violation, feed_closures_held, feed_read_failing, ndr_reopened, feed_items_parked, feed_id_pattern_changed, feed_count_mismatch, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, jobs_backlog, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
 
 ### 1.11 Feed records and ingestion state
 

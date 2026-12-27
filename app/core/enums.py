@@ -184,6 +184,7 @@ class AlertKind(StrEnum):
     WORKER_STALE = "worker_stale"
     WRITES_FAILED = "writes_failed"
     JOBS_DEAD = "jobs_dead"
+    JOBS_BACKLOG = "jobs_backlog"
     LEASE_LOST = "lease_lost"
     TMS_AUTH_FAILED = "tms_auth_failed"
     TMS_SCHEMA_MISMATCH = "tms_schema_mismatch"

@@ -12,8 +12,9 @@ from app.core.enums import JobKind
 from app.core.records import NewJob
 from app.db.repos.jobs import JobRepo
 from app.db.repos.ops import AlertRepo
+from app.jobs.monitor import WorkerMonitor
 from app.jobs.queue import JobQueue, Requeue
-from app.jobs.runner import JobRunner
+from app.jobs.runner import FOLLOW_UP, NO_TMS_RETRY, JobRunner, lanes_for
 from app.recorder.recorder import Recorder
 
 from .virtual_time import clock, db
@@ -157,3 +158,72 @@ async def test_a_hung_handler_and_a_missing_one_are_failures(queue, clock):
     assert await runner.run_one() and await runner.run_one()
     assert (await stored(queue, hung)).last_error == "TimeoutError"
     assert (await stored(queue, unknown)).last_error == "NoHandler"
+
+
+def test_lanes_keep_a_follow_up_slot_and_cap_write_retries():
+    assert len(lanes_for(1)) == 1  # below 4 slots every slot takes any kind
+    assert all(lane.only is None and not lane.exclude for lane in lanes_for(3))
+    eight = lanes_for(8)
+    assert eight.count(FOLLOW_UP) == 1
+    assert eight.count(NO_TMS_RETRY) == 5
+    may_retry = [lane for lane in eight if lane.only is None and JobKind.WRITE_RETRY not in lane.exclude]
+    assert len(may_retry) == 2
+
+
+async def test_a_lane_claims_only_its_kinds(queue, clock):
+    retry = await enqueue(queue, job(clock, kind=JobKind.WRITE_RETRY, priority=1))
+    inbound = await enqueue(queue, job(clock, kind=JobKind.PROCESS_INBOUND, priority=0))
+    first = await enqueue(queue, job(clock, kind=JobKind.FIRST_CONTACT, priority=2))
+    assert (await queue.claim("w", only=FOLLOW_UP.only)).id == first
+    assert (await queue.claim("w", exclude=NO_TMS_RETRY.exclude)).id == inbound
+    assert await queue.claim("w", exclude=NO_TMS_RETRY.exclude) is None  # only the retry is left
+    assert (await queue.claim("w")).id == retry
+
+
+async def test_slow_write_retries_do_not_starve_first_contact(queue, clock):
+    """Write retries that wait in the TMS rate limiter fill at most a quarter of the slots."""
+    for _ in range(20):
+        await enqueue(queue, job(clock, kind=JobKind.WRITE_RETRY, priority=1))
+    retries_running = peak = 0
+    release = asyncio.Event()
+    contacted = asyncio.Event()
+
+    async def slow_retry(_):
+        nonlocal retries_running, peak
+        retries_running += 1
+        peak = max(peak, retries_running)
+        await release.wait()
+        retries_running -= 1
+
+    async def first_contact(_):
+        contacted.set()
+
+    stop = asyncio.Event()
+    handlers = {JobKind.WRITE_RETRY: slow_retry, JobKind.FIRST_CONTACT: first_contact}
+    runner = JobRunner(queue, handlers, concurrency=8, poll_s=0.05)
+    task = asyncio.create_task(runner.run(stop))
+    await asyncio.sleep(0.3)  # every slot that may take a retry has one
+    await enqueue(queue, job(clock))
+    await asyncio.wait_for(contacted.wait(), 5)
+    assert peak == 2
+    release.set()
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+
+async def test_jobs_backlog_is_raised_and_cleared(queue, clock):
+    monitor = WorkerMonitor(queue.db, Recorder(), clock, backlog_after_s=300)
+    waiting = await enqueue(queue, job(clock))
+    await monitor.check()
+    assert "jobs_backlog" not in await alerts(queue)
+    await clock.sleep(301)
+    await monitor.check()
+    assert "jobs_backlog" in await alerts(queue)
+    async with queue.db.tx() as tx:
+        detail = await tx.fetchval("SELECT detail FROM alert WHERE kind = 'jobs_backlog'")
+    assert detail == {"first_contact": 1, "oldest_s": 301}
+    claimed = await queue.claim("w")
+    assert claimed.id == waiting
+    await queue.complete(claimed)
+    await monitor.check()
+    assert "jobs_backlog" not in await alerts(queue)
