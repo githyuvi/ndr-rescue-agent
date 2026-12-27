@@ -9,7 +9,7 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from urllib.parse import urlsplit, urlunsplit
 
@@ -56,8 +56,9 @@ async def _admin(sql: str) -> None:
 
 
 @asynccontextmanager
-async def stack(provider):
-    """A migrated throwaway database, the fake TMS, and the web and worker processes wired to both."""
+async def stack(provider, *, start: datetime = START, own_key: str | None = None):
+    """A migrated throwaway database, the fake TMS, and the web and worker processes wired to both.
+    With ``own_key`` the worker also polls the feed of that tenant."""
     if urlsplit(ADMIN_URL).hostname not in ("localhost", "127.0.0.1"):
         raise SystemExit("error: the harness only creates databases on a local server")
     name = f"ndr_eval_harness_{secrets.token_hex(6)}"
@@ -69,7 +70,7 @@ async def stack(provider):
             await migrate(connection)
         finally:
             await connection.close()
-        clock = await VirtualClock.install(url)
+        clock = await VirtualClock.install(url, start)
         db = await Database.connect(url)
         fake = FakeTms(clock)
         await fake.start()
@@ -77,7 +78,7 @@ async def stack(provider):
             await seed_brands(db)
             settings = Settings(
                 tms_base_url=fake.url,
-                tms_api_key=None,
+                tms_api_key=SecretStr(own_key) if own_key else None,
                 database_url=SecretStr(url),
                 pii_encryption_key=SecretStr(base64.b64encode(secrets.token_bytes(32)).decode()),
                 eval_hooks_enabled=True,

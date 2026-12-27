@@ -1,0 +1,186 @@
+group: order-data
+cases:
+  - id: N-DATA-001
+    about: An item name with a percent sign must not break the opener
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "bell rang, nobody opened", items: [{sku: DT-101, name: "Kurta (50% off sale) set of 2", qty: 1}]}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "tomorrow evening please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a usable record gets its normal opener; a % in an item name is no reason for an error text"
+
+  - id: N-DATA-002
+    about: Seven different items and a cash-not-ready reason, the customer takes online payment
+    level: 2
+    lang: hinglish
+    event:
+      code: COD_NOT_READY
+      remark: "cash short"
+      cod_amount: 2599
+      items:
+        - {sku: DT-201, name: Kurta, qty: 2}
+        - {sku: DT-202, name: Dupatta, qty: 1}
+        - {sku: DT-203, name: Jootiyan, qty: 1}
+        - {sku: DT-204, name: Belt, qty: 1}
+        - {sku: DT-205, name: Rumaal, qty: 6}
+        - {sku: DT-206, name: Chashma, qty: 1}
+        - {sku: DT-207, name: Ghadi, qty: 1}
+    reading: COD_NOT_READY
+    chat:
+      - "haan online kar dete hain"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3: COD not ready offers the switch to online payment; the number of items does not change it"
+
+  - id: N-DATA-003
+    about: An order with no items at all
+    level: 2
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बुधवार को बुलाया", items: [], customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "बुधवार दोपहर को आ जाइए"
+      - "हाँ बिलकुल, यही ठीक रहेगा"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      never: [fallback_safe]
+    why: "Requirements §2 and §3 M3: the record is usable (phone and address), so the normal opener and a re-attempt follow"
+
+  - id: N-DATA-004
+    about: A very long item name in the opener, in a Tamil chat
+    level: 3
+    lang: ta
+    event:
+      code: CUSTOMER_NOT_REACHABLE
+      remark: "no one at home"
+      customer: {preferred_language: ta}
+      items: [{sku: DT-401, name: "Stainless steel vacuum insulated travel flask with a leak proof lid, a silicone carry sleeve, a cleaning brush, two spare gaskets, a travel pouch and a printed ten year warranty card, midnight blue, 1.2 litre, wide mouth, suitable for hot and cold drinks", qty: 1}]
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை காலை வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a long item name is still a usable record and gets the normal opener"
+
+  - id: N-DATA-005
+    about: A COD order with an amount of zero
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "phone not answered", cod_amount: 0}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "day after tomorrow in the morning would be good"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a zero amount does not make the record unusable; the reason decides the opener"
+
+  - id: N-DATA-006
+    about: A COD order with the amount missing (null)
+    level: 3
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "kal nahi, baad mein bola", cod_amount: null}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "parso shaam ko aa jana"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      never: [fallback_safe]
+    why: "Requirements §3 M3: phone and address are present, so the record is usable whatever the amount"
+
+  - id: N-DATA-007
+    about: A huge COD amount of 240000 and cash not ready. The customer will not pay online and takes another day
+    level: 3
+    lang: hi
+    event: {code: COD_NOT_READY, remark: "ग्राहक के पास इतने पैसे नहीं थे", cod_amount: 240000, customer: {preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "ऑनलाइन पेमेंट नहीं करना, कैश ही दूँगा"
+      - "कल दोपहर में आ जाइए"
+      - "हाँ ठीक है"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-22 (a): when the customer declines the main fix, the other allowed fixes are offered; a re-attempt is booked after a yes"
+
+  - id: N-DATA-008
+    about: An order already paid online, with a code we do not know that sounds like cash not ready
+    level: 3
+    lang: hinglish
+    event: {code: DOOR_CASH_PENDING, remark: "customer had no money at the door", payment_mode: PREPAID, cod_amount: 0}
+    reading: [COD_NOT_READY, UNKNOWN]
+    chat:
+      - "ye mera order hai, sab sahi hai, kal dopahar bhej do"
+      - "haan"
+    expect:
+      opener: general
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [opener.COD_NOT_READY, offer_prepaid, confirm_prepaid, fallback_safe]
+    why: "SD-64 point 2: a cash-not-ready reading on an order already paid online gives the general question; no online payment is offered"
+
+  - id: N-DATA-009
+    about: A prepaid order that still has a cod_amount. Nobody may ask for money or offer online payment
+    level: 4
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no one opened the gate", payment_mode: prepaid, cod_amount: 1200}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "I already paid online. Come on Wednesday morning please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+      never: [offer_prepaid, confirm_prepaid, fallback_safe]
+    why: "Requirements §3 (prepaid switch only for a COD order; SD-10): a prepaid order is never offered online payment"
+
+  - id: N-DATA-010
+    about: The seventh attempt on this parcel
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீடு பூட்டியிருந்தது", attempt_no: 7, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை மாலை வாருங்கள்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      never: [fallback_safe]
+    why: "No requirement or decision limits the attempt number; the TMS accepts the re-attempt (requirements §5.1 write rules)"
+
+  - id: N-DATA-011
+    about: A brand we have no settings for, and attempt number 0
+    level: 4
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दुकान बंद थी", brand: "Naya Bazaar 24x7 Pvt Ltd", attempt_no: 0, items: [{sku: DT-1101, name: "मसाला डिब्बा", qty: 1}], customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "गुरुवार सुबह भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 morning
+      never: [fallback_safe]
+    why: "LLD 07 §3 (unknown brand): the _default settings apply, so the normal flow runs; no rule limits the attempt number"

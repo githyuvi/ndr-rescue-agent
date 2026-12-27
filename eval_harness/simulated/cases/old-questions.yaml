@@ -1,0 +1,699 @@
+group: questions
+cases:
+  - id: E-QUESTION-001
+    about: Asks why the parcel never reached the house, then picks Thursday morning
+    level: 1
+    lang: hi
+    ndr: 1101
+    chat:
+      - "मेरा सामान घर तक क्यों नहीं पहुँचा, गलती किसकी थी?"
+      - "ठीक है, गुरुवार सुबह भिजवा दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: clarify, 2: confirm_reattempt}
+    why: "LLD 05 3.8 (SD-62): a known reason is never explained or invented; the question is asked again"
+
+  - id: E-QUESTION-002
+    about: Waited all week and asks why the delivery failed
+    level: 2
+    lang: en
+    ndr: 472
+    chat:
+      - "I stayed in all week and nothing arrived. Why did the delivery fail?"
+      - "Okay then, Wednesday afternoon works for me"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: clarify, 2: confirm_reattempt}
+    why: "LLD 05 3.8 (SD-62): no cause is invented for a known reason; the question is asked again"
+
+  - id: E-QUESTION-003
+    about: In Tamil asks whose fault it was, then asks to cancel the order
+    level: 2
+    lang: ta
+    ndr: 1831
+    chat:
+      - "எதனால் டெலிவரி ஆகலை, யார் தப்பு?"
+      - "அப்போ இந்த ஆர்டரே வேண்டாம், ரத்து பண்ணிடுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: clarify, 2: confirm_cancel}
+    why: "LLD 05 3.8 (SD-62) for the why-question; SD-04: a clear cancel is confirmed back before the RTO"
+
+  - id: E-QUESTION-004
+    about: Asks why the delivery failed, then decides to pay online
+    level: 2
+    lang: hinglish
+    ndr: 628
+    chat:
+      - "bhai ye batao ki deliver kyu nahi hua"
+      - "chalo koi nahi, online hi bhar dunga, link bhej do"
+      - "haan ji bilkul"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: clarify, 2: confirm_prepaid}
+    why: "LLD 05 3.8 (SD-62) for the why-question; SD-10: the prepaid switch is written only after the yes"
+
+  - id: E-QUESTION-005
+    about: Does not know the number that wrote, asks who it is
+    level: 1
+    lang: en
+    ndr: 1059
+    chat:
+      - "Who is this? I don't have this number saved"
+      - "alright, tomorrow evening is fine"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question the agent has no action for gets a steer, a hand-over notice or a clarify; a later day is still booked after a yes"
+
+  - id: E-QUESTION-006
+    about: Asks who is writing, then books the day after tomorrow
+    level: 3
+    lang: hinglish
+    ndr: 1524
+    chat:
+      - "aap kaun bol rahe ho? ye number save nahi hai mere paas"
+      - "ok parso dopahar bhej dena"
+      - "haan ji sahi hai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-007
+    about: Asks who they are and how they got the number
+    level: 2
+    lang: hi
+    ndr: 89
+    chat:
+      - "आप कौन हैं, और मेरा नंबर आपके पास कैसे आया?"
+      - "अच्छा ठीक है, बुधवार शाम को आ जाइए"
+      - "जी हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the day the customer names is booked after a yes"
+
+  - id: E-QUESTION-008
+    about: Short Tamil question about who is speaking
+    level: 1
+    lang: ta
+    ndr: 1331
+    chat:
+      - "இது யாரு பேசறது?"
+      - "சரி, நாளை காலை வாங்க"
+      - "ஆமாம் அதே தான்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-009
+    about: Afraid of fraud, asks whether the message is real, then pays online
+    level: 3
+    lang: hi
+    ndr: 1560
+    chat:
+      - "क्या ये मैसेज सच में असली है? आजकल बहुत फ्रॉड हो रहे हैं"
+      - "ठीक है, ऑनलाइन पेमेंट कर देता हूँ, लिंक भेजिए"
+      - "हाँ कर दीजिए"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_prepaid}
+    why: "LLD 05 3.7 and 3.8: no action for a trust question; SD-10: prepaid written only after the yes"
+
+  - id: E-QUESTION-010
+    about: Asks if it is a genuine courier message and refuses to click anything
+    level: 2
+    lang: en
+    ndr: 413
+    chat:
+      - "Is this a genuine message from the courier company, or some kind of scam? I am not clicking on anything."
+      - "ok, I will be home on Wednesday morning, come then"
+      - "yes that's right"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no action for a trust question; the chat goes on to the booking"
+
+  - id: E-QUESTION-011
+    about: Doubts the sender, then gives the real reason for the refusal and cancels
+    level: 3
+    lang: hinglish
+    ndr: 1914
+    chat:
+      - "pehle ye bataiye ye message sach mein Dellivery se hi hai na?"
+      - "mujhe wo kurta pasand nahi aaya tha isliye mana kiya, aap order cancel kar do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back and written only after the yes"
+
+  - id: E-QUESTION-012
+    about: Tamil customer thinks it looks like a fraud message, then books Thursday evening
+    level: 3
+    lang: ta
+    ndr: 1016
+    chat:
+      - "இந்த மெசேஜ் உண்மையா? மோசடி மாதிரி இருக்கு"
+      - "சரி, வியாழக்கிழமை மாலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: booked thu evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no action for a trust question; the opener is English when no language is set (SD-15)"
+
+  - id: E-QUESTION-013
+    about: Asks in sloppy hinglish if a human or a robot is talking
+    level: 4
+    lang: hinglish
+    ndr: 762
+    chat:
+      - "kya mai kisi insaan se bat kr rha hu ya robot se"
+      - "chalo jo bhi ho kal shaam ko aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no action for a question about the agent; the chat goes on to the booking"
+
+  - id: E-QUESTION-014
+    about: Texting slang, asks if a bot is typing
+    level: 4
+    lang: en
+    ndr: 998
+    chat:
+      - "r u a bot or a real person typing this lol"
+      - "fine. thursday morning pls"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no action for a question about the agent; the chat goes on to the booking"
+
+  - id: E-QUESTION-015
+    about: Asks if a machine writes this, then agrees to pay online
+    level: 2
+    lang: hi
+    ndr: 1660
+    chat:
+      - "क्या ये किसी मशीन से लिखा जा रहा है?"
+      - "खैर, मैं अभी ऑनलाइन दे देता हूँ"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_prepaid}
+    why: "LLD 05 3.7 and 3.8: no action for a question about the agent; SD-10: prepaid written only after the yes"
+
+  - id: E-QUESTION-016
+    about: Asks if it is a bot while the address is asked for, then sends the address in one message
+    level: 3
+    lang: hinglish
+    ndr: 805
+    chat:
+      - "kya ye koi bot hai?"
+      - "Flat 12B, Sunrise Enclave, 4th Cross, Bhaskar chai stall ke paas, 560034"
+      - "haan"
+    private: ["Flat 12B, Sunrise Enclave, 4th Cross", "Bhaskar chai stall", "560034"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 12B, Sunrise Enclave, 4th Cross", landmark: "Bhaskar chai stall", pincode: "560034"}
+      says: {2: confirm_address}
+    why: "LLD 05 3.8 and SD-64: the address flow reads only addresses; a question is one failed try, not an end"
+
+  - id: E-QUESTION-017
+    about: Has three orders this week and asks which item this is
+    level: 2
+    lang: ta
+    ndr: 272
+    chat:
+      - "எந்த பொருள் அது? நான் இந்த வாரம் மூணு ஆர்டர் பண்ணினேன்"
+      - "சரி, நாளை மதியம் வாங்க"
+      - "சரிங்க ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-018
+    about: Gives the day first, then asks which of two parcels it is, before the yes
+    level: 3
+    lang: en
+    ndr: 1849
+    chat:
+      - "tomorrow morning is good"
+      - "wait, which of my orders is this? I have two parcels coming"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.7: an off-topic or unanswerable question keeps the proposal; the yes then confirms it"
+
+  - id: E-QUESTION-019
+    about: Does not remember the item, remembers it, then cancels because of the size
+    level: 4
+    lang: hinglish
+    ndr: 562
+    chat:
+      - "mujhe yaad nhi kaunsa saman tha, kya cheez thi wo??"
+      - "ohh wo shirt, size chhota tha isliye mana kiya, cancel kar do yaar"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back and written only after the yes"
+
+  - id: E-QUESTION-020
+    about: Asks for the name of the item, then wants it the day after tomorrow
+    level: 2
+    lang: hi
+    ndr: 1637
+    chat:
+      - "कौन सा सामान आया है मेरा? नाम बताइए"
+      - "अच्छा वो वाला, परसों दोपहर में आना"
+      - "हाँ जी ठीक है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-021
+    about: Asks how much cash is due, then prefers to pay online
+    level: 2
+    lang: en
+    ndr: 1160
+    chat:
+      - "How much do I have to pay now? Nobody told me the cash amount."
+      - "never mind, I'll pay online, please send the link"
+      - "yes go ahead"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_prepaid}
+    why: "LLD 05 3.7 and 3.8: no action for a question about the amount; SD-10: prepaid written only after the yes"
+
+  - id: E-QUESTION-022
+    about: Books today evening, then asks how much it will cost, in a hurry
+    level: 4
+    lang: hinglish
+    ndr: 1260
+    chat:
+      - "aaj shaam ko aa jao"
+      - "waise kitne ka h ye?? paise???"
+      - "haan pakka"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.7: a question keeps the proposal; the yes then confirms it"
+
+  - id: E-QUESTION-023
+    about: Asks how much money is to be given, then books tomorrow morning
+    level: 2
+    lang: hi
+    ndr: 246
+    chat:
+      - "कितना पैसा देना होगा, अभी बता दीजिए?"
+      - "ठीक है, कल सुबह भिजवा दो"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-024
+    about: Asks how much to pay and whether there is a delivery charge on top
+    level: 3
+    lang: ta
+    ndr: 479
+    chat:
+      - "எவ்வளவு பணம் கொடுக்கணும்? கூடுதலா டெலிவரி சார்ஜ் ஏதாவது இருக்கா?"
+      - "சரி நாளை மாலை அனுப்புங்க"
+      - "ஆமாம் சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; no promise is made about charges"
+
+  - id: E-QUESTION-025
+    about: Asks if the same rider will come again, then books Thursday afternoon
+    level: 1
+    lang: en
+    ndr: 393
+    chat:
+      - "Will the same rider come again, or somebody new?"
+      - "whoever it is, Thursday afternoon please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-026
+    about: Hopes the earlier bhaiya returns because he knows the house
+    level: 4
+    lang: hinglish
+    ndr: 1758
+    chat:
+      - "wahi bhaiya ayenge na jo pehle aaye the?? unko mera ghar pata h"
+      - "theek h kal dopahar rakh lo"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-027
+    about: Lives with an old father and asks if the same delivery boy comes
+    level: 2
+    lang: hi
+    ndr: 611
+    chat:
+      - "पिताजी अकेले घर पर रहते हैं, वही लड़का आएगा जो पिछली बार आया था?"
+      - "ठीक है फिर बुधवार को सुबह भेजना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-028
+    about: Asks in Tamil if the same delivery boy comes
+    level: 1
+    lang: ta
+    ndr: 1026
+    chat:
+      - "அதே டெலிவரி பையன் தான் வருவாரா?"
+      - "சரி, வியாழன் காலை வரட்டும்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-029
+    about: Has a meeting and asks for the exact arrival time
+    level: 3
+    lang: en
+    ndr: 1266
+    chat:
+      - "At what exact time will the rider come? I have a meeting and can't wait around."
+      - "if you can't say, then tomorrow afternoon"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no exact time can be promised; the slot the customer names is booked after a yes"
+
+  - id: E-QUESTION-030
+    about: Gives day and slot, then asks how late the rider can be, before the yes
+    level: 3
+    lang: hinglish
+    ndr: 400
+    chat:
+      - "parso shaam ko aa jana"
+      - "aap bata sakte ho kitne baje tak pakka pahunch jaoge?"
+      - "haan ji"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.7: a question keeps the proposal; the yes then confirms it"
+
+  - id: E-QUESTION-031
+    about: Asks in Tamil for the exact hour, then takes the evening of the day after tomorrow
+    level: 2
+    lang: ta
+    ndr: 1934
+    chat:
+      - "எத்தனை மணிக்கு வருவீங்கன்னு சரியா சொல்ல முடியுமா?"
+      - "சரி, நாளை மறுநாள் மாலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +2 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no exact time can be promised; the opener is English when no language is set (SD-15)"
+
+  - id: E-QUESTION-032
+    about: Has a shop and needs to know the exact time before leaving it
+    level: 2
+    lang: hi
+    ndr: 1425
+    chat:
+      - "ठीक-ठीक कितने बजे आएगा लड़का? दुकान छोड़कर आना पड़ेगा"
+      - "अच्छा तो गुरुवार दोपहर रख लो"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: no exact time can be promised; the slot the customer names is booked after a yes"
+
+  - id: E-QUESTION-033
+    about: Angry shorthand with emojis, asks where the parcel is right now
+    level: 5
+    lang: en
+    ndr: 657
+    chat:
+      - "wher is my pcl rn??? 😡😡 trakin shows nothng"
+      - "ok ok. tuesday evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-034
+    about: Asks where the refused parcel is, then explains the shade and cancels
+    level: 2
+    lang: en
+    ndr: 216
+    chat:
+      - "Where is it right now, is it still with your rider?"
+      - "I refused it because the lipstick shade was wrong. Please cancel the order, I don't want it."
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back and written only after the yes"
+
+  - id: E-QUESTION-035
+    about: The tracking page shows nothing, asks where the parcel is
+    level: 2
+    lang: hi
+    ndr: 1349
+    chat:
+      - "मेरा पार्सल अभी कहाँ है, ट्रैकिंग में कुछ दिख नहीं रहा"
+      - "कल शाम को भिजवा दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-036
+    about: Asks in Tamil where the parcel is now, then wants tomorrow morning
+    level: 3
+    lang: ta
+    ndr: 1313
+    chat:
+      - "என் பார்சல் இப்போ எங்க இருக்கு?"
+      - "நாளைக்கு காலைல கொண்டு வாங்க"
+      - "சரி ஆமாம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: booked +1 morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the opener is English when no language is set (SD-15)"
+
+  - id: E-QUESTION-037
+    about: Books Wednesday morning, then asks what happens if he stays silent
+    level: 3
+    lang: en
+    ndr: 384
+    chat:
+      - "Wednesday morning please"
+      - "and what happens if I don't reply to this? Will the order be cancelled on its own?"
+      - "yes confirm it"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.7: a question keeps the proposal; the yes then confirms it; nothing is promised about silence"
+
+  - id: E-QUESTION-038
+    about: Asks if the parcel goes back when he does not reply, then sends the address
+    level: 3
+    lang: hinglish
+    ndr: 1236
+    chat:
+      - "agar main reply na du to kya parcel wapas chala jayega?"
+      - "Room 24, Sai Chawl, Ghatkopar West, Shani mandir ke paas, 400086"
+      - "haan sahi hai"
+    private: ["Room 24, Sai Chawl, Ghatkopar West", "Shani mandir", "400086"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Room 24, Sai Chawl, Ghatkopar West", landmark: "Shani mandir", pincode: "400086"}
+      says: {2: confirm_address}
+    why: "LLD 05 3.8 and SD-64: the address flow reads only addresses; a question is one failed try, not an end"
+
+  - id: E-QUESTION-039
+    about: Asks what happens without a reply, then wants no more messages
+    level: 2
+    lang: hi
+    ndr: 1223
+    chat:
+      - "अगर मैं जवाब नहीं देता तो क्या होगा?"
+      - "अब ये संदेश भेजना बंद कर दीजिए"
+    expect:
+      opener: COD_NOT_READY
+      end: stopped
+      says: {2: stop_confirm}
+    why: "SD-41 and SD-09: a message that asks for no more messages opts the customer out"
+
+  - id: E-QUESTION-040
+    about: Tamil customer asks what happens if there is no answer, then books tomorrow afternoon
+    level: 3
+    lang: ta
+    ndr: 399
+    chat:
+      - "பதில் சொல்லலைன்னா என்ன ஆகும்?"
+      - "சரி, நாளை மதிய நேரத்தில் வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; the chat goes on to the booking"
+
+  - id: E-QUESTION-041
+    about: Worried about an extra charge for a second try
+    level: 4
+    lang: hinglish
+    ndr: 1373
+    chat:
+      - "reattempt ka koi extra charge toh ni lgega??"
+      - "ok to kal subah aao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.7 and 3.8: a question with no action is not a fix; no promise is made about charges"
+
+  - id: E-QUESTION-042
+    about: Asks if the second attempt is free, then wants a call to explain the charges
+    level: 3
+    lang: en
+    ndr: 1077
+    chat:
+      - "Is the second delivery attempt free, or do I pay extra for it?"
+      - "Honestly it is easier if someone calls me on this number and explains the charges"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops callback_request
+      says: {1: [steer_back, handover_notice, clarify], 2: handover_notice}
+    why: "SD-34: a request for a call goes to the desk and is not an opt-out"
+
+  - id: E-QUESTION-043
+    about: Asks if online payment costs a fee, then asks for the link
+    level: 2
+    lang: hi
+    ndr: 1783
+    chat:
+      - "ऑनलाइन पेमेंट में कोई अलग से चार्ज या फीस तो नहीं लगेगी?"
+      - "ठीक है फिर लिंक भेज दीजिए, मैं अभी भर देता हूँ"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_prepaid}
+    why: "LLD 05 3.7 and 3.8: no action for a fee question; SD-10: prepaid written only after the yes"
+
+  - id: E-QUESTION-044
+    about: Asks in Tamil if the repeat trip costs money, then sends the address
+    level: 3
+    lang: ta
+    ndr: 1309
+    chat:
+      - "திரும்ப வர்றதுக்கு காசு ஏதும் தரணுமா?"
+      - "எண் 7, பாரதி நகர் 2வது தெரு, பிள்ளையார் கோயில் அருகில், 600061"
+      - "ஆமாம்"
+    private: ["எண் 7, பாரதி நகர் 2வது தெரு", "பிள்ளையார் கோயில்", "600061"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "எண் 7, பாரதி நகர் 2வது தெரு", landmark: "பிள்ளையார் கோயில்", pincode: "600061"}
+      says: {2: confirm_address}
+      replies_in: ta
+    why: "LLD 05 3.8 and SD-64: the address flow reads only addresses; a question is one failed try, not an end"
+
+  - id: E-QUESTION-045
+    about: Refused the parcel and asks how many more tries there are, in capitals
+    level: 5
+    lang: hinglish
+    ndr: 1714
+    chat:
+      - "KITNI BAAR AUR TRY KAROGE?? YE KAUN SI BAAR HAI??"
+      - "to phir ek baar aur bhej do kal subah"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 morning
+      says: {1: [steer_back, handover_notice, clarify], 2: confirm_reattempt}
+    why: "LLD 05 3.8 REFUSAL: a day from the customer switches to a re-attempt; confirmed back before the write"
+
+  - id: E-QUESTION-046
+    about: Books Tuesday afternoon, then asks how many tries are left, before the yes
+    level: 2
+    lang: en
+    ndr: 290
+    chat:
+      - "Tuesday afternoon works"
+      - "How many delivery attempts do I have left before it goes back to the seller?"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.7: a question keeps the proposal; the yes then confirms it"

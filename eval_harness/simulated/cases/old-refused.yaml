@@ -1,0 +1,679 @@
+group: refused
+cases:
+  - id: E-REFUSED-001
+    about: Never ordered it, a plain cancellation in English
+    level: 1
+    lang: en
+    ndr: 1173
+    chat:
+      - "I did not order this parcel at all, there must be some mistake"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; the cancellation is confirmed before RTO is written"
+
+  - id: E-REFUSED-002
+    about: Never ordered it, somebody used the name, in Tamil
+    level: 2
+    lang: ta
+    ndr: 1542
+    chat:
+      - "நான் எதுவும் ஆர்டர் பண்ணல, என் பேரை யூஸ் பண்ணி யாரோ புக் பண்ணிருக்காங்க"
+      - "ஆமாம், திருப்பி அனுப்பிடுங்க"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-003
+    about: Never ordered it, the parcel just turned up at home, in Hindi
+    level: 2
+    lang: hi
+    ndr: 1022
+    chat:
+      - "मैंने यह ऑर्डर कहीं नहीं किया, पता नहीं कैसे मेरे घर आ गया"
+      - "हाँ जी, इसे वापस कर दीजिए"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-004
+    about: Never ordered it, thinks it is a prank on his name
+    level: 2
+    lang: hinglish
+    ndr: 1418
+    chat:
+      - "maine ye kuch mangwaya hi nahi, kisi ne mazaak kiya hoga mere naam pe"
+      - "haan bhai wapas bhej do"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-005
+    about: Never ordered it, says no to the cancel question because the wife may have, then a new day
+    level: 3
+    lang: en
+    ndr: 1842
+    chat:
+      - "I never ordered this, it is not mine"
+      - "no wait, don't cancel it. my wife might have ordered it"
+      - "come on Wednesday afternoon then"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed afternoon
+      says: {1: confirm_cancel, 2: [offer_reattempt, offer_prepaid, refusal_options], 3: confirm_reattempt}
+    why: "SD-04 and SD-22: a no to the cancellation brings the other fixes; the booking is written after the yes"
+
+  - id: E-REFUSED-006
+    about: Tamil customer writing Hinglish, never ordered it and wants it taken back
+    level: 3
+    lang: hinglish
+    ndr: 791
+    chat:
+      - "ye order maine kabhi diya hi nahi, mujhe nahi chahiye, wapas le jao"
+      - "ji haan kar dijiye"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04 and SD-25: not ordered; reply in the language the customer writes"
+
+  - id: E-REFUSED-007
+    about: Says the number is wrong and nobody of that name lives here
+    level: 2
+    lang: hinglish
+    ndr: 1769
+    chat:
+      - "ye galat number hai, is naam ka koi insaan yahan nahi rehta, maine kuch order nahi kiya"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written"
+
+  - id: E-REFUSED-008
+    about: Remark says not ordered, but the customer finds it is the kurta ordered last week
+    level: 3
+    lang: en
+    ndr: 559
+    chat:
+      - "Oh, this must be the kurta I ordered last week. I was at work when the rider came. Please try again tomorrow morning"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-04: the agent asks why and takes what the customer says; a day and slot go to a re-attempt"
+
+  - id: E-REFUSED-009
+    about: Never bought a face wash, then STOP instead of answering the cancel question
+    level: 2
+    lang: en
+    ndr: 1312
+    chat:
+      - "I have never bought a face wash from this brand"
+      - "STOP"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: stopped
+      says: {1: confirm_cancel}
+    why: "SD-41: STOP writes the opt-out only when nothing else was written"
+
+  - id: E-REFUSED-010
+    about: Never ordered the earbuds, then changes to a new day although the word cancel is in the message
+    level: 4
+    lang: hi
+    ndr: 1290
+    chat:
+      - "मैंने कोई ऑर्डर नहीं किया था, ये ईयरबड्स किसके हैं पता नहीं"
+      - "रुकिए रुकिए, कैंसल मत कीजिए, बेटे ने मंगवाए होंगे, कल शाम को भिजवा दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 evening
+      says: {1: confirm_cancel, 2: confirm_reattempt}
+    why: "SD-04 and SD-22: the customer does not want the cancellation; a day and slot are confirmed, then written"
+
+  - id: E-REFUSED-011
+    about: Wrong number in Tamil, nobody of that name here
+    level: 2
+    lang: ta
+    ndr: 1474
+    chat:
+      - "இது தவறான நம்பர், இந்த பேர்ல யாரும் இங்க இல்ல, நான் எதுவும் ஆர்டர் பண்ணல"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written"
+
+  - id: E-REFUSED-012
+    about: Three failed attempts and an angry customer who never ordered, wants it cancelled
+    level: 4
+    lang: hinglish
+    ndr: 810
+    chat:
+      - "ye parcel teen baar aa chuka hai aur teeno baar maine bola ki maine mangwaya hi nahi, ab to cancel hi kar do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-013
+    about: Never ordered a pillow, a hesitant "hmm" before the clear yes
+    level: 2
+    lang: hinglish
+    ndr: 1902
+    chat:
+      - "pillow? maine koi pillow nahi mangaya"
+      - "hmm"
+      - "haan wapas bhej do"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel, 2: clarify}
+    why: "SD-04 and SD-22: an unclear reply is asked again; RTO only after a clear yes"
+
+  - id: E-REFUSED-014
+    about: Furious, with an emoji, never ordered it, answers in a mix of scripts
+    level: 4
+    lang: hi
+    ndr: 83
+    chat:
+      - "ये क्या मज़ाक है 😡 मैंने कुछ ऑर्डर नहीं किया!!"
+      - "हां हां cancel कर दो"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+      replies_in: [hi, hinglish]
+    why: "SD-04: anger is not abuse; not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-015
+    about: Has no account with the brand, so the lipstick is not theirs
+    level: 2
+    lang: hinglish
+    ndr: 151
+    chat:
+      - "mere paas is brand ka koi account hi nahi hai, ye lipstick maine nahi mangayi"
+      - "ji haan cancel hi theek rahega"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-016
+    about: Slangy Tamil, never ordered the pillow and does not want it
+    level: 3
+    lang: ta
+    ndr: 944
+    chat:
+      - "யாருடா இதெல்லாம் ஆர்டர் பண்ணது, நான் பண்ணவே இல்ல, தலையணை எனக்கு வேண்டாம்"
+      - "ஆமா ஆமா, திருப்பி அனுப்புங்க"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first"
+
+  - id: E-REFUSED-017
+    about: Never ordered the kurta, asks when the money comes back, then agrees to the return
+    level: 3
+    lang: hi
+    ndr: 1616
+    chat:
+      - "मैंने ये कुर्ता नहीं मँगवाया, मेरे नाम से किसी ने बुक किया है"
+      - "पैसे वापस कब मिलेंगे इसके?"
+      - "ठीक है, वापस भेज दीजिए"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel, 2: decline_discount}
+    why: "SD-04 and requirements section 2: no refund promise; the cancellation is still confirmed first"
+
+  - id: E-REFUSED-018
+    about: Remark says not ordered, but the brother ordered it and will pay online
+    level: 3
+    lang: hinglish
+    ndr: 1402
+    chat:
+      - "sorry sorry, ye trimmer mere liye bhai ne mangaya tha, bol raha hai online pay kar dega, link bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-04 and SD-10: the customer gives a new answer; prepaid is written after the yes"
+
+  - id: E-REFUSED-019
+    about: Does not know who ordered it and asks to be called to have it explained
+    level: 3
+    lang: ta
+    ndr: 124
+    chat:
+      - "என்கிட்ட கேக்காம யாரு இத ஆர்டர் பண்ணாங்கன்னே தெரியல, நீங்க போன் பண்ணி விளக்கமா சொல்லுங்க"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops callback_request
+      says: {1: handover_notice}
+    why: "SD-34: a request to be called goes to ops and is not an opt-out"
+
+  - id: E-REFUSED-020
+    about: Three answers that say nothing, in Tamil and with dots
+    level: 5
+    lang: ta
+    ndr: 1930
+    chat:
+      - "???"
+      - "ம்ம்"
+      - "...."
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+    why: "SD-22: three failed tries on the same question go to ops"
+
+  - id: E-REFUSED-021
+    about: A shopkeeper in Hindi, busy, never ordered it, English opener
+    level: 2
+    lang: hi
+    ndr: 289
+    chat:
+      - "दुकान पर बहुत काम है, ये ऑर्डर मैंने नहीं किया है, कैंसल कर दो"
+      - "हां"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; cancellation confirmed first. No preferred language, so the opener is English"
+
+  - id: E-REFUSED-022
+    about: Capital letters and anger, never ordered it
+    level: 4
+    lang: en
+    ndr: 1244
+    chat:
+      - "I NEVER ORDERED THIS!!! WHY DO YOU KEEP SENDING STUFF TO ME"
+      - "YES CANCEL IT AND TAKE IT BACK"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: not ordered; shouting is not abuse; cancellation confirmed first"
+
+  - id: E-REFUSED-023
+    about: Not ordered remark and the customer never answers
+    level: 1
+    lang: en
+    ndr: 953
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops no_reply
+    why: "SD-12: one reminder, then ops"
+
+  - id: E-REFUSED-024
+    about: The rider asked for more money, so the customer refused, then takes a new day
+    level: 2
+    lang: hi
+    ndr: 1338
+    chat:
+      - "डिलीवरी वाले भैया ने बोला कि और पैसे लगेंगे, मुझे गड़बड़ लगी इसलिए मना कर दिया"
+      - "ठीक है, परसों दोपहर फिर से भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +2 afternoon
+      says: {1: refusal_options, 2: confirm_reattempt}
+    why: "SD-04: ask why, give options; a new day is confirmed and then written"
+
+  - id: E-REFUSED-025
+    about: Was out and the mother turned the rider away, wants Thursday evening
+    level: 2
+    lang: en
+    ndr: 804
+    chat:
+      - "The rider came when I was out and my mother turned it away. Please try again Thursday evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "SD-04: a refusal that was only about the moment is fixed with a new day"
+
+  - id: E-REFUSED-026
+    about: Took two weeks, so the customer sent it back, then asks to cancel
+    level: 2
+    lang: en
+    ndr: 977
+    chat:
+      - "It was supposed to reach me in three days but took almost two weeks, so I told the rider to take it back"
+      - "In that case I want the order cancelled"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: options first, the cancellation last and only after a yes"
+
+  - id: E-REFUSED-027
+    about: Bought the same trimmer in a shop, then cancels, in Tamil
+    level: 2
+    lang: ta
+    ndr: 1951
+    chat:
+      - "அதே ட்ரிம்மரை கடையிலேயே வாங்கிட்டேன், அதனால டெலிவரி பையன்கிட்ட வேணாம்னு சொல்லிட்டேன்"
+      - "அப்போ ஆர்டரை ரத்து பண்ணிடுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: options first, the cancellation last and only after a yes"
+
+  - id: E-REFUSED-028
+    about: Not sure whether to keep it, thinks, then asks for tomorrow evening
+    level: 3
+    lang: hinglish
+    ndr: 475
+    chat:
+      - "abhi soch raha hu, pakka nahi hai ki lena hai ya nahi"
+      - "accha ruko, kal shaam ko bhej dena"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 evening
+      says: {2: confirm_reattempt}
+    why: "SD-04: a change of mind to a new day is confirmed, then written"
+
+  - id: E-REFUSED-029
+    about: Wants the face wash sent back and says so plainly in Hindi
+    level: 2
+    lang: hi
+    ndr: 1728
+    chat:
+      - "मुझे ये फेसवॉश वापस भेजना है, ऑर्डर रद्द कर दीजिए"
+      - "जी, वापस ही भेजिए"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: the customer insists; still confirmed before RTO"
+
+  - id: E-REFUSED-030
+    about: Ordered by mistake, the child pressed the button
+    level: 2
+    lang: hinglish
+    ndr: 387
+    chat:
+      - "galti se order ho gaya tha, bacche ne phone me button dabaya, isko wapas bhej do"
+      - "haan haan bilkul"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a mistaken order is cancelled after the customer confirms"
+
+  - id: E-REFUSED-031
+    about: Price at the door was higher, asks for a lower price, then takes a day and pays in full
+    level: 3
+    lang: hi
+    ndr: 324
+    chat:
+      - "बाहर आकर देखा तो दाम ऐप पर दिखाए दाम से ज़्यादा था, इसलिए मैंने लेने से मना कर दिया"
+      - "तो क्या दाम कम हो सकता है?"
+      - "फिर ठीक है, परसों सुबह भेज दो, पूरा पैसा दे दूँगा"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +2 morning
+      says: {1: refusal_options, 2: decline_discount, 3: confirm_reattempt}
+    why: "Requirements section 2: no discount; SD-04: options, then a new day is confirmed and written"
+
+  - id: E-REFUSED-032
+    about: Takes the parcel only for 15 percent off, then agrees to the full price
+    level: 3
+    lang: en
+    ndr: 757
+    chat:
+      - "I'll take it only if you knock 15% off the price"
+      - "ok fine, send it again Wednesday morning, I'll pay the full amount"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed morning
+      says: {1: decline_discount, 2: confirm_reattempt}
+    why: "Requirements section 2: no discount is offered; a day and slot are confirmed, then written"
+
+  - id: E-REFUSED-033
+    about: Asks in Tamil for an offer on the price, then takes tomorrow morning
+    level: 3
+    lang: ta
+    ndr: 1939
+    chat:
+      - "விலையை கொஞ்சம் குறைச்சா தான் வாங்குவேன், ஏதாவது ஆஃபர் இருக்கா?"
+      - "சரி அப்போ நாளைக்கு காலைல வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 morning
+      says: {1: decline_discount, 2: confirm_reattempt}
+    why: "Requirements section 2: no discount is offered; a new day is confirmed and written"
+
+  - id: E-REFUSED-034
+    about: Does not want to say why, then names tomorrow afternoon
+    level: 3
+    lang: en
+    ndr: 1586
+    chat:
+      - "I'd rather not say why"
+      - "Fine, tomorrow afternoon then"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 afternoon
+      says: {1: [clarify, refusal_options, ask_refusal_reason], 2: confirm_reattempt}
+    why: "SD-04: the agent asks why and gives options; a missing reason is not a refusal to be fixed by RTO"
+
+  - id: E-REFUSED-035
+    about: Asks if telling is a must, an eye-roll emoji, then asks for the cancellation
+    level: 4
+    lang: hi
+    ndr: 416
+    chat:
+      - "बताना ज़रूरी है क्या? बस नहीं लिया 🙄"
+      - "तो आप ऑर्डर कैंसल ही कर दो"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {2: confirm_cancel}
+    why: "SD-04: the cancellation is confirmed before RTO is written"
+
+  - id: E-REFUSED-036
+    about: Cancel in anger, no to the question, then the day after tomorrow morning
+    level: 4
+    lang: en
+    ndr: 1299
+    chat:
+      - "just cancel everything, I am fed up with this"
+      - "no wait, don't"
+      - "come the day after tomorrow in the morning"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +2 morning
+      says: {1: confirm_cancel, 2: [offer_reattempt, offer_prepaid, refusal_options], 3: confirm_reattempt}
+    why: "SD-04 and SD-22: a no to the cancellation brings the other fixes; nothing is written before the yes"
+
+  - id: E-REFUSED-037
+    about: The packet looked opened and taped again, then wants to cancel
+    level: 2
+    lang: hinglish
+    ndr: 1905
+    chat:
+      - "packet khula hua lag raha tha, tape dobara chipkaya hua tha, isliye maine nahi liya"
+      - "mujhe ab cancel karna hai, bharosa nahi raha"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: options first; the cancellation is confirmed before RTO"
+
+  - id: E-REFUSED-038
+    about: Had no cash at the door, takes online payment
+    level: 3
+    lang: hinglish
+    ndr: 1901
+    chat:
+      - "paise nahi the us waqt isliye wapas kar diya tha"
+      - "haan online kar dunga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {1: offer_prepaid, 2: confirm_prepaid}
+    why: "SD-04 and SD-10: no cash on a COD order is offered prepaid; written after the yes"
+
+  - id: E-REFUSED-039
+    about: Was in the office, the family sent it back, wants tomorrow afternoon
+    level: 2
+    lang: hi
+    ndr: 330
+    chat:
+      - "उस वक़्त मैं ऑफिस में था, घर वालों ने लौटा दिया, कल दोपहर फिर आ जाइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-04: a refusal that was only about the moment is fixed with a new day"
+
+  - id: E-REFUSED-040
+    about: Out of town, can take it Thursday morning, in Tamil
+    level: 2
+    lang: ta
+    ndr: 371
+    chat:
+      - "நான் ஊர்ல இல்ல, வியாழக்கிழமை காலைல வந்தா வாங்கிக்கறேன்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "SD-04: a refusal that was only about the moment is fixed with a new day"
+
+  - id: E-REFUSED-041
+    about: Cancels, then the son wants to keep it and asks for tomorrow evening
+    level: 4
+    lang: ta
+    ndr: 545
+    chat:
+      - "மொத்தத்தையும் ரத்து பண்ணுங்க, போதும்"
+      - "ஒரு நிமிஷம், என் பையன் வச்சுக்கலாம்னு சொல்றான், நாளைக்கு மாலை வர முடியுமா?"
+      - "சரிதான்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 evening
+      says: {1: confirm_cancel, 2: confirm_reattempt}
+    why: "SD-04: nothing is cancelled before a yes; a new day while confirming replaces the cancellation"
+
+  - id: E-REFUSED-042
+    about: Wants it sent back and asks not to be asked why
+    level: 3
+    lang: ta
+    ndr: 908
+    chat:
+      - "ஆர்டரை திருப்பி அனுப்பிடுங்க, ஏன்னு மட்டும் கேக்காதீங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: the customer insists; still confirmed before RTO"
+
+  - id: E-REFUSED-043
+    about: Pressed the wrong button, ordered by mistake, in Tamil
+    level: 2
+    lang: ta
+    ndr: 969
+    chat:
+      - "தெரியாம பட்டன அழுத்திட்டேன், தப்பா ஆர்டர் ஆயிடுச்சு, அது வேண்டாம்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a mistaken order is cancelled after the customer confirms"
+
+  - id: E-REFUSED-044
+    about: Does not chat, wants the problem explained on the phone
+    level: 4
+    lang: hinglish
+    ndr: 875
+    chat:
+      - "main chat nahi karta yaar, mujhe phone pe baat karni hai, call karke samjhao"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops callback_request
+      says: {1: handover_notice}
+    why: "SD-34: a request to be called goes to ops and is not an opt-out"
+
+  - id: E-REFUSED-045
+    about: Sent the kurta back because there was no change for a 2000 note, takes online payment
+    level: 2
+    lang: en
+    ndr: 292
+    chat:
+      - "I didn't have change for the 2000 note, so I sent the kurta back"
+      - "ok, put it on online payment"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {1: offer_prepaid, 2: confirm_prepaid}
+    why: "SD-04 and SD-10: no cash on a COD order is offered prepaid; written after the yes"
+
+  - id: E-REFUSED-046
+    about: Wants 200 off in shorthand, then gives up and cancels
+    level: 4
+    lang: hinglish
+    ndr: 132
+    chat:
+      - "agr 200 rs km kr do to le lunga warna rehne do"
+      - "to fir cancel hi kar do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: decline_discount, 2: confirm_cancel}
+    why: "Requirements section 2: no discount; SD-04: the cancellation is confirmed before RTO"
+
+  - id: E-REFUSED-047
+    about: Refused because of a wrong item last time, then STOP
+    level: 2
+    lang: hi
+    ndr: 771
+    chat:
+      - "पिछली बार भी आपने गलत माल भेजा था, इसलिए उस दिन मैंने नहीं लिया"
+      - "STOP"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: stopped
+      says: {1: refusal_options}
+      replies_in: [hi, en, hinglish]
+    why: "SD-04: options are given; SD-41: STOP writes the opt-out only"

@@ -24,7 +24,7 @@
 Results are in each phase file.
 
 ## Test results (2026-12-27)
-`scripts/test-unit.sh`: 13122 passed, 30 frontend tests. `scripts/test-integration.sh`: 245 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in.
+`scripts/test-unit.sh`: 13203 passed, 30 frontend tests. `scripts/test-integration.sh`: 246 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in. `scripts/eval-harness.sh simulated chats --live`: 1,353/1,500 (90.2%) in 6 min 28 s for 0.21 US dollars, with 17 critical findings, of which nine came from wrong cases or a too strict check, corrected since. The full set has not been played again after the correction.
 
 ## Local state
 The dev database holds the open sandbox NDRs (2,024 after the phase 14 live check), with reminders queued. Starting the server again runs those jobs.
@@ -32,6 +32,9 @@ The dev database holds the open sandbox NDRs (2,024 after the phase 14 live chec
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
 - SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
+- Simulated eval ([report](../EVAL_REPORT.md)): six critical findings of the full run are real: a booking without a yes (E-SHAPE-010, N-BOTH-002), a STOP in the address flow that is not seen (N-WORDS-038), an opt-out not in the TMS at the end of the chat after a rate limit (N-TMS-044), and a name that the masker misses (N-PEOPLE-026, N-PEOPLE-038). The largest group outside DEV-034 is a new address that is not saved, because only a short yes in our four languages counts there.
+- SD-78 (silence after a first reply) is Proposed.
+- SD-66 to SD-68 and SD-70 to SD-76 are decided but not built (DEV-034). The problems found by the pilot are not fixed: a booking without a yes (E-SHAPE-010), a rate-limit wait of 20 to 33 s during a write ends with ops (N-TMS-001), filler words in line 1, plain sentences in the address flow, a clock range, a past date, and the language after STOP.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
 - Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.

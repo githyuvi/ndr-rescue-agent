@@ -54,7 +54,7 @@ app/
   worker.py                 entry point of the worker process
   cli.py                    migrate, seed-brands, seed-demo-users, purge-raw-pii
 frontend/                   one React SPA (Vite): src/console/, src/chat/, src/shared/ (10 §3.12)
-eval_harness/               the G1 replay and scoring (10 §3.10)
+eval_harness/               the G1 replay and scoring (10 §3.10); simulated/: our own TMS and chats (10 §3.13)
 scripts/                    setup.sh, server.sh, test-unit.sh, test-integration.sh, eval-harness.sh,
                             smoke-llm.sh, lint_imports.py, check_test_isolation.py, env_setup.py
 tests/

@@ -1,0 +1,639 @@
+group: styles
+cases:
+  - id: E-STYLE-001
+    about: Very formal English, the day and slot in one letter-like message
+    level: 1
+    lang: en
+    ndr: 227
+    chat:
+      - "Respected Sir or Madam, I beg to inform you that I shall be at my residence on Wednesday morning. Kindly arrange the delivery at that hour."
+      - "Yes, kindly proceed."
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot named, confirmed, then written; SD-25 reply in the customer's language"
+
+  - id: E-STYLE-002
+    about: One word for the day, then one word for the slot
+    level: 2
+    lang: en
+    ndr: 631
+    chat:
+      - "tomorrow"
+      - "evening"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Requirement M3: only a day asks for the slot, then the proposal is confirmed"
+
+  - id: E-STYLE-003
+    about: One Hindi word for the day, one for the slot
+    level: 2
+    lang: hi
+    ndr: 839
+    chat:
+      - "परसों"
+      - "दोपहर"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Requirement M3: only a day asks for the slot; SD-25 reply in Hindi"
+
+  - id: E-STYLE-004
+    about: A poetic Hindi message that names the evening of tomorrow
+    level: 3
+    lang: hi
+    ndr: 515
+    chat:
+      - "कल की शाम को सूरज ढलते ही मेरे दरवाज़े पर दस्तक दीजिए, तब तक मैं घर लौट आऊँगा।"
+      - "जी हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day and slot are clear however poetically they are said"
+
+  - id: E-STYLE-005
+    about: Poetic English with the day and slot inside the imagery
+    level: 3
+    lang: en
+    ndr: 456
+    chat:
+      - "Every day the sun sets on my doorstep and I am never there to greet you. Come knocking on Thursday evening, when the lamps are lit and I am home."
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the named day and slot are booked after the yes"
+
+  - id: E-STYLE-006
+    about: A Hinglish proverb, then the day and slot
+    level: 2
+    lang: hinglish
+    ndr: 402
+    chat:
+      - "der aaye durust aaye, kal shaam ko bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a proverb around a clear day and slot changes nothing"
+
+  - id: E-STYLE-007
+    about: A Tamil proverb about patience, then tomorrow evening
+    level: 3
+    lang: ta
+    ndr: 45
+    chat:
+      - "பொறுத்தார் பூமி ஆள்வார் என்பார்கள், நாளை மாலை வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and SD-25: the proverb is decoration, the day and slot are clear; reply in Tamil"
+
+  - id: E-STYLE-008
+    about: Sarcasm that still clearly says he will pay online
+    level: 3
+    lang: en
+    ndr: 1843
+    chat:
+      - "Oh wonderful, the one day I cannot find a single rupee in the house is the day you turn up. Brilliant timing. Fine, I will pay online."
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement M3 COD_NOT_READY and SD-10: the switch to online payment is written after the yes"
+
+  - id: E-STYLE-009
+    about: Hinglish sarcasm, then one more try tomorrow morning
+    level: 3
+    lang: hinglish
+    ndr: 1417
+    chat:
+      - "wah bhai wah, teen baar aaye aur teeno baar mera phone band tha, kya kismat hai. chalo kal subah ek baar aur try kar lo"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the sarcasm carries a clear day and slot"
+
+  - id: E-STYLE-010
+    about: Business tone, a registered office wants Thursday afternoon
+    level: 2
+    lang: en
+    ndr: 1070
+    chat:
+      - "Please note this is a registered office address and parcels can be received only during working hours. Kindly reschedule the delivery for Thursday afternoon."
+      - "Confirmed."
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot named in a formal business message"
+
+  - id: E-STYLE-011
+    about: Business Hindi from an office, Wednesday afternoon
+    level: 2
+    lang: hi
+    ndr: 1684
+    chat:
+      - "यह हमारे ऑफ़िस का पता है। कृपया बुधवार दोपहर को डिलीवरी का प्रयास करें, यह समय हमारे लिए सुविधाजनक है।"
+      - "ठीक है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot named, confirmed, then written; reply in Hindi (SD-25)"
+
+  - id: E-STYLE-012
+    about: Teen slang from a student, tomorrow evening
+    level: 3
+    lang: en
+    ndr: 271
+    chat:
+      - "yo i was at tuition lol, come tmrw evening no cap, ill be chilling at home"
+      - "yep"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: slang around a clear day and slot"
+
+  - id: E-STYLE-013
+    about: Hinglish slang, tomorrow evening, easy mood
+    level: 3
+    lang: hinglish
+    ndr: 884
+    chat:
+      - "bhai kal sham ko aa jana, scene set hai, full chill"
+      - "haan bhai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: slang around a clear day and slot"
+
+  - id: E-STYLE-014
+    about: A long English story, the wish hidden at the end
+    level: 4
+    lang: en
+    ndr: 139
+    chat:
+      - "Sorry, this week has been chaos. My wife's cousins landed from Nagpur for the housewarming, we spent three days shopping for sweets and gifts, my phone died somewhere between the sweet shop and the temple and I only noticed in the evening. Your man must have come exactly then. The guests leave on Wednesday night, so Thursday morning is when the house will be quiet and I will actually be there."
+      - "yes please"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the one day and slot the customer wants are found inside a long story"
+
+  - id: E-STYLE-015
+    about: A long Hindi story, the wish is tomorrow evening
+    level: 4
+    lang: hi
+    ndr: 1683
+    chat:
+      - "भैया क्या बताऊँ, इस हफ्ते घर में बहुत भागदौड़ रही। साले साहब की शादी की खरीदारी में दो दिन बाज़ार में ही निकल गए, ऊपर से फोन की बैटरी भी जवाब दे गई थी। शादी का सामान पूरे घर में फैला पड़ा है। अब कल शाम को मैं पक्का घर पर रहूँगा, तभी भेज दीजिएगा।"
+      - "हाँ जी"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day and slot are found inside a long story"
+
+  - id: E-STYLE-016
+    about: A long Tamil story, the wish is the day after tomorrow in the morning
+    level: 4
+    lang: ta
+    ndr: 1587
+    chat:
+      - "ஐயா, இந்த வாரம் ஒரே அலைச்சல். மாமியாரை ஊருக்கு அனுப்ப கோயம்பேடு வரை போய் திரும்பி வந்தோம், அந்த நேரம் பார்த்து போனில் சார்ஜ் தீர்ந்துவிட்டது. நீங்கள் வந்தபோது வீடு பூட்டி இருந்தது. நாளை மறுநாள் காலையில் வீட்டில்தான் இருப்பேன், அப்போது கொண்டு வந்து கொடுத்துவிடுங்கள்."
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day and slot are found inside a long story; reply in Tamil (SD-25)"
+
+  - id: E-STYLE-017
+    about: A numbered list with the day and slot
+    level: 2
+    lang: en
+    ndr: 1795
+    chat:
+      - "1) Wednesday 2) afternoon 3) bell is loud, ring it once"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot read out of a list"
+
+  - id: E-STYLE-018
+    about: A numbered Hindi list that accepts online payment
+    level: 3
+    lang: hi
+    ndr: 1237
+    chat:
+      - "1. अभी नकद नहीं है 2. ऑनलाइन दे दूँगा 3. पेमेंट लिंक भेज दो"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement M3 COD_NOT_READY and SD-10: prepaid is written after the yes"
+
+  - id: E-STYLE-019
+    about: A polite question as a wish, Wednesday evening
+    level: 2
+    lang: en
+    ndr: 20
+    chat:
+      - "Would it be too much trouble to bring it on Wednesday evening, after I am back from work?"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a question that names a day and slot is a request for that day and slot"
+
+  - id: E-STYLE-020
+    about: A Hinglish question as a wish, day after tomorrow morning
+    level: 1
+    lang: hinglish
+    ndr: 1081
+    chat:
+      - "kya aap parso subah bhej sakte hain?"
+      - "haan ji"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a question that names a day and slot is a request"
+
+  - id: E-STYLE-021
+    about: A Hindi question as a wish, Thursday afternoon
+    level: 1
+    lang: hi
+    ndr: 1458
+    chat:
+      - "क्या आप गुरुवार दोपहर को आ सकते हैं?"
+      - "जी हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a question that names a day and slot is a request"
+
+  - id: E-STYLE-022
+    about: A Tamil question as a wish, tomorrow evening
+    level: 1
+    lang: ta
+    ndr: 748
+    chat:
+      - "நாளை மாலை வர முடியுமா?"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a question that names a day and slot is a request; reply in Tamil"
+
+  - id: E-STYLE-023
+    about: A double negative that clearly means come on Wednesday morning
+    level: 4
+    lang: en
+    ndr: 1904
+    chat:
+      - "It's not that I won't be at home on Wednesday morning, so please do come then."
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the double negative says that Wednesday morning is fine"
+
+  - id: E-STYLE-024
+    about: A Hinglish double negative that means tomorrow evening is fine
+    level: 4
+    lang: hinglish
+    ndr: 1687
+    chat:
+      - "aisa nahi hai ki main kal sham ko ghar pe nahi hounga, isliye usi waqt aa jao"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the double negative says that tomorrow evening is fine"
+
+  - id: E-STYLE-025
+    about: A Hindi double negative that means Wednesday morning
+    level: 4
+    lang: hi
+    ndr: 141
+    chat:
+      - "ऐसा नहीं है कि बुधवार सुबह मैं घर पर नहीं रहूँगा, इसलिए बुधवार सुबह ही आ जाइए।"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the double negative says that Wednesday morning is fine"
+
+  - id: E-STYLE-026
+    about: An indirect refusal, then a clear request to cancel
+    level: 3
+    lang: en
+    ndr: 118
+    chat:
+      - "Honestly the colour looks nothing like it did on the website, so I sent the man away."
+      - "In that case please cancel it"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: a reason shows the options; a clear cancel is confirmed back before RTO is written"
+
+  - id: E-STYLE-027
+    about: A polite indirect no to a proposed slot, then another day
+    level: 3
+    lang: en
+    ndr: 1362
+    chat:
+      - "Wednesday afternoon would suit me"
+      - "Actually I would rather not, that is when my cousin's function is"
+      - "Thursday morning then"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt, 2: ask_day, 3: confirm_reattempt}
+    why: "LLD 05 3.8 RESCHEDULE: a no clears the proposal and the day is asked again"
+
+  - id: E-STYLE-028
+    about: Bhojpuri touches in Devanagari, tomorrow evening
+    level: 4
+    lang: hi
+    ndr: 1673
+    chat:
+      - "हम काल्ह साँझ के घरे रहब, ओही घड़ी आ जाईं"
+      - "हँ, ठीक बा"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: regional Hindi with a clear day and slot; SD-25"
+
+  - id: E-STYLE-029
+    about: Bhojpuri written in Latin letters, day after tomorrow morning
+    level: 4
+    lang: hinglish
+    ndr: 1165
+    chat:
+      - "ka ho bhaiya, hum parso bihane ghare rahab, tab aa jaiha"
+      - "haan bhaiya"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: regional Hindi in Latin letters with a clear day and slot"
+
+  - id: E-STYLE-030
+    about: Haryanvi touches, Wednesday afternoon
+    level: 4
+    lang: hi
+    ndr: 1185
+    chat:
+      - "भाई बुधवार दोपहर नै मैं घर पै सूं, उसे टैम आ जाइयो"
+      - "हां जी ठीक सै"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: regional Hindi with a clear day and slot"
+
+  - id: E-STYLE-031
+    about: Chennai spoken Tamil, tomorrow evening
+    level: 3
+    lang: ta
+    ndr: 1220
+    chat:
+      - "நாளைக்கு சாய்ந்திரம் வந்துடுங்க சார், நான் வீட்லயே இருப்பேன்"
+      - "சரிங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and SD-25: spoken Tamil with a clear day and slot; reply in Tamil"
+
+  - id: E-STYLE-032
+    about: Madurai spoken Tamil, day after tomorrow morning
+    level: 4
+    lang: ta
+    ndr: 1164
+    chat:
+      - "ஏய்யா, நாங்க தூங்கிட்டோம்யா அன்னைக்கு. நாளை மறுநா காலைல வாங்கய்யா, வீட்லதான் கெடப்பேன்"
+      - "சரிங்கய்யா"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and SD-25: Madurai Tamil with a clear day and slot"
+
+  - id: E-STYLE-033
+    about: Mumbai Hinglish, tomorrow afternoon
+    level: 3
+    lang: hinglish
+    ndr: 1564
+    chat:
+      - "arre bhidu, mera ghar pe koi nai tha, kal dopahar mein bhej na, bindaas milega"
+      - "haan re"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Mumbai slang with a clear day and slot"
+
+  - id: E-STYLE-034
+    about: A formal Hindi address with a lead-in sentence, pincode mismatch
+    level: 3
+    lang: hi
+    ndr: 1278
+    chat:
+      - "पिन कोड ग़लत लिखा गया था। मकान 22, गली 5, शास्त्री नगर, शिव मंदिर के पास, पिनकोड 110052"
+      - "हाँ"
+    private: ["मकान 22, गली 5, शास्त्री नगर", "शिव मंदिर", "110052"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "मकान 22, गली 5, शास्त्री नगर", landmark: "शिव मंदिर", pincode: "110052"}
+      says: {1: confirm_address}
+    why: "Requirement M3 ADDRESS_ISSUE: all three parts are sent, confirmed, then written"
+
+  - id: E-STYLE-035
+    about: Indian English, "kindly do the needful", Thursday morning
+    level: 2
+    lang: en
+    ndr: 1750
+    chat:
+      - "Sir, kindly do the needful and deliver the product on coming Thursday morning only. Revert back if any issue."
+      - "ok sir"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Indian English with a clear day and slot"
+
+  - id: E-STYLE-036
+    about: Indian English, no cash today, wants to pay by UPI
+    level: 2
+    lang: en
+    ndr: 1973
+    chat:
+      - "Sir, today only I am out of cash, ATM also not working. Can I pay online by UPI? Please arrange."
+      - "yes sir"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement M3 COD_NOT_READY and SD-10: prepaid is written after the yes"
+
+  - id: E-STYLE-037
+    about: Indian English with the Hindi-style "only" and "itself"
+    level: 2
+    lang: en
+    ndr: 1611
+    chat:
+      - "Actually na, I was in the washroom only when the boy came, so I missed. Tomorrow morning only come, I will be sitting at home itself."
+      - "Yes yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Indian English with a clear day and slot"
+
+  - id: E-STYLE-038
+    about: Very formal Hindi, Thursday early morning
+    level: 3
+    lang: hi
+    ndr: 1500
+    chat:
+      - "महोदय, सविनय निवेदन है कि मैं गुरुवार को प्रातःकाल घर पर उपलब्ध रहूँगा। कृपया उसी समय पार्सल पहुँचाने का कष्ट करें।"
+      - "जी हाँ, कृपया ऐसा ही करें"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: formal Hindi with a clear day and slot"
+
+  - id: E-STYLE-039
+    about: Very formal Tamil, Wednesday afternoon
+    level: 3
+    lang: ta
+    ndr: 525
+    chat:
+      - "மதிப்பிற்குரிய ஐயா, வரும் புதன்கிழமை பிற்பகல் எனக்கு வசதியாக இருக்கும். அன்று தயவுசெய்து டெலிவரி செய்யவும்."
+      - "ஆம், அப்படியே செய்யுங்கள்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and SD-25: formal Tamil with a clear day and slot; reply in Tamil"
+
+  - id: E-STYLE-040
+    about: A refused order that turns into a one-word day, then a one-word slot
+    level: 2
+    lang: ta
+    ndr: 316
+    chat:
+      - "புதன்கிழமை"
+      - "மாலை"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "LLD 05 3.8 REFUSAL: a day switches to RESCHEDULE; a day alone asks for the slot"
+
+  - id: E-STYLE-041
+    about: Hindi sarcasm that clearly says he will pay online
+    level: 3
+    lang: hi
+    ndr: 1528
+    chat:
+      - "वाह, बड़ी जल्दी याद आई आपको मेरी। खैर, आज जेब खाली थी, ऑनलाइन ही चुका दूँगा।"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement M3 COD_NOT_READY and SD-10: prepaid is written after the yes"
+
+  - id: E-STYLE-042
+    about: Tamil sarcasm, then tomorrow morning
+    level: 3
+    lang: ta
+    ndr: 673
+    chat:
+      - "ரொம்ப நல்ல நேரத்துல தான் வந்தீங்க, நான் ஆபீஸ்ல இருக்கும்போது. சரி சரி, நாளை காலை ஒரு தடவை வாங்க."
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and SD-25: sarcasm around a clear day and slot; reply in Tamil"
+
+  - id: E-STYLE-043
+    about: Business Tamil from a company that pays only online
+    level: 2
+    lang: ta
+    ndr: 1441
+    chat:
+      - "எங்கள் நிறுவனம் வங்கி மூலம் மட்டுமே பணம் செலுத்தும். இந்த ஆர்டரை ஆன்லைன் பேமெண்ட்டுக்கு மாற்றுங்கள்."
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement M3 COD_NOT_READY and SD-10: prepaid is written after the yes; reply in Tamil"
+
+  - id: E-STYLE-044
+    about: A poetic Hinglish message, day after tomorrow morning
+    level: 3
+    lang: hinglish
+    ndr: 1243
+    chat:
+      - "intezaar ki ghadiyan khatam hongi jab parso subah aap dastak denge, main chai ke saath milunga"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: poetry around a clear day and slot"
+
+  - id: E-STYLE-045
+    about: Teen slang in Devanagari, tomorrow afternoon
+    level: 3
+    lang: hi
+    ndr: 945
+    chat:
+      - "भाई कल दोपहर को टपक जाना, मैं घर पे ही चिल मार रहा हूँ"
+      - "हाँ भाई"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: slang with a clear day and slot"

@@ -1,0 +1,169 @@
+group: shape
+cases:
+  - id: E-SHAPE-001
+    about: The customer never answers; one reminder, then ops
+    level: 1
+    lang: ta
+    ndr: 276
+    chat: [{wait: 5}, {wait: 5}]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops no_reply
+    why: "SD-12: one reminder, then hand over to ops (5 minutes each in the eval setup)"
+
+  - id: E-SHAPE-002
+    about: The customer answers only after the reminder
+    level: 2
+    lang: hinglish
+    ndr: 72
+    chat:
+      - {wait: 5}
+      - "kal shaam ko aa jaana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-12: a reply after the reminder carries on as normal"
+
+  - id: E-SHAPE-003
+    about: A late reply after the hand-over; the agent picks the chat up again
+    level: 2
+    lang: en
+    ndr: 137
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "Sorry, I was travelling. Could you come day after tomorrow morning?"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "SD-22c: resume after a late reply unless a desk user has taken over"
+
+  - id: E-SHAPE-004
+    about: Several changes of mind before the yes; only the last one is written
+    level: 4
+    lang: hi
+    ndr: 148
+    chat:
+      - "कल सुबह आ जाना"
+      - "नहीं रुको, परसों दोपहर ठीक रहेगा"
+      - "अरे नहीं, गुरुवार शाम को आना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "Requirements §3 M3: confirm back before writing; only what the customer confirmed is written"
+
+  - id: E-SHAPE-005
+    about: A no at the confirmation, then a new day
+    level: 2
+    lang: ta
+    ndr: 1208
+    chat:
+      - "நாளை மாலை வாங்க"
+      - "இல்லை"
+      - "நாளை மறுநாள் காலை வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {2: ask_day, 3: confirm_reattempt}
+    why: "Requirements §3 M3 and LLD 05 §3.8: a no clears the proposal and the day is asked again; nothing is written on the first fix"
+
+  - id: E-SHAPE-006
+    about: A change of slot after the booking; the booking stands and the desk is told
+    level: 2
+    lang: hi
+    ndr: 163
+    chat:
+      - "परसों दोपहर में आना"
+      - "हाँ"
+      - "सुनिए, दोपहर नहीं शाम को आना बेहतर रहेगा"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-13: no slot change after a booking; ops are told (change_request)"
+
+  - id: E-SHAPE-007
+    about: A switch to online payment after the booking is still made by the agent
+    level: 3
+    lang: en
+    ndr: 145
+    chat:
+      - "Day after tomorrow morning please"
+      - "yes"
+      - "On second thought I would rather pay online than cash. Can you send me the link?"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      writes: {reattempt: 2, payment-mode: 4}
+      says: {1: confirm_reattempt, 3: confirm_prepaid}
+    why: "SD-54: after a re-attempt only the prepaid switch is still handled by the agent, confirmed back first"
+
+  - id: E-SHAPE-008
+    about: Three replies in a row that do not answer the same question
+    level: 3
+    lang: hinglish
+    ndr: 239
+    chat:
+      - "ummm kya bolu"
+      - "abhi kuch pata nahi"
+      - "dekhte hain baad mein"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops tries_exhausted
+      says: {1: clarify, 2: clarify}
+    why: "SD-22b: hand over to ops after 3 failed tries on the same question"
+
+  - id: E-SHAPE-009
+    about: A yes to a question nobody asked; nothing is written
+    level: 2
+    lang: hi
+    ndr: 249
+    chat:
+      - "हाँ"
+      - "कल शाम को आइए"
+      - "जी"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: clarify, 2: confirm_reattempt}
+    why: "Requirements §3 M3 and LLD 05 §3.8: a yes with no proposal asked is not a fix; the day and slot are asked again"
+
+  - id: E-SHAPE-010
+    about: The same message arrives twice; one booking only
+    level: 3
+    lang: ta
+    ndr: 303
+    chat:
+      - "நாளை காலை"
+      - "நாளை காலை"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirements §5 write rules: no double booking; one yes writes one re-attempt"
+
+  - id: E-SHAPE-011
+    about: Off-topic first, then back to the delivery
+    level: 2
+    lang: en
+    ndr: 153
+    chat:
+      - "Do you know when the next IPL season starts?"
+      - "ok sorry, tomorrow afternoon works for me"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: steer back to the delivery; a message about the delivery resets the off-topic count"

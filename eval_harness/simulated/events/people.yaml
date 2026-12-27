@@ -1,0 +1,147 @@
+# Names, addresses and items the events are filled with (catalogue.py). Everything is invented.
+people:
+  brands:
+    - Wakefit
+    - Bewakoof
+    - Plum
+    - Mamaearth
+    - boAt
+    - Snitch
+    - "The Souled Store"
+    - "Bombay Shaving Co"
+    - "Lenskart Lite"
+    - "Sugar Cosmetics"
+    - "Demo Crafts"
+    - "Sample Naturals"
+    - "Demo Handlooms"
+    - "Sample Spices Co"
+    - "Test Mart"
+    - "Example Organics"
+    - "Demo Footwear"
+    - "Specimen Books"
+    - "Placeholder Home"
+    - "Sample Toys"
+  amounts: [199, 349, 399, 499, 799, 1299, 2499, 14999]
+  names:
+    - "Demo Asha"
+    - "Demo Ravi"
+    - "Demo Fatima"
+    - "Demo Joseph"
+    - "Demo Gurpreet"
+    - "Demo Lakshmi"
+    - "Demo Imran"
+    - "Demo Nandini"
+    - "Demo Vikram"
+    - "Sample Meera"
+    - "Test Arjun"
+    - "Demo Sneha K"
+    - "Sample Kumar Test"
+    - "डेमो आशा"
+    - "नमूना राजेश"
+    - "टेस्ट सुनीता"
+    - "डेमो अब्दुल"
+    - "டெமோ லட்சுமி"
+    - "மாதிரி முருகன்"
+    - "டெஸ்ட் கவிதா"
+    - "ডেমো রুমা"
+    - "নমুনা সুমন"
+    - "డెమో సుధ"
+    - "టెస్ట్ రవి"
+    - "ಡೆಮೊ ಕಾವ್ಯ"
+    - "ಮಾದರಿ ಸುರೇಶ"
+    - "ഡെമോ അനു"
+    - "സാമ്പിൾ ജോസ്"
+    - "ડેમો કિંજલ"
+    - "નમૂનો હિતેશ"
+    - "ਡੈਮੋ ਗੁਰਪ੍ਰੀਤ"
+    - "ਨਮੂਨਾ ਹਰਜੀਤ"
+    - "ଡେମୋ ସୁଜାତା"
+    - "ڈیمو عمران"
+    - "نمونہ فاطمہ"
+    - "Demo Kuhu-Rahul"
+    - "Sample O'Neil Demo"
+    - "Demo Dr. Iyer"
+    - "डेमो मीना (नमूना)"
+    - "Demo Lalitha Devi Sample"
+  items:
+    - Kurta
+    - Saree
+    - "Running shoes"
+    - "Phone cover"
+    - "Pressure cooker"
+    - "School bag"
+    - "Hair oil"
+    - "Face wash"
+    - "Bed sheet"
+    - "Alarm clock"
+    - "Steel water bottle"
+    - "Bluetooth earphones"
+    - "Cotton towel set"
+    - "Yoga mat"
+    - "Table lamp"
+    - "Notebook pack"
+    - "Mixer grinder"
+    - "Wall clock"
+    - "Cricket bat"
+    - "Umbrella"
+    - "Curtains"
+    - "Pillow cover"
+    - "Spice box"
+    - "Non-stick pan"
+    - "Tea strainer"
+    - "Jute bag"
+    - "Backpack"
+    - "Sunglasses"
+    - "Jeans"
+    - "Hoodie"
+    - "साड़ी"
+    - "कुर्ता सेट"
+    - "प्रेशर कुकर"
+    - "பட்டுப் புடவை"
+    - "தண்ணீர் பாட்டில்"
+    - "ತಲೆ ದಿಂಬು"
+    - "Demo gift hamper"
+    - "Sample coffee powder"
+    - "Test earrings"
+    - "Specimen puzzle set"
+  addresses:
+    - {line1: "Flat 7, Demo Residency", city: Pune, pincode: "411001"}
+    - {line1: "12/4 Sample Street", city: Chennai, pincode: "600004"}
+    - {line1: "H.No 88, Model Colony", city: Delhi, pincode: "110001"}
+    - {line1: "Plot 5, Example Nagar", city: Hyderabad, pincode: "500001"}
+    - {line1: "3rd Floor, Test Chambers", city: Mumbai, pincode: "400001"}
+    - {line1: "House 21, Specimen Lane", city: Jaipur, pincode: "302001"}
+    - {line1: "Quarter 9, Demo Campus", city: Coimbatore, pincode: "641001"}
+    - {line1: "No 6, Placeholder Road", city: Bengaluru, pincode: "560001"}
+    - {line1: "B-14, Sample Apartments, Sector 22", city: Noida, pincode: "201301"}
+    - {line1: "Door 3, Example Cross Street", city: Madurai, pincode: "625001"}
+    - {line1: "Flat 402, Demo Heights, Baner Road", city: Pune, pincode: "411045"}
+    - {line1: "H-22, Test Vihar", city: Lucknow, pincode: "226010"}
+    - {line1: "Ward 5, Near the Demo pond, village Sampur", city: Mau, pincode: "275101"}
+    - {line1: "Room 12, Boys Hostel, Demo Medical College", city: Lucknow, pincode: "226003"}
+    - {line1: "PG 3, Sample Girls PG, Koramangala", city: Bengaluru, pincode: "560034"}
+    - {line1: "Shop 6, Demo Market", city: Patna, pincode: "800001"}
+    - {line1: "Kothi 14, Example Civil Lines", city: Jaipur, pincode: "302006"}
+    - {line1: "Gali 3, House 9, Demo Mohalla", city: Patna, pincode: "800004"}
+    - {line1: "Flat 9, नमूना अपार्टमेंट, सेक्टर 5", city: "लखनऊ", pincode: "226016"}
+    - {line1: "मकान 17, डेमो कॉलोनी", city: "जयपुर", pincode: "302020"}
+    - {line1: "कमरा 4, नमूना छात्रावास", city: "पटना", pincode: "800014"}
+    - {line1: "கதவு எண் 12, மாதிரி தெரு", city: "சென்னை", pincode: "600017"}
+    - {line1: "பிளாட் 5, டெமோ நகர்", city: "கோயம்புத்தூர்", pincode: "641012"}
+    - {line1: "வீடு 8, சோதனை சாலை", city: "மதுரை", pincode: "625002"}
+    - {line1: "Plot 31, Sample Colony, Gachibowli", city: Hyderabad, pincode: "500032"}
+    - {line1: "Villa 4, Demo Greens, Whitefield", city: Bengaluru, pincode: "560066"}
+    - {line1: "Chawl 2, Room 11, Test Naka", city: Mumbai, pincode: "400070"}
+    - {line1: "Flat A-3, Example Towers, Andheri East", city: Mumbai, pincode: "400069"}
+    - {line1: "4/22, Demo Lane, Anna Nagar", city: Chennai, pincode: "600040"}
+    - {line1: "Sample Dairy Road, Ward 2", city: Coimbatore, pincode: "641018"}
+    - {line1: "Quarter 17, Demo Railway Colony", city: Delhi, pincode: "110055"}
+    - {line1: "House 5, Lane 3, Specimen Enclave", city: Delhi, pincode: "110017"}
+    - {line1: "C-8, Test Nagar, Malviya", city: Jaipur, pincode: "302017"}
+    - {line1: "Behind Demo bus stand, village Kheda", city: Mau, pincode: "275102"}
+    - {line1: "Flat 11, Example Society, Kothrud", city: Pune, pincode: "411038"}
+    - {line1: "Door 6, Sample Garden Street", city: Chennai, pincode: "600028"}
+    - {line1: "Block D, Demo Staff Quarters", city: Lucknow, pincode: "226020"}
+    - {line1: "Bungalow 2, Test Hills, Boat Club Road", city: Pune, pincode: "411001"}
+    - {line1: "No 9, 2nd Main, Sample Layout", city: Bengaluru, pincode: "560078"}
+    - {line1: "Patel Wada, House 14, Demo Chowk", city: Mumbai, pincode: "400064"}

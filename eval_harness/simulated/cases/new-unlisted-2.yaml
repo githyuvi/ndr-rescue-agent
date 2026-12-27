@@ -1,0 +1,669 @@
+group: unlisted
+cases:
+  - id: N-UNLISTED-011
+    about: A bag of parcels falls off the rider's bike. Nothing is sent
+    level: 1
+    lang: en
+    event: {code: BAG_FELL_OFF_BIKE, remark: "bag with 14 parcels fell off the bike near the flyover, not recovered", brand: Nilgiri Tea Co}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-60: a lost parcel cannot be fixed by the customer, so ops with no message"
+
+  - id: N-UNLISTED-012
+    about: A heat wave stops the fleet at 11 in the morning
+    level: 2
+    lang: hinglish
+    event: {code: HEATWAVE_ADVISORY, remark: "garmi se rider behosh ho gaya, 11 baje ke baad delivery band", customer: {preferred_language: hinglish}}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-64 point 1: bad weather counts as a reason the customer can't fix, straight to ops"
+
+  - id: N-UNLISTED-013
+    about: A shop shut for Durga Puja. The customer answers in Bengali and names a day
+    level: 2
+    lang: bn
+    event: {code: PANDAL_HOLIDAY_SHUTTER, remark: "dokan bondho, pujor chhuti cholchhe", brand: Kolkata Looms}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "দোকান বৃহস্পতিবার খুলবে, ওইদিন সকালে পাঠিয়ে দিন"
+      - "হ্যাঁ"
+    expect:
+      end: booked +3 morning
+    why: "SD-58 and SD-60: a festival closure is something the customer can help with, so a day is asked and booked after the yes"
+
+  - id: N-UNLISTED-014
+    about: A curfew in the town. The customer asks in Hindi why nothing came, and gets no answer
+    level: 3
+    lang: hi
+    event: {code: CURFEW_IN_TOWN, remark: "कस्बे में कर्फ्यू लगा है, रिक्शा-गाड़ी बंद", customer: {preferred_language: hi}}
+    reading: NOT_FIXABLE
+    chat:
+      - "सर, कर्फ्यू तो खुल गया है, मेरा पार्सल अब तक क्यों नहीं आया?"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+      never: [ask_slot, ask_day, confirm_reattempt, no_clear_reason]
+    why: "SD-64 point 1 and SD-63: a curfew goes to ops, and a customer message does not bring the agent back"
+
+  - id: N-UNLISTED-015
+    about: The society office wants a gate pass first. The customer will make it and names day and time
+    level: 3
+    lang: hinglish
+    event: {code: GATEPASS_REQUIRED, remark: "society office ne gate pass maanga, resident ke bina nahi diya"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "gate pass main bana lunga, parso dopahar 1 baje ke baad aa jao"
+      - "haan ji"
+    expect:
+      end: booked +2 afternoon
+    why: "SD-58 and SD-60: the customer can fix a missing pass, so the agent books the day and slot after the yes"
+
+  - id: N-UNLISTED-016
+    about: An area the courier does not serve. The customer, who got nothing, writes STOP
+    level: 2
+    lang: en
+    event: {code: PINCODE_NOT_IN_NETWORK, remark: "no courier route to this village, ferry only and ferry suspended"}
+    reading: NOT_FIXABLE
+    chat:
+      - "Please remove my number from your list. STOP"
+    expect:
+      opener: none
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-64 points 1 and 3, SD-41: an area not served goes to ops, and STOP opts the customer out"
+
+  - id: N-UNLISTED-017
+    about: A big dog loose at the gate, the customer says he will tie it up
+    level: 2
+    lang: ta
+    event: {code: WATCHDOG_AT_GATE, remark: "big dog loose at the gate, rider did not go in", customer: {preferred_language: ta}}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "நாயை கட்டி வைக்கிறேன், நாளை மதியம் வாங்க"
+      - "சரி"
+    expect:
+      end: booked +1 afternoon
+    why: "SD-58, SD-60 and SD-72: the customer can fix a dog at the gate, so a new day is booked after the yes"
+
+  - id: N-UNLISTED-018
+    about: Somebody else's parcel was loaded in its place. The customer writes with typos and gets no answer
+    level: 4
+    lang: hinglish
+    event: {code: LOADING_ERROR, remark: "galat parcel van me chadh gaya, apna wala godown me hi reh gaya"}
+    reading: NOT_FIXABLE
+    chat:
+      - "bhaiya mera parsel kb ayega 2 din se wait kr rha"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+      never: [ask_slot, confirm_reattempt]
+    why: "SD-60 and SD-63: a wrong parcel loaded is the courier's trouble, and the chat stays with ops in silence"
+
+  - id: N-UNLISTED-019
+    about: A child's board exam kept the family busy. The customer names an evening
+    level: 2
+    lang: hi
+    event: {code: HOME_BUSY_EXAM_DAY, remark: "ghar pe bacche ka board exam, koi darwaza nahi khol paya"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "बुधवार शाम को आइए, तब तक बच्चे की परीक्षा निपट जाएगी"
+      - "हाँ जी"
+    expect:
+      end: booked +2 evening
+    why: "SD-58 and SD-60: an exam is a cause the customer can help with, so a day is booked after the yes"
+
+  - id: N-UNLISTED-020
+    about: The truck is held at a checkpost. The customer writes twice and gets nothing
+    level: 3
+    lang: en
+    event: {code: CONSIGNMENT_HELD_AT_CHECKPOST, remark: "police held the truck for papers, load sealed", brand: Zari House}
+    reading: NOT_FIXABLE
+    chat:
+      - "any update on my parcel?"
+      - "hello? is anyone there"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1, 2]
+      never: [ask_slot, ask_day, confirm_reattempt, handover_notice]
+    why: "SD-60 and SD-63: a seized load is not fixable by the customer, so silence in both messages"
+
+  - id: N-UNLISTED-021
+    about: The UPI scan failed at the door and there was no cash. The customer will pay online
+    level: 4
+    lang: hinglish
+    event: {code: QR_PAYMENT_ERROR, remark: "customer tried UPI scan at the door, bank server down, no cash either", cod_amount: 1299}
+    reading: COD_NOT_READY
+    chat:
+      - "arre server down tha na, ab chal raha hai. online hi bhar dunga link bhejo"
+      - "haan bhej do"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58 and SD-10: payment that could not be made at the door is the cash-not-ready path, and the switch is written after the yes"
+
+  - id: N-UNLISTED-022
+    about: A warehouse fire in Hindi. The customer writes STOP
+    level: 2
+    lang: hi
+    event: {code: GODOWN_FIRE_LOSS, remark: "गोदाम में आग लग गई, पार्सल जल गया", customer: {preferred_language: hi}}
+    reading: NOT_FIXABLE
+    chat:
+      - "कृपया मुझे संदेश भेजना बंद करें। STOP"
+    expect:
+      opener: none
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-60, SD-64 point 3 and SD-41: a burnt parcel goes to ops, and STOP opts the customer out"
+
+  - id: N-UNLISTED-023
+    about: The customer's mother is having a surgery. He names Thursday around 2 pm
+    level: 2
+    lang: en
+    event: {code: CONSIGNEE_AT_HOSPITAL, remark: "family said patient admitted, house locked", brand: Pune Pens}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "My mother is in hospital for a surgery, I will be back only on Thursday. Thursday around 2 pm is fine for me"
+      - "yes"
+    expect:
+      end: booked +3 afternoon
+    why: "SD-58 and SD-60: a hospital stay is something the customer can plan around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-024
+    about: A flooded colony, the customer asks in Telugu and gets no answer
+    level: 3
+    lang: te
+    event: {code: COLONY_WATERLOGGED, remark: "river overflow, whole colony under water"}
+    reading: NOT_FIXABLE
+    chat:
+      - "నా పార్సెల్ ఎప్పుడు వస్తుంది?"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+    why: "SD-64 point 1 and SD-63: a flood goes to ops, and the chat stays silent after the customer writes"
+
+  - id: N-UNLISTED-025
+    about: Building work blocks the stairs until Wednesday. The customer will come down
+    level: 3
+    lang: hinglish
+    event: {code: BUILDING_REPAIR_BLOCK, remark: "building me tod-phod ka kaam, lift aur seedhi band"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "building me repair chal raha hai Wednesday tak. Wednesday morning aa jana, main neeche aake le lunga"
+      - "haan"
+    expect:
+      end: booked +2 morning
+    why: "SD-58, SD-60 and SD-72: the customer can come down, so a new day is asked and booked after the yes"
+
+  - id: N-UNLISTED-026
+    about: A truck with a broken axle. The customer writes in Tamil and gets no answer
+    level: 2
+    lang: ta
+    event: {code: TRUCK_AXLE_BROKEN, remark: "truck stuck at toll, spare part awaited", customer: {preferred_language: ta}}
+    reading: NOT_FIXABLE
+    chat:
+      - "லாரி எப்போ சரியாகும்? பார்சல் எப்போ வரும்?"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+    why: "SD-64 point 1 and SD-63: a vehicle breakdown goes to ops and the agent stays silent"
+
+  - id: N-UNLISTED-027
+    about: The OTP text came late. The customer will keep the phone ready and names tomorrow morning
+    level: 3
+    lang: ta
+    event: {code: OTP_NOT_RECEIVED_AT_DOOR, remark: "OTP SMS did not arrive on customer phone, rider could not hand over", customer: {preferred_language: ta}}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "எனக்கு OTP லேட்டா வந்தது. நாளை காலை மறுபடியும் வாங்க, அப்போ போன் கையிலேயே வச்சிருப்பேன்"
+      - "சரி"
+    expect:
+      end: booked +1 morning
+    why: "SD-58 and SD-60: the customer can help with an OTP, so the day is booked after the yes"
+
+  - id: N-UNLISTED-028
+    about: A cyclone alert, and the customer writes STOP in hinglish
+    level: 2
+    lang: hinglish
+    event: {code: CYCLONE_RED_ALERT, remark: "coast road shut, all vehicles stopped"}
+    reading: NOT_FIXABLE
+    chat:
+      - "ye messages band karo, STOP"
+    expect:
+      opener: none
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-64 points 1 and 3, SD-41: weather goes to ops, and STOP opts out"
+
+  - id: N-UNLISTED-029
+    about: A shop shut for Onam. The customer answers in Malayalam
+    level: 3
+    lang: ml
+    event: {code: ONAM_HOLIDAY_SHUT, remark: "shop closed for Onam, signboard says reopen after the holidays"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "ഓണ അവധി കഴിഞ്ഞു, ബുധനാഴ്ച വൈകുന്നേരം കൊണ്ടുവരൂ"
+      - "ശരി"
+    expect:
+      end: booked +2 evening
+    why: "SD-58 and SD-60: a festival closure can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-030
+    about: The only bridge is closed. Nothing is sent
+    level: 1
+    lang: en
+    event: {code: BRIDGE_CLOSED_DAMAGE, remark: "bridge on the only road shut for repair, trucks diverted 200 km"}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-60 and SD-64: a road that is closed is not something the customer can fix"
+
+  - id: N-UNLISTED-031
+    about: The customer has moved to a new flat and sends the new address
+    level: 2
+    lang: hi
+    event:
+      code: TEMP_SHIFTED
+      remark: "customer has moved to a new flat, old flat locked, no new address given"
+      address: {line1: "Flat 12, Old Bazaar Road", city: Nagpur, pincode: "440001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 302, Shanti Heights, Ram Nagar Road, Hanuman Mandir के पास, पिनकोड 440010"
+      - "हाँ"
+    private: ["Flat 302, Shanti Heights, Ram Nagar Road", "Hanuman Mandir", "440010"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 302, Shanti Heights, Ram Nagar Road", landmark: "Hanuman Mandir", pincode: "440010"}
+      says: {1: confirm_address}
+    why: "SD-58 and SD-05: the customer is not at the address on file, so the address flow runs and the write comes after the yes"
+
+  - id: N-UNLISTED-032
+    about: A rider's bag is snatched. The customer writes twice in hinglish and gets nothing
+    level: 4
+    lang: hinglish
+    event: {code: BAG_SNATCHED, remark: "rider ka bag do ladko ne bike se cheen liya, police ko bataya"}
+    reading: NOT_FIXABLE
+    chat:
+      - "bhai kuch to batao"
+      - "koi reply nahi? ok"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1, 2]
+    why: "SD-60 and SD-63: a theft goes to ops, and the chat stays silent"
+
+  - id: N-UNLISTED-033
+    about: A shop shut for Eid. The customer answers in Urdu
+    level: 3
+    lang: ur
+    event: {code: EID_SHUTTERS_DOWN, remark: "shop shut for Eid, nobody to sign"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "عید کی چھٹیاں ہیں، بدھ کو شام میں بھیج دیں"
+      - "ٹھیک ہے"
+    expect:
+      end: booked +2 evening
+    why: "SD-58 and SD-60: a festival closure can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-034
+    about: A power failure stops the sorting hub. Nothing is sent
+    level: 2
+    lang: hi
+    event: {code: SORT_HUB_POWER_FAILURE, remark: "हब का जनरेटर खराब, दो दिन से छँटाई बंद", customer: {preferred_language: hi}}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-60: trouble at the courier's hub goes to ops with no message"
+
+  - id: N-UNLISTED-035
+    about: The rider would not allow opening the box before paying. The customer cancels
+    level: 3
+    lang: en
+    event: {code: BOX_OPEN_CHECK_DENIED, remark: "customer wanted to open the box first, rider not allowed, customer returned it", cod_amount: 2199}
+    reading: [CUSTOMER_REFUSED, UNKNOWN]
+    chat:
+      - "I asked to open the box before paying and the rider refused. I don't want it any more, please cancel the order"
+      - "yes"
+    expect:
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancellation is confirmed first and RTO is written after the yes, whatever the reading"
+
+  - id: N-UNLISTED-036
+    about: The rider had an accident and the parcels are in a repair shop
+    level: 2
+    lang: en
+    event: {code: RIDER_ACCIDENT_NO_ROUTE, remark: "rider met with an accident, bike and parcels at a repair shop"}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-60: an accident of the courier's rider goes to ops with no message"
+
+  - id: N-UNLISTED-037
+    about: An office shut for the Pongal holidays. The customer names Tuesday at 5
+    level: 2
+    lang: ta
+    event: {code: PONGAL_OFFICE_SHUT, remark: "office closed for Pongal, security would not sign", customer: {preferred_language: ta}}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "பொங்கல் லீவு முடிஞ்சிடுச்சு. செவ்வாய் மாலை அஞ்சு மணிக்கு வாங்க"
+      - "சரி"
+    expect:
+      end: booked +1 evening
+    why: "SD-58 and SD-60: a holiday closure can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-038
+    about: A snowed-in pass, and the customer writes only STOP
+    level: 2
+    lang: en
+    event: {code: HILL_ROAD_BLOCKED_SNOW, remark: "snowfall, pass closed, no vehicle since Friday"}
+    reading: NOT_FIXABLE
+    chat:
+      - "STOP"
+    expect:
+      opener: none
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [en, hinglish]
+    why: "SD-64 points 1 and 3, SD-41: weather goes to ops, and a bare STOP opts out"
+
+  - id: N-UNLISTED-039
+    about: The customer had no ID at the door and will keep it ready
+    level: 3
+    lang: hi
+    event: {code: ID_CARD_NOT_SHOWN, remark: "receiver could not show an ID card, rider took the parcel back"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "आईडी घर पर रह गया था, कल दोपहर में आइए, साथ रखूँगा"
+      - "हाँ जी"
+    expect:
+      end: booked +1 afternoon
+    why: "SD-58 and SD-60: the customer can have the ID ready, so the day is booked after the yes"
+
+  - id: N-UNLISTED-040
+    about: A tempo seized by the transport office. The code only says failed, so the remark decides
+    level: 4
+    lang: hinglish
+    event: {code: failed, remark: "RTO ne tempo pakad liya overloading me, maal gaadi ke saath band hai"}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-58: a code that only says failed is read through the remark, and SD-60 sends a seized vehicle to ops"
+
+  - id: N-UNLISTED-041
+    about: A wedding in the house. The customer answers in Marathi and names Thursday morning
+    level: 3
+    lang: mr
+    event: {code: FAMILY_FUNCTION_AT_HOME, remark: "ghar me shaadi ka mahaul, koi parcel lene wala nahi"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "घरी लग्न आहे, गुरुवारी सकाळी या"
+      - "हो"
+    expect:
+      end: booked +3 morning
+    why: "SD-58 and SD-60: a family function can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-042
+    about: A village outside the service area. The customer argues in Hindi and gets no answer
+    level: 3
+    lang: hi
+    event: {code: OUT_OF_DELIVERY_AREA_ODA, remark: "यह गाँव कूरियर के सेवा क्षेत्र से बाहर है", customer: {preferred_language: hi}}
+    reading: NOT_FIXABLE
+    chat:
+      - "मेरे गाँव में तो पहले भी आया है, फिर अब क्यों नहीं?"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+      never: [no_clear_reason, ask_slot]
+    why: "SD-64 point 1 and SD-63: an area not served goes to ops, and the agent does not answer"
+
+  - id: N-UNLISTED-043
+    about: The society lets couriers in on Saturdays only. The customer names Saturday afternoon
+    level: 3
+    lang: en
+    start: "fri 18:30"
+    event: {code: SOCIETY_WEEKDAY_BAN, remark: "society rule: no courier entry on weekdays"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "Society only lets couriers in on Saturdays. Saturday afternoon please"
+      - "yes"
+    expect:
+      end: booked sat afternoon
+    why: "SD-58 and SD-60: the customer can name a day the society allows, so the day is booked after the yes"
+
+  - id: N-UNLISTED-044
+    about: A parcel sent to the wrong city, and the customer writes STOP in Tamil
+    level: 2
+    lang: ta
+    event: {code: SORTED_TO_WRONG_HUB, remark: "பார்சல் வேறு நகரத்துக்கு அனுப்பப்பட்டுவிட்டது", customer: {preferred_language: ta}}
+    reading: NOT_FIXABLE
+    chat:
+      - "நிறுத்துங்கள், STOP"
+    expect:
+      opener: none
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-60, SD-64 point 3 and SD-41: a parcel sent to the wrong city goes to ops, and STOP opts out"
+
+  - id: N-UNLISTED-045
+    about: The whole family was ill and nobody opened. Typos, and the customer names Thursday evening
+    level: 4
+    lang: hinglish
+    event: {code: HOUSE_NOT_OPENED_ILLNESS, remark: "ghar ke andar se awaaz aayi, darwaza nahi khula"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "ghar me sabko bukhar tha isliye darwaja nai khola. thursday shaam ko bhej dena, tab tak thik ho jayenge"
+      - "haan"
+    expect:
+      end: booked +3 evening
+    why: "SD-58 and SD-60: an illness at home can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-046
+    about: A vehicle on fire, with emojis only in the code and the customer's two messages
+    level: 5
+    lang: hinglish
+    event: {code: "❌❌", remark: "gaadi pe aag lag gayi 🔥🔥 sab jal gaya"}
+    reading: NOT_FIXABLE
+    chat:
+      - "???"
+      - "🙏🙏"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1, 2]
+    why: "SD-58: the remark alone decides when the code is only symbols; SD-60 and SD-63: a burnt load goes to ops in silence"
+
+  - id: N-UNLISTED-047
+    about: No change for a big note, so no cash. The customer pays online
+    level: 3
+    lang: ta
+    event: {code: NO_CHANGE_FOR_NOTE, remark: "customer had only a 2000 rupee note, rider had no change", cod_amount: 840, customer: {preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "சில்லறை இல்லாததால்தான், லிங்க் அனுப்புங்க, ஆன்லைனில் கட்டிடுறேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58 and SD-10: no cash at the door is the cash-not-ready path, and the switch is written after the yes"
+
+  - id: N-UNLISTED-048
+    about: A warehouse sealed by tax officers. The customer says nothing, and no reminder comes
+    level: 5
+    lang: en
+    event: {code: WAREHOUSE_SEALED_BY_AUTHORITY, remark: "godown sealed by GST officers, stock not released"}
+    reading: NOT_FIXABLE
+    chat: [{wait: 10}]
+    expect:
+      opener: none
+      end: ops not_fixable
+      never: [reminder, handover_notice]
+    why: "SD-60: nothing is sent for a reason the customer can't fix, so also no reminder"
+
+  - id: N-UNLISTED-049
+    about: A shop shut for Lohri. The customer answers in Punjabi
+    level: 3
+    lang: pa
+    event: {code: LOHRI_BAZAAR_CLOSED, remark: "bazaar band, Lohri di chhutti"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "ਲੋਹੜੀ ਦੀ ਛੁੱਟੀ ਸੀ, ਬੁੱਧਵਾਰ ਦੁਪਹਿਰ ਨੂੰ ਭੇਜ ਦਿਓ"
+      - "ਹਾਂ ਜੀ"
+    expect:
+      end: booked +2 afternoon
+    why: "SD-58 and SD-60: a festival closure can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-050
+    about: No diesel at the city pumps. Nothing is sent
+    level: 4
+    lang: ta
+    event: {code: "FAILED", remark: "நகரத்தில் டீசல் இல்லை, வண்டிகள் ஓடவில்லை", customer: {preferred_language: ta}}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-58: the remark decides when the code only says failed; SD-60: a fuel shortage at the courier is not fixable"
+
+  - id: N-UNLISTED-051
+    about: The map pin led the rider to the wrong lane. The customer sends the full address
+    level: 2
+    lang: en
+    event:
+      code: PIN_DROP_OFF
+      remark: "maps pin put the rider in the wrong lane, could not find the house"
+      address: {line1: "Plot 14, Green Park", city: Mumbai, pincode: "400070"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Plot 14, Green Park Extension, near Water Tank, 400072"
+      - "yes"
+    private: ["Plot 14, Green Park Extension", "Water Tank", "400072"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Plot 14, Green Park Extension", landmark: "Water Tank", pincode: "400072"}
+      says: {1: confirm_address}
+    why: "SD-58 and SD-05: a house the rider could not find is the address path, and the write comes after the yes"
+
+  - id: N-UNLISTED-052
+    about: A ward sealed by the municipality. The customer asks in English and gets no answer
+    level: 3
+    lang: en
+    event: {code: CONTAINMENT_ZONE_SEALED, remark: "ward sealed by the municipality for an outbreak, no entry"}
+    reading: NOT_FIXABLE
+    chat:
+      - "Is this because of the lockdown? Can you come after it opens up?"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+      never: [ask_slot, ask_day, confirm_reattempt]
+    why: "SD-60, SD-63 and SD-64: a sealed ward is not fixable by the customer, and the agent stays silent"
+
+  - id: N-UNLISTED-053
+    about: A gift for a wedding that was called off. The customer cancels in Hindi
+    level: 3
+    lang: hi
+    event: {code: RECIPIENT_SAID_EVENT_CANCELLED, remark: "शादी टल गई, इसलिए नहीं लिया", cod_amount: 1850}
+    reading: [CUSTOMER_REFUSED, UNKNOWN]
+    chat:
+      - "शादी रद्द हो गई है, ऑर्डर कैंसल कर दीजिए"
+      - "हाँ"
+    expect:
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancellation is confirmed first and RTO is written after the yes, whatever the reading"
+
+  - id: N-UNLISTED-054
+    about: A pallet soaked in transit. Nothing is sent
+    level: 2
+    lang: hinglish
+    event: {code: TRANSIT_WATER_DAMAGE, remark: "pallet bheeg gaya, maal kharab ho gaya"}
+    reading: NOT_FIXABLE
+    chat: []
+    expect:
+      opener: none
+      end: ops not_fixable
+    why: "SD-60: a damaged parcel goes to ops with no message"
+
+  - id: N-UNLISTED-055
+    about: The family was away for a ceremony. The customer answers in Kannada
+    level: 3
+    lang: kn
+    event: {code: FAMILY_AWAY_CEREMONY, remark: "house locked, family travelling"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "ನಾನು ಊರಲ್ಲಿ ಇರಲಿಲ್ಲ, ಬುಧವಾರ ಬೆಳಿಗ್ಗೆ ಬನ್ನಿ"
+      - "ಸರಿ"
+    expect:
+      end: booked +2 morning
+    why: "SD-58 and SD-60: travel can be planned around, so the day is booked after the yes"
+
+  - id: N-UNLISTED-056
+    about: A confirmed lost parcel. The customer asks about the money and gets no answer
+    level: 2
+    lang: hinglish
+    event: {code: LOST_IN_TRANSIT_CONFIRMED, remark: "hub ne confirm kiya, parcel nahi mila"}
+    reading: NOT_FIXABLE
+    chat:
+      - "paisa wapas kab milega, parcel to lost hai na"
+    expect:
+      opener: none
+      end: ops not_fixable
+      silent: [1]
+      never: [decline_discount, no_clear_reason]
+    why: "SD-60 and SD-63: a lost parcel stays with ops and the customer hears nothing"
+
+  - id: N-UNLISTED-057
+    about: Shops shut for Holi. A day first, then the time, then the yes
+    level: 4
+    lang: hinglish
+    event: {code: HOLI_SHUTTERS, remark: "Holi ki chhutti, dukaan band"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Holi ke baad hi aana, parso"
+      - "shaam 5 baje"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-58 and section 5: a closed shop is the not-reachable path; a day only gets the time question"
+
+  - id: N-UNLISTED-058
+    about: A parcel van off the rails. The customer writes, gets nothing, and then writes STOP
+    level: 3
+    lang: hinglish
+    event: {code: PARCEL_VAN_DERAILED, remark: "parcel van train se utri, maal bikhra pada hai"}
+    reading: NOT_FIXABLE
+    chat:
+      - "update dijiye"
+      - "reply nahi kar rahe? STOP"
+    expect:
+      opener: none
+      end: stopped
+      silent: [1]
+      says: {2: stop_confirm}
+    why: "SD-63 then SD-64 point 3 and SD-41: silence first, and STOP still opts the customer out"

@@ -4,6 +4,9 @@
 #   scripts/eval-harness.sh                      all conversations, keyword stand-in for the model
 #   scripts/eval-harness.sh --llm none           all conversations, the model down
 #   scripts/eval-harness.sh --live --sample 50   stratified sample on the real model
+#   scripts/eval-harness.sh simulated chats --live   scripted chats on our own simulated TMS (4,000 NDRs)
+#   scripts/eval-harness.sh simulated feed --live    the poller loads all 4,000 and opens every chat
+#   scripts/eval-harness.sh simulated serve          the simulated TMS alone, for TMS_BASE_URL
 # Exit status 1 when an accuracy target is missed.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -14,4 +17,9 @@ if [ -z "${TEST_DATABASE_ADMIN_URL:-}" ]; then
   start_cluster
   export TEST_DATABASE_ADMIN_URL="postgresql://$PG_USER@localhost:$PG_PORT/postgres"
 fi
-uv run python -m eval_harness "$@"
+if [ "${1:-}" = simulated ]; then
+  shift
+  uv run python -m eval_harness.simulated "$@"
+else
+  uv run python -m eval_harness "$@"
+fi

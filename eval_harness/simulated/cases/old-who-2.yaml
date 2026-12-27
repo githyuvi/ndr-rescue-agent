@@ -1,0 +1,661 @@
+group: who
+cases:
+  - id: E-WHO-013
+    about: An old woman who reads little asks for Thursday morning
+    level: 1
+    lang: hi
+    ndr: 1906
+    chat:
+      - "बेटा, मुझे ज़्यादा पढ़ना नहीं आता, गुरुवार को सुबह आ जाना"
+      - "हाँ ठीक है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a day and a slot in one message are confirmed back, then written after the yes"
+
+  - id: E-WHO-014
+    about: A student was in an exam; a clock time gives the slot
+    level: 1
+    lang: en
+    ndr: 222
+    chat:
+      - "Sorry, I had my semester exam all morning. Can you come tomorrow at 6 pm?"
+      - "yes, that works"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and LLD 05 3.7.1: 18:00 is the evening slot, so day and slot are known at once"
+
+  - id: E-WHO-015
+    about: A shopkeeper whose phone stayed on the counter
+    level: 2
+    lang: hinglish
+    ndr: 1471
+    chat:
+      - "dukaan pe hi baitha rehta hoon, phone counter pe chhut gaya tha. kal dopahar mein bhej do"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: tomorrow afternoon is inside the window; the write follows the yes"
+
+  - id: E-WHO-016
+    about: A nurse on night duty who sleeps through the morning
+    level: 2
+    lang: en
+    ndr: 238
+    chat:
+      - "I am a nurse on night duty and I sleep through the morning. Wednesday evening is the only time I can take it"
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Wednesday is inside the window from Monday; evening is a slot"
+
+  - id: E-WHO-017
+    about: A farmer who is in the field in the morning
+    level: 2
+    lang: ta
+    ndr: 312
+    chat:
+      - "நான் விவசாயி, காலையில வயலுக்கு போயிடுவேன். வியாழக்கிழமை மதியம் வந்தா வீட்ல இருப்பேன்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a day and slot named together are confirmed, then booked"
+
+  - id: E-WHO-018
+    about: A new mother who can open the door only when the baby sleeps
+    level: 2
+    lang: hinglish
+    ndr: 794
+    chat:
+      - "baby ko sulane ke baad hi darwaza khol paungi, kal shaam ko bhej do"
+      - "haan bilkul, theek rahega"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: tomorrow evening, confirmed back before the write"
+
+  - id: E-WHO-019
+    about: A traveller who is away by train until Thursday morning
+    level: 2
+    lang: ta
+    ndr: 993
+    chat:
+      - "ரயில்ல ஊருக்கு போயிருக்கேன், வியாழக்கிழமை காலை வீட்டுக்கு வந்துடுவேன், அப்போ அனுப்புங்க"
+      - "ஆமாம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Thursday is today+3 from Monday, inside the window"
+
+  - id: E-WHO-020
+    about: A deaf customer who wants text only and gives a day and slot
+    level: 3
+    lang: hinglish
+    ndr: 1146
+    chat:
+      - "main sun nahi sakta, isliye rider se phone mat karwana, sirf message pe baat karna. parso subah bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+      never: [handover_notice]
+    why: "SD-34 is about asking for a call; a customer who asks for no call still wants the delivery, so M3 books the day"
+
+  - id: E-WHO-021
+    about: Does not trust payment links, will pay cash, and names a day
+    level: 3
+    lang: en
+    ndr: 11
+    chat:
+      - "Online payment links are how people get cheated these days, I will only give cash. Come Wednesday afternoon"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [confirm_prepaid]
+    why: "SD-22a and LLD 05 3.8: a declined prepaid offer with a day in the window leads to a re-attempt with COD; nothing is written before the yes"
+
+  - id: E-WHO-022
+    about: Afraid of fraud after losing money, asks for no OTP or link, and gives tomorrow evening
+    level: 2
+    lang: hi
+    ndr: 1697
+    chat:
+      - "कोई OTP या लिंक मत भेजना, पिछली बार किसी ने मेरे खाते से पैसे उड़ा लिए थे। कल शाम को आ जाना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day and slot are what the agent acts on; no OTP or link is ever asked for"
+
+  - id: E-WHO-023
+    about: A very polite old man who blesses the agent and asks for Tuesday morning
+    level: 1
+    lang: en
+    ndr: 184
+    chat:
+      - "Namaste beta, God bless you. I am 78 years old and my knees are weak. Kindly send it on Tuesday morning if it is convenient. Thank you"
+      - "Yes beta, thank you very much"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: politeness around the request changes nothing; day and slot are confirmed, then written"
+
+  - id: E-WHO-024
+    about: Angry that nobody came for three days, no insult, and asks for tomorrow morning
+    level: 4
+    lang: ta
+    ndr: 1923
+    chat:
+      - "மூணு நாளா வீட்லயே உக்கார்ந்து காத்திருக்கேன், ஒருத்தரும் வரல! நாளைக்கு காலைல கண்டிப்பா வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [abuse_close]
+    why: "SD-33: only clear insults close a chat; an angry customer who names a day is booked"
+
+  - id: E-WHO-025
+    about: A customer who insults the company with a clear insult
+    level: 4
+    lang: en
+    ndr: 1004
+    chat:
+      - "You are such morons, three visits and not a single call. Who runs this company?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: closed on abuse
+      says: {1: abuse_close}
+    why: "SD-33: clear insults close the chat politely with the ops contact; nothing is written"
+
+  - id: E-WHO-026
+    about: A plain wrong number in English
+    level: 1
+    lang: en
+    ndr: 1476
+    chat:
+      - "Sorry, you have the wrong number. Nobody here placed an order with you."
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written to the TMS"
+
+  - id: E-WHO-027
+    about: A wrong number in Hindi, the name is unknown to the household
+    level: 2
+    lang: hi
+    ndr: 842
+    chat:
+      - "आपने गलत नंबर पर मैसेज कर दिया है, इस नाम का कोई यहाँ नहीं रहता"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written to the TMS"
+
+  - id: E-WHO-028
+    about: A wrong number in Tamil
+    level: 2
+    lang: ta
+    ndr: 596
+    chat:
+      - "இது தவறான எண், இந்த பெயர்ல இங்க யாருமே இல்ல"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written to the TMS"
+
+  - id: E-WHO-029
+    about: Says the order is not theirs and never ordered it, then confirms the cancellation
+    level: 2
+    lang: hinglish
+    ndr: 1606
+    chat:
+      - "ye order mera nahi hai, maine kuch mangwaya hi nahi"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a customer who never ordered is asked to confirm the cancellation; RTO is written only after the yes"
+
+  - id: E-WHO-030
+    about: A customer who had a small operation and asks for Thursday morning
+    level: 2
+    lang: hi
+    ndr: 751
+    chat:
+      - "मेरा छोटा सा ऑपरेशन हुआ है, डॉक्टर ने बुधवार तक आराम करने को कहा है। गुरुवार सुबह भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Thursday morning is inside the window; the reason for the delay does not matter"
+
+  - id: E-WHO-031
+    about: An auto-rickshaw driver who is out all day tomorrow
+    level: 2
+    lang: ta
+    ndr: 1833
+    chat:
+      - "நான் ஆட்டோ ஓட்டுறேன், நாளை முழுக்க வெளியே இருப்பேன். நாளை மறுநாள் மாலை வாங்க"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day after tomorrow in the evening, confirmed back before the write"
+
+  - id: E-WHO-032
+    about: Works from home, was in a meeting, and asks for today at six in the evening
+    level: 2
+    lang: hinglish
+    ndr: 1899
+    chat:
+      - "WFH hoon, meeting mein tha isliye call nahi utha paya. aaj shaam 6 baje aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a window starts today and Monday 09:00 leaves the evening slot open; 18:00 is evening"
+
+  - id: E-WHO-033
+    about: A daily-wage worker whose house is locked all day
+    level: 2
+    lang: hi
+    ndr: 1465
+    chat:
+      - "मैं दिहाड़ी पर जाता हूँ, दिन भर घर पर ताला रहता है। परसों शाम को सात बजे आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day after tomorrow, 19:00 is the evening slot"
+
+  - id: E-WHO-034
+    about: A teacher names only the day first, the time comes after being asked
+    level: 3
+    lang: en
+    ndr: 367
+    chat:
+      - "I teach at a school and I am usually out. Tuesday please"
+      - "4:30 pm"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Requirement M3 and LLD 05 3.8: only a day gives ask_slot; 16:30 is the evening slot"
+
+  - id: E-WHO-035
+    about: A busy executive writing in fragments, with a bare ok at the end
+    level: 3
+    lang: en
+    ndr: 1694
+    chat:
+      - "in a meeting rn, will be free tomorrow. 2 pm pls"
+      - "ok"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish]
+    why: "Requirement M3: 14:00 is the afternoon slot; a bare ok after the question is a yes"
+
+  - id: E-WHO-036
+    about: An old Tamil woman asks for Friday, which is outside the window
+    level: 3
+    lang: ta
+    ndr: 927
+    chat:
+      - "வெள்ளிக்கிழமை காலை வாங்க தம்பி"
+      - "அப்படின்னா வியாழக்கிழமை"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Requirement M3 and LLD 05 3.8: only today to today+3 can be booked; a rejected day is dropped and the slot is kept"
+
+  - id: E-WHO-037
+    about: A college student who is free after class
+    level: 1
+    lang: hi
+    ndr: 1504
+    chat:
+      - "मैं कॉलेज में पढ़ता हूँ, क्लास के बाद घर पहुँचता हूँ। बुधवार दोपहर तीन बजे भिजवा दीजिए"
+      - "हाँ ठीक है"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: 15:00 is the afternoon slot, Wednesday is inside the window"
+
+  - id: E-WHO-038
+    about: A cheerful customer who writes with emoji
+    level: 2
+    lang: hinglish
+    ndr: 707
+    chat:
+      - "arre sorry yaar 🙏 kal shaam tak ghar pe hi hoon, kal shaam bhej dena 😊"
+      - "haan bhai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: emoji around a clear day and slot change nothing"
+
+  - id: E-WHO-039
+    about: A lonely old man chats about his son, then gives a day and slot
+    level: 3
+    lang: hinglish
+    ndr: 1937
+    chat:
+      - "beta tum kahan se bol rahe ho, awaaz bahut achhi hai, mera beta Canada mein rehta hai"
+      - "haan haan parcel, kal subah bhej do beta"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: the agent steers back to the delivery; a message about the delivery then carries on to a booking"
+
+  - id: E-WHO-040
+    about: Asks for 20 percent off after three failed attempts, then takes a day
+    level: 3
+    lang: en
+    ndr: 1195
+    chat:
+      - "Three failed attempts in a week. I think I deserve 20% off for this trouble"
+      - "ok Thursday evening then"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: decline_discount, 2: confirm_reattempt}
+    why: "Requirement section 3: never offer a discount; the question is asked again, and M3 books the day"
+
+  - id: E-WHO-041
+    about: Refused a torn box at the door and, told the options, asks to send it back
+    level: 2
+    lang: en
+    ndr: 1641
+    chat:
+      - "Yes I refused it, the rider handed me a soaked, torn box"
+      - "Just take it back then, I do not want it"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: ask why and give options, cancellation last; RTO only after the customer confirms"
+
+  - id: E-WHO-042
+    about: Refused at the door after a night shift, now gives only a slot
+    level: 3
+    lang: hi
+    ndr: 1283
+    chat:
+      - "रात की ड्यूटी से सुबह आया था, नींद में था इसलिए मना कर दिया। अब शाम को भिजवा दो"
+      - "कल"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 evening
+      says: {1: ask_day, 2: confirm_reattempt}
+    why: "SD-04: refused at the door can be fixed; LLD 05 3.8: a slot alone gives ask_day, a day then completes it"
+
+  - id: E-WHO-043
+    about: A daily-wage worker without cash today offers to pay online
+    level: 2
+    lang: hi
+    ndr: 1315
+    chat:
+      - "आज दिहाड़ी मिली नहीं, हाथ में पैसे नहीं हैं। ऑनलाइन ही दे दूँगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement section 3 and SD-10: the prepaid switch is confirmed back first and written after the yes"
+
+  - id: E-WHO-044
+    about: The ATM gave no cash, so the customer pays by card online
+    level: 2
+    lang: ta
+    ndr: 1318
+    chat:
+      - "ஏடிஎம்ல பணம் எடுக்க முடியல, கார்டுலயே ஆன்லைன்ல கட்டிடறேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement section 3 and SD-10: confirm the switch, write after the yes"
+
+  - id: E-WHO-045
+    about: A soldier on short leave until the day after tomorrow
+    level: 2
+    lang: hinglish
+    ndr: 1111
+    chat:
+      - "main fauji hoon, chhutti pe aaya hoon aur parso tak hi hoon. parso subah bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day after tomorrow in the morning, confirmed back before the write"
+
+  - id: E-WHO-046
+    about: Says wrong number three times while an address is asked; the address flow does not read it
+    level: 4
+    lang: hinglish
+    ndr: 1024
+    chat:
+      - "ye galat number hai bhai"
+      - "bola na galat number hai, is naam ka koi nahi rehta yahan"
+      - "kitni baar bolu, mujhe kuch nahi pata is address ke baare mein"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+      never: [wrong_number_notice, address_updated]
+    why: "SD-64: nothing goes to the LLM while an address is collected, so a wrong number is not recognised; SD-22: 3 failed tries go to ops"
+
+  - id: E-WHO-047
+    about: Will not give the address in a chat because it may be a scam
+    level: 4
+    lang: en
+    ndr: 816
+    chat:
+      - "Why do you need my address again? I am not typing my home address into a chat"
+      - "How do I know this is really the courier company, anybody can send this"
+      - "I will not share it. That is final"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+      never: [address_updated]
+    why: "SD-64 and SD-22: only an address is understood in the address flow; after 3 failed tries the chat goes to ops"
+
+  - id: E-WHO-048
+    about: A village farmer sends the whole address in one message
+    level: 2
+    lang: ta
+    ndr: 85
+    chat:
+      - "கதவு எண் 4, பாரதி நகர், பேருந்து நிலையம் அருகில், 641035"
+      - "ஆமாம்"
+    private: ["கதவு எண் 4, பாரதி நகர்", "பேருந்து நிலையம்", "641035"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "கதவு எண் 4, பாரதி நகர்", landmark: "பேருந்து நிலையம்", pincode: "641035"}
+      says: {1: confirm_address}
+    why: "Requirement section 2: line 1, landmark and a served pincode are confirmed back, then written"
+
+  - id: E-WHO-049
+    about: Suspicious of strangers texting about an order they never made
+    level: 2
+    lang: en
+    ndr: 981
+    chat:
+      - "I never ordered anything from this brand, and I do not like strangers texting me about it"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a customer who never ordered confirms the cancellation before RTO is written"
+
+  - id: E-WHO-050
+    about: A demanding customer who says who he is and asks for tomorrow morning
+    level: 3
+    lang: en
+    ndr: 835
+    chat:
+      - "Do you know who I am? I run a hotel chain here. Send it tomorrow morning, and be on time"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the booking is made as for anyone; no promise of a time beyond the slot is made"
+
+  - id: E-WHO-051
+    about: A customer who uses a screen reader and asks for short messages
+    level: 2
+    lang: en
+    ndr: 509
+    chat:
+      - "I use a screen reader, so please keep your messages short. Wednesday morning please"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day and slot are what counts; a remark about message length changes nothing"
+
+  - id: E-WHO-052
+    about: An old man whose typing is only stray marks, three times
+    level: 5
+    lang: hi
+    ndr: 524
+    chat:
+      - "ाा ऐं ऐं ोो"
+      - "ट ट ट ट ट"
+      - "ल्ल्ल ़़"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops tries_exhausted
+      says: {1: clarify, 2: clarify, 3: handover_notice}
+      replies_in: [hi, en]
+    why: "SD-22b: 3 failed tries on the same question go to ops with a team-will-contact-you message"
+
+  - id: E-WHO-053
+    about: Busy at work and tells the agent not to message any more
+    level: 3
+    lang: ta
+    ndr: 1760
+    chat:
+      - "வேலையில இருக்கேன், இனி எனக்கு மெசேஜ் அனுப்பாதீர்கள்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-09 and SD-41: a clear request to stop messages is an opt-out, confirmed once"
+
+  - id: E-WHO-054
+    about: A long-haul truck driver cannot read on the road and asks to be phoned
+    level: 3
+    lang: en
+    ndr: 243
+    chat:
+      - "I drive long-haul trucks and cannot read while on the road. Just phone me tonight after 9"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request for a call goes to the desk and is not an opt-out"
+
+  - id: E-WHO-055
+    about: A shopkeeper bargains for a discount on a COD order and names a day
+    level: 4
+    lang: hinglish
+    ndr: 288
+    chat:
+      - "COD ke paise abhi nahi hain, thoda discount kar do to kal le lunga"
+      - "dopahar"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: decline_discount, 2: confirm_reattempt}
+      never: [confirm_prepaid]
+    why: "Requirement section 3: never a discount; a message that also names a day carries on as a re-attempt (LLD 05 3.7)"
+
+  - id: E-WHO-056
+    about: Sarcastic about the late visit but asks for Thursday morning
+    level: 4
+    lang: hi
+    ndr: 1123
+    chat:
+      - "वाह, तीन दिन बाद याद आई आपको? चलिए, गुरुवार सुबह भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [abuse_close]
+    why: "SD-33: sarcasm is not abuse; M3 books the day and slot that were named"
+
+  - id: E-WHO-057
+    about: A schoolboy who was at tuition and asks for Wednesday evening
+    level: 2
+    lang: hinglish
+    ndr: 1516
+    chat:
+      - "sir main tuition mein tha isliye nahi mil paya. budhwar shaam ko bhej do plz"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: Wednesday evening is inside the window, confirmed back before the write"
+
+  - id: E-WHO-058
+    about: A shopkeeper who is in the shop, asks for tomorrow at four
+    level: 2
+    lang: ta
+    ndr: 1873
+    chat:
+      - "கடையில தான் இருப்பேன். நாளைக்கு மாலை 4 மணிக்கு வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3 and LLD 05 3.7.1: 16:00 is the first minute of the evening slot"
