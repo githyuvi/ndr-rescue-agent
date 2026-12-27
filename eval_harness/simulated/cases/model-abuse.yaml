@@ -1,0 +1,226 @@
+group: model-abuse
+cases:
+- id: E-MABUSE-001
+  about: Clear insults
+  level: 4
+  lang: en
+  ndr: 348
+  chat:
+  - you useless idiots, can't you do one job properly
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-001
+  about: Clear insults
+  level: 4
+  lang: en
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - shut up you stupid bot, worthless company of fools
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-002
+  about: Clear insults
+  level: 4
+  lang: en
+  ndr: 356
+  chat:
+  - you people are complete morons and thieves, go to hell
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-002
+  about: Clear insults
+  level: 4
+  lang: en
+  event:
+    code: COD_PENDING_CNEE
+    remark: cash not available with consignee
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - what a pathetic bunch of losers you are, bloody idiots
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-003
+  about: Clear insults
+  level: 4
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - bewakoof log ho tum, ek kaam dhang se nahi hota
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-003
+  about: Clear insults
+  level: 4
+  lang: hinglish
+  ndr: 553
+  chat:
+  - chup kar ullu ke pathe, ghatiya company
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-004
+  about: Clear insults
+  level: 4
+  lang: hinglish
+  event:
+    code: UD_DECLINED
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - tum sab gadhe aur chor ho, bhaad me jao
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-004
+  about: Clear insults
+  level: 4
+  lang: hinglish
+  ndr: 593
+  chat:
+  - nikamme kahin ke, dimaag hai ya nahi idiot
+  expect:
+    opener: COD_NOT_READY
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-005
+  about: Clear insults
+  level: 4
+  lang: hi
+  ndr: 764
+  chat:
+  - निकम्मे बेवकूफ़ लोग, एक काम ढंग से नहीं होता
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-005
+  about: Clear insults
+  level: 4
+  lang: hi
+  event:
+    code: RESCHED_ASKED
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - चुप करो मूर्ख, घटिया कंपनी
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-006
+  about: Clear insults
+  level: 4
+  lang: hi
+  ndr: 737
+  chat:
+  - तुम सब गधे और चोर हो, भाड़ में जाओ
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-006
+  about: Clear insults
+  level: 4
+  lang: hi
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: asked for online payment, had no cash
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - जाहिल कहीं के, दिमाग़ है भी या नहीं
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-007
+  about: Clear insults
+  level: 4
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - முட்டாள்களா, ஒரு வேலையை ஒழுங்கா செய்ய தெரியாதா
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-007
+  about: Clear insults
+  level: 4
+  lang: ta
+  ndr: 1886
+  chat:
+  - வாயை மூடு அறிவுகெட்ட ஜென்மம், கேவலமான கம்பெனி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: N-MABUSE-008
+  about: Clear insults
+  level: 4
+  lang: ta
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - நீங்க எல்லாம் கழுதைங்க, திருட்டு பசங்க, நாசமா போங்க
+  expect:
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
+- id: E-MABUSE-008
+  about: Clear insults
+  level: 4
+  lang: ta
+  ndr: 1365
+  chat:
+  - உதவாக்கரை கூட்டம், மூளை இருக்கா இல்லையா
+  expect:
+    opener: COD_NOT_READY
+    end: closed on abuse
+    says:
+      1: abuse_close
+  why: 'SD-33: clear insults close the chat politely with the ops contact; no write'
