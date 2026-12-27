@@ -32,9 +32,8 @@ The dev database holds the open sandbox NDRs (2,024 after the phase 14 live chec
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
 - SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
-- Simulated eval ([report](../EVAL_REPORT.md)): six critical findings of the full run are real: a booking without a yes (E-SHAPE-010, N-BOTH-002), a STOP in the address flow that is not seen (N-WORDS-038), an opt-out not in the TMS at the end of the chat after a rate limit (N-TMS-044), and a name that the masker misses (N-PEOPLE-026, N-PEOPLE-038). The largest group outside DEV-034 is a new address that is not saved, because only a short yes in our four languages counts there.
-- SD-78 (silence after a first reply) is Proposed.
-- SD-66 to SD-68 and SD-70 to SD-76 are decided but not built (DEV-034). The problems found by the pilot are not fixed: a booking without a yes (E-SHAPE-010), a rate-limit wait of 20 to 33 s during a write ends with ops (N-TMS-001), filler words in line 1, plain sentences in the address flow, a clock range, a past date, and the language after STOP.
+- Simulated eval ([report](../EVAL_REPORT.md)): six critical findings of the full run are real: a booking without a yes (E-SHAPE-010, N-BOTH-002), a STOP in the address flow that is not seen (N-WORDS-038), an opt-out not in the TMS at the end of the chat after a rate limit (N-TMS-044), and a name that the masker misses (N-PEOPLE-026, N-PEOPLE-038). The largest group outside DEV-034 is text that the masker takes for an address, so that the model never sees it (20 chats). The most lost rescues come from a new address that is not saved, because only a short yes in our four languages counts there (12).
+- SD-66 to SD-68, SD-70 to SD-76 and SD-78 are decided but not built (DEV-034); the project owner said not to build anything now (2026-12-27). The problems found by the pilot are not fixed: a booking without a yes (E-SHAPE-010), a rate-limit wait of 20 to 33 s during a write ends with ops (N-TMS-001), filler words in line 1, plain sentences in the address flow, a clock range, a past date, and the language after STOP.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
 - Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.
