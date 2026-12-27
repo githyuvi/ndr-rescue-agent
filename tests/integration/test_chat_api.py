@@ -111,7 +111,7 @@ class World:
             )
         return row.id
 
-    async def post(self, conversation_id: str, text: str, kind: str = "opener") -> str:
+    async def post(self, conversation_id: str, text: str, kind: str = "opener", author: str = "agent") -> str:
         """An agent message, sent through the real gate."""
         async with self.db.tx() as tx:
             message = await MessageRepo().insert_outbound(
@@ -120,7 +120,7 @@ class World:
                     id=new_ulid(),
                     conversation_id=conversation_id,
                     channel=ChannelName("webchat"),
-                    author="agent",
+                    author=author,  # type: ignore[arg-type]
                     kind=kind,
                     text=text,
                 ),
@@ -240,6 +240,31 @@ async def test_a_customer_can_write_in_a_closed_thread(world) -> None:
     async with world.db.tx() as tx:
         jobs = await tx.fetch("SELECT kind FROM job WHERE message_id = $1", sent.json()["message_id"])
     assert [j["kind"] for j in jobs] == ["process_inbound"]
+
+
+async def test_a_closed_thread_taken_over_by_the_desk_is_open_and_labelled(world) -> None:
+    """SD-82: the customer is not told "closed" while a desk user has the thread, and sees who wrote."""
+    cid = await world.conversation("9000000001")
+    await world.post(cid, "Your slot is booked.")
+    async with world.db.tx() as tx:
+        await tx.execute(
+            "UPDATE conversation SET state = 'CLOSED', outcome = 'rescued_reattempt', opened_at = now() "
+            "WHERE id = $1",
+            cid,
+        )
+    async with world.client() as http:
+        await sign_in(http, "9000000001")
+        [thread] = (await http.get("/api/chat/threads")).json()
+        assert (thread["open"], thread["mode"]) == (False, "agent")
+        async with world.db.tx() as tx:
+            await ConversationRepo().set_mode(
+                tx, cid, expected_version=None, mode="human", assigned_to=None, allow_from_user=None
+            )
+        await world.post(cid, "This is the support team.", "human", "human")
+        [thread] = (await http.get("/api/chat/threads")).json()
+        assert (thread["open"], thread["mode"]) == (True, "human")
+        items = (await http.get(f"/api/chat/threads/{cid}/messages")).json()["items"]
+        assert [m["from_desk"] for m in items] == [False, True]
 
 
 async def test_one_customer_cannot_reach_anothers_thread(world) -> None:

@@ -339,3 +339,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Final doc cleanup (ACT-049) | Human asked for the fixes and the branch; AI edited the README and requirements checklist; human review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5 | PII tool bake-off and masker pattern fixes (ACT-050) | Human chose code-only masking for cost; AI ran the tests with subagents, wrote the patterns and docs; human review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | First full fake-TMS stress run, and fixes to the simulation skill (ACT-051) | Human chose the run settings and asked for the fixes; AI ran the run and fixed the skill; human review TBD |
+| 2026-12-27 | Claude Code / Sonnet 5.5 | Show who is answering in the customer chat (ACT-052) | Human reported the bug and asked for the fix; AI changed code and docs; wording is open (SD-82) |
