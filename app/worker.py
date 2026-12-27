@@ -21,6 +21,7 @@ from app.core.logging import configure_logging
 from app.db.pool import Database
 from app.domain.brands import BrandService
 from app.ingestion.poller import Poller
+from app.ingestion.store import FeedStore
 from app.ingestion.upsert import NdrUpserter
 from app.jobs.handlers import (
     register_conversation_handlers,
@@ -99,7 +100,11 @@ def build(
             brands=brands,
             settings=settings,
         )
-        poller = Poller(db, tms.own(), upserter, crypto, recorder, clock, settings)
+        own = tms.own()
+        store = FeedStore(
+            db, upserter, crypto, recorder, own.key.tenant_ref, settings.sweep_target_cycle
+        )
+        poller = Poller(db, own, store, recorder, clock, settings)
     return WorkerProcess(
         turns, brands, JobRunner(queue, handlers), maintenance, Heartbeat(db, clock), poller
     )

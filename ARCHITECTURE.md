@@ -385,7 +385,7 @@ flowchart LR
 
 ### 6.1 TMS
 
-**Reading the feed** (designed on 2026-12-27 and built in [phase 14](docs/development/phases/phase-14-ingestion-redesign.md); until then the code runs the earlier ID cursor and rolling sweep, DEV-033). The feed has no time filter or sort, so a full read of 2,000 open NDRs costs 40 requests. The design rests on three facts from the project owner: the feed keeps its order, new NDRs are added at the end, and a closed NDR moves for good to a closed list that is never purged. NDR IDs carry no order.
+**Reading the feed.** The feed has no time filter or sort, so a full read of 2,000 open NDRs costs 40 requests. The design rests on three facts from the project owner: the feed keeps its order, new NDRs are added at the end, and a closed NDR moves for good to a closed list that is never purged. NDR IDs carry no order.
 1. **Tail poll**, every minute: the last page, usually one request. Everything after the last NDR we know is new. If the page holds none we know, it walks back.
 2. **Closed check**, every 5 minutes: when the closed total in the TMS has moved, a sweep is due.
 3. **Sweep**, at most every 15 minutes and at least every 30: the whole open list, from the last page to the first. NDRs only move towards the first page, so an open one cannot slip past, and one that was not seen has closed.
@@ -400,7 +400,7 @@ flowchart LR
 **TMS behaviour the design relies on**, seen in the sandbox:
 - A repeated idempotency key returns the first response, even if the payload differs. The key therefore includes a hash of the payload.
 - A second re-attempt overwrites the slot and leaves two entries in the TMS timeline.
-- A re-attempt takes the NDR off the open feed; for an RTO this is not confirmed, and nothing depends on it (T32). An address update or a prepaid switch leaves it open, so our own record decides what still needs work.
+- A re-attempt or an RTO takes the NDR off the open feed at once. An address update or a prepaid switch leaves it open, so our own record decides what still needs work.
 - The TMS refuses other writes after an opt-out, so the opt-out goes last.
 - Reads fail more often than writes (6–14% returned 5xx), and failed requests count against the limit.
 

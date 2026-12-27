@@ -9,7 +9,9 @@ Faults:
 - rate limit: ``limit`` requests per key and clock minute, then 429 with ``Retry-After``;
 - ``error_rate``: a random 500 before anything is applied (it counts against the window);
 - ``lost_rate``: a write is applied and the connection is dropped without a response;
-- ``script``: faults for the next requests, in order: "500", "429", "lost", "ok".
+- ``script``: faults for the next requests, in order: "500", "429", "422", "lost", "ok";
+- ``fail``: a 500 for every request it returns True for, given the path and the query;
+- ``empty``: 200 answers whose open list is empty.
 """
 
 import asyncio
@@ -87,6 +89,9 @@ class FakeTms:
         self.error_rate = 0.0
         self.lost_rate = 0.0
         self.script: deque[str] = deque()
+        self.fail = lambda path, query: False
+        self.empty = False
+        self.before = None  # awaited with the path before a request is answered
         self.tenants: dict[str, Tenant] = {}
         self.unserviceable = {"999999"}
         self.unknown_pincodes = {"888888"}
@@ -126,6 +131,8 @@ class FakeTms:
                     name, _, value = line.decode().partition(":")
                     headers[name.strip().lower()] = value.strip()
                 raw = await reader.readexactly(int(headers.get("content-length", 0)))
+                if self.before is not None:
+                    await self.before(urlsplit(target).path)
                 answer = self._handle(method, target, headers, raw)
                 if answer is None:  # the response is lost: cut the connection
                     self.statuses["lost"] += 1
@@ -161,8 +168,11 @@ class FakeTms:
         fault = self.script.popleft() if self.script else None
         if fault == "429" or (fault is None and self.per_minute[window] > self.limit):
             return (*_error(429, "RATE_LIMITED"), {"Retry-After": str(max(1, 60 - now.second))})
+        if fault == "422":  # refused, nothing applied
+            return (*_error(422, "BAD_DATE"), {})
         roll = self._rng.random()
-        if fault == "500" or (fault is None and roll < self.error_rate):
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if fault == "500" or (fault is None and roll < self.error_rate) or self.fail(url.path, query):
             return (*_error(500, "INTERNAL"), {})
         lost = fault == "lost" or (
             fault is None and method == "POST" and self.error_rate <= roll < self.error_rate + self.lost_rate
@@ -218,11 +228,9 @@ class FakeTms:
         if awb := query.get("awb"):  # the status filter does not apply
             items = [tenant.ndrs[awb]] if awb in tenant.ndrs else []
         else:
-            items = [
-                {k: v for k, v in ndr.items() if k != "status"}
-                for ndr in tenant.ndrs.values()
-                if ndr["status"] == query.get("status", "open")
-            ]
+            status = query.get("status", "open")
+            shown = [] if self.empty and status == "open" else tenant.ndrs.values()
+            items = [{k: v for k, v in n.items() if k != "status"} for n in shown if n["status"] == status]
         page, per_page = int(query.get("page", 1)), int(query.get("per_page", 50))
         data = items[(page - 1) * per_page : page * per_page]
         return 200, {

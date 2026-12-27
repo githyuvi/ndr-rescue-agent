@@ -409,10 +409,10 @@ Differences found between the documents and the code: `PRD → Architecture → 
 ### DEV-033: Ingestion design replaced before the code
 - **Reference:** ARCHITECTURE §6.1, T15, T22, T32; LLD 03, LLD 01 §1.11, LLD 02 §3.8, LLD 05 §3.10, LLD 08 §3.3.
 - **Designed:** tail poll, backward sweep, closed check and catch-up; every record read on its own; only the poller sets `tms_status`.
-- **Actual:** the code still runs the earlier design: an ID cursor with a common prefix, a forward sweep with closure lookups, and a check of the TMS total against our open count. Write-back also sets `tms_status`. Reading and storing every record on its own is built (step 1).
+- **Actual:** as designed since phase 14 was built (2026-12-27). Before that, the code ran an ID cursor with a common prefix, a forward sweep with closure lookups, and a check of the TMS total against our open count, and write-back also set `tms_status`.
 - **Reason:** the change takes several sessions (phase 14). The documents describe the target so that each session can build from them.
 - **Alternatives:** change the documents step by step with the code.
-- **Impact:** until step 2 is built, one missed NDR keeps the poller in full sweeps. Until step 3, an NDR that opens and closes while the worker or the TMS is down is not recorded.
+- **Impact:** none left in the code. The unused columns of the earlier poller stay in the database until migration `0008` (LLD 01 §1.11).
 - **Files:** `app/ingestion/`, `app/tms/`, `app/writeback/executor.py`, `app/conversation/turn_service.py`, `app/db/`.
-- **Status:** Approved by the project owner with phase 14 (2026-12-27); open until the phase is done.
+- **Status:** Approved by the project owner with phase 14 (2026-12-27). Closed: the code follows the design.
 - **Resolved in:** phase 14.

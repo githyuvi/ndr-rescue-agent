@@ -1255,7 +1255,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - **Reviewed:** TBD
 - **Approval:** TBD
 
-## ACT-040: Ingestion redesign: solution review, design, phase 14 plan and its step 1
+## ACT-040: Ingestion redesign: solution review, design, phase 14 plan and build
 
 - **Date:** 2026-12-27
 - **Tool:** Claude Code
@@ -1269,6 +1269,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Confirmed that the closed list is never purged
 - Asked for a design and a new phase in the development plan, because the work takes several sessions
 - Approved phase 14 after merging PR #25
+- Chose how the console shows feed records that can't be used (SD-65), and asked to commit without a PR and to complete the remaining steps
 
 ### AI Execution
 
@@ -1277,6 +1278,10 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Wrote the design (ARCHITECTURE, LLD 01, 02, 03, 05, 08), phase 14 in four steps, DEV-033 and SD-65
 - Built step 1: every feed record is read and stored on its own, unusable ones are kept sealed in a table of their own with an alert, and an ID may have any form. Both test suites pass. On the live sandbox, the 24 NDRs that had been skipped were stored and got their opener
 - Found an error in the design while building: marking stored rows in the first migration would have hidden the closures of NDRs stored before step 2. The migration was split
+- Built steps 2 to 4: the new poller with its state in PostgreSQL, catch-up after downtime, write-back that leaves the TMS status alone, and a simulation that runs the real poller through days of traffic with faults and crashes
+- Took out eight rules of the poller one at a time, in a copy, to see whether a test fails; made two tests stricter because of it
+- Live check on the sandbox: first load, new NDRs, an RTO noticed as a closure, a stop of 12 minutes
+- Left the clean-up migration for later, because the deployed version still reads one of the old columns
 - Artifacts: `ARCHITECTURE.md`, `docs/lld/`, `docs/development/`, `docs/deviations.md`, `STAKEHOLDERS_SIMULATION.md`, `README.md`, `AI_USAGE_LOG.md`, `app/`, `tests/`, `local/ingestion-sim/` (not tracked)
 
 ### AI Decisions / Recommendations

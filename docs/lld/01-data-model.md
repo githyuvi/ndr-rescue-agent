@@ -80,7 +80,7 @@ CREATE TABLE shipment (
 CREATE TABLE ndr_event (
   tenant_ref              text NOT NULL,
   ndr_id                  text NOT NULL,
-  ndr_seq                 bigint,                   -- no longer written (0006); dropped with phase 14
+  ndr_seq                 bigint,                   -- unused; see §1.11
   awb                     text NOT NULL,
   brand                   text NOT NULL,
   reason_code             text NOT NULL,            -- as the TMS sent it, any text (SD-58)
@@ -93,7 +93,7 @@ CREATE TABLE ndr_event (
   address_enc             bytea NOT NULL,           -- json {line1, city, pincode}
   items                   jsonb NOT NULL,           -- [{sku, name, qty}]: not PII
   first_contact_deadline  timestamptz NOT NULL,     -- attempted_at + 30 min
-  is_new                  boolean NOT NULL,         -- first seen after the baseline sweep (T14, SD-06)
+  is_new                  boolean NOT NULL,         -- first seen after the first load (T14, SD-06)
   tms_status              text NOT NULL CHECK (tms_status IN ('open','closed')),
   handled_by_us           boolean NOT NULL DEFAULT false,   -- SD-10; also set when we close its conversation
                                                     -- (SD-55); false again when that is reopened (SD-63)
@@ -284,20 +284,10 @@ CREATE INDEX job_stale ON job (locked_until) WHERE status = 'running';
 
 CREATE TABLE poll_state (
   tenant_ref               text PRIMARY KEY,        -- our own key only
-  id_prefix                text,                    -- learned at baseline (03 §3.2)
-  cursor_seq               bigint,
-  cursor_page              int,
-  baseline_started_at      timestamptz,
-  baseline_completed_at    timestamptz,             -- new versus backlog line (T14)
-  last_full_sweep_at       timestamptz,
-  sweep_page               int NOT NULL DEFAULT 1,
-  sweep_cycle_started_at   timestamptz,
-  sweep_cycle_new_found    int NOT NULL DEFAULT 0,
-  cursor_trusted           boolean NOT NULL DEFAULT true,
-  clean_full_cycles        int NOT NULL DEFAULT 0,
-  force_full_sweep         boolean NOT NULL DEFAULT false,
-  last_total               int,
   updated_at               timestamptz NOT NULL DEFAULT now()
+  -- its state: §1.11. Unused columns of the earlier poller, still in the table: id_prefix, cursor_seq,
+  -- cursor_page, baseline_started_at, baseline_completed_at, last_full_sweep_at, sweep_page,
+  -- sweep_cycle_started_at, sweep_cycle_new_found, cursor_trusted, clean_full_cycles, force_full_sweep, last_total
 );
 
 CREATE TABLE rate_key (key_label text PRIMARY KEY, blocked_until timestamptz);
@@ -403,11 +393,11 @@ MaskedDetails = dict[str, DetailValue]
 
 `AlertKind` in the same file, shown on the console:
 
-`feed_order_violation, feed_id_pattern_changed, feed_count_mismatch, feed_items_parked, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
+`feed_order_violation, feed_closures_held, feed_read_failing, ndr_reopened, feed_items_parked, feed_id_pattern_changed, feed_count_mismatch, sweep_cycle_overrun, worker_stale, writes_failed, jobs_dead, lease_lost, tms_auth_failed, tms_schema_mismatch, tms_validation_mismatch, tms_write_client_error, llm_misconfigured, draft_unreadable, guardrail_template_block`
 
-### 1.11 Feed records and ingestion state (phase 14)
+### 1.11 Feed records and ingestion state
 
-**Migration `0006`** (built): `ndr_event.ndr_seq` may be null, and feed records that cannot be used have a table.
+**Migration `0006`:** `ndr_event.ndr_seq` may be null, and feed records that cannot be used have a table.
 
 ```sql
 CREATE TABLE feed_item_parked (
@@ -422,7 +412,7 @@ CREATE TABLE feed_item_parked (
 );
 ```
 
-**Migration `0007`** (step 2 of phase 14, not built), for the sweep of 03. It is separate, because its one-time `UPDATE` must come after the last NDR the earlier poller stores: a row without a mark is never judged closed.
+**Migration `0007`:** the state of the poller (03). Its one-time `UPDATE` marks the rows of the earlier poller, because a row without a mark is never judged closed.
 
 ```sql
 ALTER TABLE ndr_event ADD COLUMN feed_sweep_id int;            -- last sweep that saw it open; null: never seen by the poller
@@ -446,11 +436,13 @@ ALTER TABLE poll_state
   ADD COLUMN closed_marker          text[] NOT NULL DEFAULT '{}';
 ```
 
-- The new state has its own columns, because an old worker still running during a deploy reads and writes the old ones. Row models ignore columns they do not know (§1.8).
+- The state has its own columns, because an old worker still running during a deploy reads and writes the earlier ones. Row models ignore columns they do not know (§1.8).
+- The earlier columns and `ndr_seq` can be dropped by a later migration `0008`, once no process runs a version from before `0006`: those versions read `ndr_seq` in both the web and the worker process.
 - `feed_sweep_id` has no index, so marking a page rewrites no index entries.
-- `ParkedItemRepo` (`repos/ingestion.py`): `known`, `park` (True when it is new), `remove`, `seen_since` (the count and the first 20 NDR IDs).
+- `ParkedItemRepo` (`repos/ingestion.py`): `key` (the `item_key` of a record), `known`, `park`, `remove`, `seen_since` (the count and the first 20 NDR IDs).
+- `PollStateRepo` (`repos/ingestion.py`): `get` (defaults when there is no row yet), `lock` (creates the row and locks it) and `update(**values)`.
 - `Tx.savepoint()` wraps one record: an error in it undoes only that record. `ROW_REFUSED` (`app/db/errors.py`) names the errors where PostgreSQL refused the values, as opposed to a lost connection.
-- `feed_id_pattern_changed` stays in the enum but is no longer raised; `0006` clears it. The same goes for `feed_count_mismatch` in `0007`, which also brings the alert kinds `feed_closures_held`, `feed_read_failing` and `ndr_reopened`.
+- `feed_id_pattern_changed` stays in the enum but is no longer raised; `0006` clears it. The same goes for `feed_count_mismatch` in `0007`. `0007` also clears a `tms_schema_mismatch` about a whole feed page, which one record can no longer cause.
 
 ## 2. Method signatures
 
@@ -514,8 +506,9 @@ class MessageRepo:                                       # repos/messages.py
     # unread_count, has_inbound_since, has_sent_kind, stop_confirm_sent_to_contact
 
 class ShipmentRepo:  ensure, get, lock (FOR UPDATE, 08 §3.1), set_status          # repos/shipments.py
-class NdrRepo:       upsert, get, get_many, existing_ids, touch_open, count_open, mark_closed,
-                     set_handled_by_us(…, handled=True), sweep_candidates          # 03 §3.6–§3.8
+class NdrRepo:       upsert(…, mark=None, at=None), get, get_many, mark_closed(…, at),
+                     set_handled_by_us(…, handled=True),
+                     seen, seen_open, unseen, any_seen_by                          # 03 §3.4, §3.6, §3.7
 class WriteRepo:     # repos/write.py, imported only by app.writeback (I5); 08 §2
 class JobRepo:       # repos/jobs.py; 04 §2
 class OutboundRepo:  context(tx, conversation_id, *, lock=False) -> SendContext; lock_message; anything_exchanged   # 09 §3.3
