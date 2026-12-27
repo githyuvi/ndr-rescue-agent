@@ -319,7 +319,7 @@ cases:
     about: The customer is called Yes and confirms with a plain yes
     level: 3
     lang: hi
-    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़ा बंद मिला", customer: {name: Yes, preferred_language: hi}}
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़ा बंद मिला", customer: {name: "Yes", preferred_language: hi}}
     reading: CUSTOMER_NOT_REACHABLE
     chat:
       - "कल दोपहर भेज दीजिए"
