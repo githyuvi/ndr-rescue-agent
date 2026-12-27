@@ -822,3 +822,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). The desk user's name is not the customer's business.
 - **Decision (stakeholder reply):** TBD.
 - **Applied in:** `app/db/repos/chat.py`, `app/api/chat.py`, `frontend/src/chat/Thread.tsx`, `docs/lld/10-http-api.md`. Built this way until decided.
+
+### SD-83: Show costs in rupees in the console
+- **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should the console show our costs in rupees instead of US dollars?
+- **Context and evidence:** SD-49 keeps costs in USD and converts the ₹10 target at 90. The console showed dollars.
+- **Options:** (a) keep USD; (b) multiply every cost on the screens by a fixed rate; (c) convert in the API.
+- **Recommendation:** (b), as the owner asked. The stored costs and the target check stay in USD, so SD-49 is unchanged for the data.
+- **Decision (stakeholder reply):** "In frontend convert all USD costs to INR. Multiply by 92."
+- **Applied in:** `frontend/src/shared/format.ts` (`USD_TO_INR`, `formatCost`), `frontend/src/console/MetricsPage.tsx`, `Detail.tsx`, `PROJECT_REQUIREMENTS.md` §2.1, `docs/lld/10-http-api.md`. The displayed target is 0.111 × 92 = ₹10.21, against the original ₹10 at 90.

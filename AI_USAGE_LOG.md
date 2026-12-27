@@ -1713,11 +1713,13 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Traced the "closed" note to `open = state <> 'CLOSED'` in the thread query, which ignored the conversation mode
 - Made a human-mode thread open, passed `mode` and `from_desk` to the customer chat, and added a banner and per-message labels
 - Added SD-82 (Proposed) for the wording and updated LLD 10
+- Later, on request, showed console costs in rupees at 1 USD = ₹92 in the frontend only (SD-83, Decided by the owner)
 
 ### Human Decisions
 
 - Human reported the bug, asked for the estimate, and told the AI to fix it
 - Wording and labels are not decided (SD-82)
+- Human set the rupee rate (92) and asked for the frontend-only conversion
 
 ### Human Review
 
