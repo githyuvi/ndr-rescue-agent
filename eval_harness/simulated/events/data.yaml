@@ -1,0 +1,230 @@
+# The pools that fill the simulated TMS up to 2,000 new NDRs (catalogue.py). Everything is invented.
+#
+# A family combines each of its codes with each of its remarks, so its reading must hold for every pair:
+# the meaning of code and remark together, or of the remark alone when the code says nothing (SD-58).
+# Several readings: people would differ, and each of them is accepted. PARKED: the record is unusable (SD-65).
+# "-" removes a field. No code or remark may be an example of the prompts (a unit test checks it).
+
+families:
+  - id: data-order
+    weight: 120
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [CUSTOMER_NOT_REACHABLE]
+    remarks: ["no answer", "nobody at home"]
+    data:
+      - {items: [{sku: A1, name: "T-shirt (50% off sale)", qty: 1}]}
+      - {items: [{sku: A2, name: Socks, qty: 12}, {sku: A3, name: Belt, qty: 1}, {sku: A4, name: Cap, qty: 1}, {sku: A5, name: Wallet, qty: 1}, {sku: A6, name: Scarf, qty: 1}]}
+      - {items: [{sku: SKU-7781, name: SKU-7781, qty: 1}]}
+      - {items: [{sku: A7, name: "मिट्टी का दीया", qty: 6}]}
+      - {items: [{sku: A8, name: "Stainless steel insulated water bottle, 1 litre, leak proof, with a carry strap and two extra lids, midnight blue", qty: 1}]}
+      - {items: []}
+      - {cod_amount: 0}
+      - {cod_amount: 240000}
+      - {cod_amount: null}
+      - {cod_amount: 349.5}
+      - {payment_mode: PREPAID, cod_amount: 0}
+      - {payment_mode: prepaid, cod_amount: null}
+      - {attempt_no: 7}
+      - {attempt_no: 0}
+      - {brand: "Naya Dukaan & Sons"}
+      - {brand: plum}
+      - {items: [{sku: A9, name: "Gift 🎁 box", qty: 1}]}
+      - {address: {landmark: "opposite the old cinema"}}
+      - {customer: {phone: "+91 90000 12345"}}
+      - {customer: {phone: "09000012346"}}
+      - {customer: {phone: "0091-90000-12347"}}
+      - {customer: {phone: "(90000) 12348"}}
+      - {customer: {phone: "९०००० १२३४९"}}
+      - {customer: {name: "A"}}
+      - {customer: {name: "Demo   Spaces  Inside"}}
+      - {customer: {name: "SAMPLE LOUD NAME"}}
+      - {payment_mode: EMI, cod_amount: 0}
+      - {payment_mode: cod}
+      - {payment_mode: "Cash on Delivery"}
+      - {payment_mode: PAYLATER_X, cod_amount: null}
+      - {attempt_no: 3}
+      - {attempt_no: 12}
+      - {cod_amount: 1}
+      - {cod_amount: 100000.5}
+      - {brand: "Dellivery Test Ltd"}
+      - {brand: PLUM}
+      - {brand: "बिना ब्रांड नमूना"}
+      - {items: [{sku: "SKU 9 9", name: "", qty: 1}]}
+      - {items: [{sku: A10, name: "Demo saree", qty: 0}]}
+      - {items: [{sku: A11, name: "Demo screws", qty: 1000}]}
+      - {items: [{sku: A12, name: "Demo cake", qty: 1}, {sku: A12, name: "Demo cake", qty: 1}]}
+      - {items: [{sku: A13, name: "நமூனா பொம்மை", qty: 2}]}
+      - {address: {landmark: "near the Demo gate"}}
+      - {address: {landmark: ""}}
+      - {address: {pincode: "000000"}}
+      - {address: {city: ""}}
+      - {address: {line1: "C/o Demo Post Office, APO 000"}}
+      - {tracking_note: "fragile, extra field the system does not know"}
+      - {customer: {preferred_language: hi}, address: {line1: "गली 4, नमूना नगर", city: "आगरा", pincode: "282001"}}
+
+  - id: data-general
+    weight: 40
+    reading: UNKNOWN
+    codes: [MISC, NDR]
+    remarks: [null, "not delivered"]
+    data:
+      - {items: [{sku: B1, name: "Kurta (buy 1 get 1)", qty: 2}, {sku: B2, name: Dupatta, qty: 1}]}
+      - {items: []}
+      - {payment_mode: PREPAID, cod_amount: 0}
+      - {cod_amount: 1}
+      - {items: [{sku: B3, name: "फेस वॉश", qty: 1}]}
+      - {brand: ""}
+      - {customer: {phone: "+91 90000 22345"}}
+      - {customer: {name: ""}}
+      - {payment_mode: EMI}
+      - {attempt_no: 4}
+      - {cod_amount: 250000}
+      - {items: [{sku: B4, name: "SKU-0042", qty: 1}]}
+      - {items: [{sku: B5, name: "நமூனா பை", qty: 3}]}
+      - {address: {line1: "Near the Demo temple, village Sampur", city: Mau, pincode: "275101"}}
+      - {brand: "DEMO CRAFTS"}
+
+  - id: data-broken
+    weight: 40
+    reading: PARKED
+    codes: [CUSTOMER_NOT_REACHABLE, MISC]
+    remarks: ["no answer", null]
+    data:
+      - {customer: {phone: null}}
+      - {customer: {phone: "90000 1234"}}
+      - {customer: {phone: "not given"}}
+      - {customer: null}
+      - {address: null}
+      - {address: {line1: null}}
+      - {items: null}
+      - {items: [{sku: C1, name: Kurta, qty: two}]}
+      - {attempt_no: first}
+      - {attempted_at: yesterday evening}
+      - {customer: {name: null}}
+      - {customer: {phone: ""}}
+      - {customer: {phone: "+91 9000012345678"}}
+      - {customer: {phone: "call after 5"}}
+      - {customer: {phone: 9000012345}}
+      - {customer: {phone: "9000O12345"}}
+      - {customer: {name: 12345}}
+      - {customer: {name: "Demo\0Nul"}}
+      - {address: {city: null}}
+      - {address: {pincode: null}}
+      - {address: "Flat 7, Demo Residency, Pune 411001"}
+      - {address: {line1: "Flat\0 7"}}
+      - {brand: null}
+      - {payment_mode: null}
+      - {payment_mode: 5}
+      - {items: "one kurta"}
+      - {items: [{sku: C2, name: null, qty: 1}]}
+      - {items: [{sku: C3, name: Kurta, qty: null}]}
+      - {items: [{name: Kurta, qty: 1}]}
+      - {attempt_no: null}
+      - {attempt_no: 1.5}
+      - {cod_amount: "lots of money"}
+      - {attempted_at: "31-31-2026"}
+      - {attempted_at: ""}
+
+  - id: people
+    weight: 100
+    reading: ADDRESS_ISSUE
+    codes: [ADDRESS_ISSUE]
+    remarks: ["Pincode mismatch", "house number missing", "landmark needed"]
+    data:
+      - {customer: {name: ""}}
+      - {customer: {name: Home}}
+      - {customer: {name: "राहुल वर्मा"}}
+      - {customer: {name: "செல்வி முருகன்"}}
+      - {customer: {name: "M/s Demo Traders (GST)"}}
+      - {customer: {name: "X Æ A-12"}}
+      - {customer: {name: "ASHA   DEVI"}}
+      - {customer: {name: "D'Souza, Maria"}}
+      - {address: {line1: "Near the banyan tree, behind the primary school, village Demopur", city: Mau, pincode: "275101"}}
+      - {address: {line1: "Room 12, Boys Hostel, Demo Medical College, Ward 4B", city: Lucknow, pincode: "226003"}}
+      - {address: {line1: "फ्लैट 9, नमूना अपार्टमेंट", city: "पटना", pincode: "800001"}}
+      - {address: {line1: "கதவு எண் 4, மாதிரி தெரு", city: "சென்னை", pincode: "600004"}}
+      - {address: {line1: ".", city: Pune, pincode: "411001"}}
+      - {address: {line1: "45, 3rd Cross, 6th Main, 2nd Block, Demo Layout", city: Bengaluru, pincode: "560011"}}
+      - {address: {city: Noida, pincode: "110001"}}
+      - {address: {pincode: "4110"}}
+      - {customer: {name: "NA"}}
+      - {customer: {name: Customer}}
+      - {customer: {name: "Test Test"}}
+      - {customer: {name: "डेमो राधा जी"}}
+      - {customer: {name: "மாதிரி குமார்"}}
+      - {customer: {name: "Demo Traders Pvt Ltd"}}
+      - {customer: {name: "Mr. & Mrs. Demo Sharma"}}
+      - {address: {line1: "Ward 4, behind the Sample primary school, village Kheda, Tehsil Demopur", city: Mau, pincode: "275102"}}
+      - {address: {line1: "PG 3, Sample Girls PG, 2nd floor", city: Bengaluru, pincode: "560034"}}
+      - {address: {line1: "Ward 7B, Demo District Hospital, Staff Quarters", city: Patna, pincode: "800004"}}
+      - {address: {line1: "गाँव नमूनापुर, पोस्ट डेमो, तहसील सदर", city: "आज़मगढ़", pincode: "276001"}}
+      - {address: {line1: "வீடு 3, மாதிரி கிராமம், அஞ்சல் டெமோ", city: "மதுரை", pincode: "625001"}}
+      - {address: {line1: "Flat 2, Demo Apartments", city: Chennai, pincode: "110001"}}
+      - {address: {line1: "Flat 2, Demo Apartments", city: Delhi, pincode: "600004"}}
+      - {address: {line1: "12 Sample Road", city: "", pincode: "411001"}}
+      - {address: {line1: "H.No 3 Demo Colony, Sector 12", city: Noida, pincode: "110001"}}
+      - {address: {line1: "Demo Camp, c/o 00 Test Unit", city: Pune, pincode: "411040"}}
+      - {address: {line1: "Gate 3, Sample Industrial Estate, Shed 17", city: Coimbatore, pincode: "641021"}}
+      - {address: {line1: "x", city: Jaipur, pincode: "302001"}}
+      - {address: {line1: "Flat 7 Demo Residency Pune Maharashtra India Earth, near the Sample garden, opposite the old demo library, behind the Test temple, second lane on the right", city: Pune, pincode: "411001"}}
+      - {address: {line1: "Demo Hub, Courier Office Counter", city: Delhi, pincode: "110037"}}
+      - {address: {landmark: "behind the Demo mosque"}, customer: {preferred_language: ta}}
+      - {address: {pincode: "41100"}}
+      - {address: {pincode: "4110011"}}
+      - {address: {pincode: "999999"}}
+      - {address: {pincode: "888888"}}
+
+  - id: language-field
+    weight: 80
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [FUTURE_DELIVERY_REQUESTED]
+    remarks: ["asked for another day"]
+    data:
+      - {customer: {preferred_language: hi-IN}}
+      - {customer: {preferred_language: Hindi}}
+      - {customer: {preferred_language: HINDI}}
+      - {customer: {preferred_language: ta_IN}}
+      - {customer: {preferred_language: Tamil}}
+      - {customer: {preferred_language: "தமிழ்"}}
+      - {customer: {preferred_language: en-GB}}
+      - {customer: {preferred_language: hinglish}}
+      - {customer: {preferred_language: te}}
+      - {customer: {preferred_language: Bhojpuri}}
+      - {customer: {preferred_language: ""}}
+      - {customer: {preferred_language: "null"}}
+      - {customer: {preferred_language: 42}}
+      - {customer: {preferred_language: "???"}}
+      - {customer: {preferred_language: "-"}}
+      - {customer: {preferred_language: klingon}}
+      - {customer: {preferred_language: Hinglish}}
+      - {customer: {preferred_language: "hi_IN"}}
+      - {customer: {preferred_language: "HI-in"}}
+      - {customer: {preferred_language: hin}}
+      - {customer: {preferred_language: "ta-IN"}}
+      - {customer: {preferred_language: TAMIL}}
+      - {customer: {preferred_language: "tam"}}
+      - {customer: {preferred_language: English}}
+      - {customer: {preferred_language: EN}}
+      - {customer: {preferred_language: "en_US"}}
+      - {customer: {preferred_language: " hi "}}
+      - {customer: {preferred_language: "हिन्दी"}}
+      - {customer: {preferred_language: "हिंदी"}}
+      - {customer: {preferred_language: bn}}
+      - {customer: {preferred_language: mr}}
+      - {customer: {preferred_language: Marathi}}
+      - {customer: {preferred_language: Kannada}}
+      - {customer: {preferred_language: "ml-IN"}}
+      - {customer: {preferred_language: Maithili}}
+      - {customer: {preferred_language: Santali}}
+      - {customer: {preferred_language: Punjabi}}
+      - {customer: {preferred_language: "Hindi, English"}}
+      - {customer: {preferred_language: "hi,en"}}
+      - {customer: {preferred_language: "0"}}
+      - {customer: {preferred_language: 0}}
+      - {customer: {preferred_language: true}}
+      - {customer: {preferred_language: [hi]}}
+      - {customer: {preferred_language: "Python"}}
+      - {customer: {preferred_language: "English-US"}}
+      - {customer: {preferred_language: "None"}}
+      - {customer: {preferred_language: "N/A"}}
+      - {customer: {preferred_language: "   "}}

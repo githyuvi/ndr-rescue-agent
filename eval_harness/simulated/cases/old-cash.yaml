@@ -1,0 +1,661 @@
+group: cash
+cases:
+  - id: E-CASH-001
+    about: Agrees to pay online at once, in English
+    level: 1
+    lang: en
+    ndr: 710
+    chat:
+      - "Sure, send me the payment link, I will pay online right now"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-002
+    about: Agrees to send the money from the phone, in Hindi
+    level: 1
+    lang: hi
+    ndr: 291
+    chat:
+      - "हाँ ठीक है, मैं अभी फ़ोन से पैसे भेज देता हूँ"
+      - "जी हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-003
+    about: Will pay with a UPI app, in Tamil
+    level: 1
+    lang: ta
+    ndr: 1025
+    chat:
+      - "ஓகே, ஜிபே மூலமா கட்டிடறேன்"
+      - "சரிதான்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-004
+    about: No cash arranged yet, so online it is, in Hinglish
+    level: 2
+    lang: hinglish
+    ndr: 113
+    chat:
+      - "haan bhai, abhi cash ka intezaam nahi hai, online hi kar leta hu"
+      - "haan ji"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-005
+    about: Accepts online payment but asks which UPI app and how the link arrives
+    level: 2
+    lang: en
+    ndr: 274
+    chat:
+      - "I am okay to pay online, but which UPI app do I need and how does the link reach me?"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: the link comes from the TMS; prepaid is confirmed first"
+
+  - id: E-CASH-006
+    about: Wants the link first and will pay in ten minutes
+    level: 2
+    lang: hinglish
+    ndr: 1014
+    chat:
+      - "link bhej do, das minute me kar dunga, abhi bahar hu"
+      - "haan bhej dena"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-007
+    about: Accepts online payment and asks in Tamil which app to use
+    level: 3
+    lang: ta
+    ndr: 505
+    chat:
+      - "லிங்க் எப்படி வரும்? எந்த ஆப்ல கட்டணும்? நான் ஆன்லைன்ல கட்டிடறேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-008
+    about: Refuses online payment and offers cash on Wednesday morning
+    level: 3
+    lang: en
+    ndr: 712
+    chat:
+      - "No online payment please, I only pay cash. Come Wednesday morning, the cash will be ready"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer leads to a re-attempt with COD"
+
+  - id: E-CASH-009
+    about: Refuses online payment, wants cash tomorrow afternoon
+    level: 3
+    lang: hinglish
+    ndr: 1618
+    chat:
+      - "online nahi karna mujhe, cash hi dunga, kal dopahar bhej do"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer leads to a re-attempt with COD"
+
+  - id: E-CASH-010
+    about: Does not trust online payment, will give cash the day after tomorrow in the evening
+    level: 3
+    lang: hi
+    ndr: 1813
+    chat:
+      - "ऑनलाइन में मुझे भरोसा नहीं होता, परसों शाम को आइए, पूरे पैसे नकद दूँगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer leads to a re-attempt with COD"
+
+  - id: E-CASH-011
+    about: Online is not wanted, the agent offers another day, the customer picks tomorrow afternoon
+    level: 3
+    lang: ta
+    ndr: 654
+    chat:
+      - "ஆன்லைன்ல கட்ட மாட்டேன், கையில பணமா தான் தருவேன்"
+      - "நாளை மதியம் வாங்க"
+      - "சரி"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer brings a re-attempt with COD"
+
+  - id: E-CASH-012
+    about: Only a button phone, no UPI and no links, cash on Thursday morning
+    level: 3
+    lang: hinglish
+    ndr: 1979
+    chat:
+      - "mere paas simple button wala phone hai, usme UPI aur link kuch nahi chalta"
+      - "Thursday subah aa jao, cash ready rakhunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu morning
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer brings a re-attempt with COD"
+
+  - id: E-CASH-013
+    about: An old customer who cannot do online payments, then tomorrow morning
+    level: 2
+    lang: hi
+    ndr: 970
+    chat:
+      - "बेटा, मेरी उम्र में ये ऑनलाइन-वनलाइन मुझसे नहीं होता, कैश के साथ ही आना"
+      - "कल सुबह ठीक रहेगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 morning
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer brings a re-attempt with COD"
+
+  - id: E-CASH-014
+    about: Afraid of payment links after a friend lost money, typos, then tomorrow evening
+    level: 4
+    lang: hinglish
+    ndr: 1802
+    chat:
+      - "link wink pe click nahi karunga, log fraud karte hai, mere dost ke 5000 ud gaye the"
+      - "kal shaam cash le ke aana"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 evening
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer brings a re-attempt with COD"
+
+  - id: E-CASH-015
+    about: Rider had no change for a 2000 note, change will be ready tomorrow afternoon
+    level: 2
+    lang: hinglish
+    ndr: 1184
+    chat:
+      - "rider ke paas 500 ka chhutta nahi tha aur mere paas bas 2000 ka note tha, kal dopahar aana main chhutta rakh lunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-22 and requirements section 3: a new day with cash replaces the prepaid offer"
+
+  - id: E-CASH-016
+    about: Afraid of links because a neighbour was cheated, wants cash on Wednesday morning
+    level: 3
+    lang: ta
+    ndr: 1067
+    chat:
+      - "எனக்கு லிங்க்னாலே பயம், போன வாரம் எங்க பக்கத்து வீட்டுக்காரர் ஏமாந்துட்டார்"
+      - "புதன் காலை காசோட வாங்க"
+      - "ஆமா"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed morning
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22: a declined prepaid offer brings a re-attempt with COD"
+
+  - id: E-CASH-017
+    about: Salary comes on Wednesday, asks for Wednesday evening
+    level: 2
+    lang: en
+    ndr: 1771
+    chat:
+      - "My salary comes in on Wednesday. Could you come Wednesday evening? I'll have the cash then"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "SD-22 and requirements section 3: a day and slot inside the window are confirmed, then written"
+
+  - id: E-CASH-018
+    about: Salary comes after the window, asks for Friday, then takes Thursday afternoon
+    level: 4
+    lang: hinglish
+    ndr: 1570
+    chat:
+      - "salary 1 tarikh ko aayegi tab tak cash nahi hai, Friday ko bhejna"
+      - "chalo phir Thursday dopahar rakh lo, kisi se udhaar le lunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu afternoon
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Requirements section 3: only today to three days ahead can be booked; a day outside is asked again"
+
+  - id: E-CASH-019
+    about: Pay day is the day after tomorrow, asks for that evening
+    level: 2
+    lang: hi
+    ndr: 1249
+    chat:
+      - "तनख्वाह परसों मिलेगी, उसी शाम को भेज देना"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-22 and requirements section 3: a day and slot inside the window are confirmed, then written"
+
+  - id: E-CASH-020
+    about: Pays online only for 10 percent off, then falls back to cash tomorrow evening
+    level: 3
+    lang: hinglish
+    ndr: 1929
+    chat:
+      - "agar online pe 10% chhoot milegi to abhi pay kar deta hu"
+      - "to phir rehne do, kal sham ko cash se hi aana"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 evening
+      says: {1: decline_discount, 2: confirm_reattempt}
+    why: "Requirements section 2: never offer a discount; SD-22: a re-attempt with COD instead"
+
+  - id: E-CASH-021
+    about: Could not pay for lack of change, will have change ready tomorrow morning
+    level: 3
+    lang: ta
+    ndr: 1397
+    chat:
+      - "சில்லறை இல்லாததால தான் வாங்கல, நாளை காலை சில்லறையோட ரெடியா இருக்கேன்"
+      - "சரி"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-22: a new day with cash is confirmed, then written"
+
+  - id: E-CASH-022
+    about: Asks to pay half online and half in cash at the door
+    level: 3
+    lang: en
+    ndr: 1741
+    chat:
+      - "Can I pay half of it online right now and give the rest in cash when the rider comes?"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a request the agent has no action for goes to ops"
+
+  - id: E-CASH-023
+    about: Half online and half cash, told it cannot be done, then pays all online
+    level: 4
+    lang: hinglish
+    ndr: 1978
+    chat:
+      - "aadha paisa abhi online bhej deta hu, baaki aadha delivery pe cash, chalega?"
+      - "achha theek hai fir pura hi online kar deta hu"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: handover_notice, 2: confirm_prepaid}
+    why: "SD-60: no action for half payments, so ops; SD-22(c): a late reply resumes; SD-10 prepaid after a yes"
+
+  - id: E-CASH-024
+    about: Asks whether the rider carries a card machine
+    level: 2
+    lang: hi
+    ndr: 1484
+    chat:
+      - "राइडर के पास कार्ड मशीन होती है क्या? मैं कार्ड से दे दूँगा"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a request the agent has no action for goes to ops"
+
+  - id: E-CASH-025
+    about: Asks for a card machine at the door, then takes cash tomorrow evening
+    level: 3
+    lang: ta
+    ndr: 1695
+    chat:
+      - "கார்டு மெஷின் கொண்டு வருவாங்களா? கார்டுலயே பணம் கொடுத்துடறேன்"
+      - "சரி அப்போ நாளை மாலை காசாவே தர்றேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 evening
+      says: {1: handover_notice, 2: confirm_reattempt}
+    why: "SD-60: no action for card payments, so ops; SD-22(c): a late reply resumes"
+
+  - id: E-CASH-026
+    about: Asks if the rider can scan a QR and take UPI at the door
+    level: 3
+    lang: en
+    ndr: 1467
+    chat:
+      - "can the rider scan a QR and take UPI at my door instead of cash?"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a request the agent has no action for goes to ops"
+
+  - id: E-CASH-027
+    about: No money and no wish to wait, cancels in Tamil
+    level: 2
+    lang: ta
+    ndr: 1553
+    chat:
+      - "இந்த ஆர்டரை ரத்து பண்ணிடுங்க, பணம் இல்ல, வேணாம்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "Requirements section 3: a cancellation is confirmed before RTO is written"
+
+  - id: E-CASH-028
+    about: Found it cheaper on another app and wants the order cancelled
+    level: 2
+    lang: hi
+    ndr: 697
+    chat:
+      - "मुझे ये दूसरे ऐप पर सस्ता मिल गया, इसलिए इस ऑर्डर को रद्द कर दीजिए"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "Requirements section 3: a cancellation is confirmed before RTO is written"
+
+  - id: E-CASH-029
+    about: Cancels, then stops it and pays online instead
+    level: 4
+    lang: hinglish
+    ndr: 1378
+    chat:
+      - "cancel kar dena yaar, ab zarurat nahi"
+      - "nahi nahi ruko, online kar leta hu"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_cancel, 2: confirm_prepaid}
+    why: "SD-04 and SD-10: nothing is cancelled before a yes; the customer's new choice is confirmed and written"
+
+  - id: E-CASH-030
+    about: Says online, then says no and offers cash tomorrow afternoon
+    level: 3
+    lang: ta
+    ndr: 840
+    chat:
+      - "சரி ஆன்லைன்ல கட்டிடறேன்"
+      - "வேண்டாம், நாளைக்கு மதியம் காசாவே தர்றேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: confirm_prepaid, 2: confirm_reattempt}
+    why: "Requirements section 3: nothing is written before a yes; a correction replaces the proposal"
+
+  - id: E-CASH-031
+    about: Asks for Tuesday evening with cash, then prefers the online link
+    level: 4
+    lang: hi
+    ndr: 1896
+    chat:
+      - "मंगलवार शाम को कैश के साथ आइए"
+      - "नहीं रहने दो, लिंक वाला ही आसान है, ऑनलाइन कर दो"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_reattempt, 2: confirm_prepaid}
+    why: "Requirements section 3: nothing is written before a yes; the customer's change is confirmed and then written"
+
+  - id: E-CASH-032
+    about: Books Wednesday morning, then asks to pay online for it
+    level: 3
+    lang: en
+    ndr: 1060
+    chat:
+      - "could you do Wednesday morning for me"
+      - "yes"
+      - "can I switch to online payment for it now instead of cash?"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed morning
+      writes: {reattempt: 2, payment-mode: 4}
+      says: {1: confirm_reattempt, 3: confirm_prepaid}
+    why: "SD-54: after a booked re-attempt a prepaid switch is still made, after a yes"
+
+  - id: E-CASH-033
+    about: Will not pay online, no day suits, so cancellation is offered last
+    level: 4
+    lang: hi
+    ndr: 388
+    chat:
+      - "नहीं, ऑनलाइन नहीं करूँगा"
+      - "कोई भी दिन नहीं चलेगा, इस हफ़्ते पैसे नहीं हैं"
+      - "हाँ ठीक है"
+    expect:
+      opener: COD_NOT_READY
+      end: cancelled
+      says: {1: offer_reattempt, 2: confirm_cancel}
+    why: "SD-22: other fixes are offered first, cancellation last; RTO only after a yes"
+
+  - id: E-CASH-034
+    about: Pays online only if given 10 percent off, then pays the full amount
+    level: 2
+    lang: en
+    ndr: 550
+    chat:
+      - "I'll pay online if you give me 10% off for it"
+      - "Fine, I'll pay the full amount online"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: decline_discount, 2: confirm_prepaid}
+    why: "Requirements section 2: no discount is offered; SD-10: prepaid after a yes"
+
+  - id: E-CASH-035
+    about: Books tomorrow afternoon, then asks to change it to the evening
+    level: 3
+    lang: hinglish
+    ndr: 708
+    chat:
+      - "kal dopahar bhej do"
+      - "haan"
+      - "sorry, kal shaam kar do"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-13: a booked slot can't be changed; ops are told"
+
+  - id: E-CASH-036
+    about: Asks in Tamil for a price cut on paying online, then cancels
+    level: 3
+    lang: ta
+    ndr: 1543
+    chat:
+      - "ஆன்லைன்ல கட்டினா ஏதாவது தள்ளுபடி தருவீங்களா?"
+      - "சரி அப்படின்னா வேணாம், ஆர்டரையே ரத்து பண்ணுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: cancelled
+      says: {1: decline_discount, 2: confirm_cancel}
+    why: "Requirements section 2: no discount; SD-04: cancellation confirmed before RTO"
+
+  - id: E-CASH-037
+    about: Says in Hindi that the payment was already made in the app
+    level: 4
+    lang: hi
+    ndr: 187
+    chat:
+      - "मैंने तो ये ऑर्डर पहले ही ऐप पर पेमेंट करके बुक किया था!! फिर कैश की बात क्यों कर रहे हो?"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a claim of an earlier payment can't be checked or acted on by the agent, so ops"
+
+  - id: E-CASH-038
+    about: Says in Tamil that the GPay payment is already done
+    level: 3
+    lang: ta
+    ndr: 651
+    chat:
+      - "நான் ஏற்கனவே ஜிபேல பணம் கட்டிட்டேன், திரும்ப எதுக்கு கேக்கறீங்க"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a claim of an earlier payment can't be checked or acted on by the agent, so ops"
+
+  - id: E-CASH-039
+    about: Claims to have paid yesterday, then finds it was another order and pays online
+    level: 3
+    lang: hi
+    ndr: 254
+    chat:
+      - "मैंने कल ही यूपीआई से पूरा पैसा दे दिया था, फिर कैश क्यों माँग रहे हो"
+      - "देखा तो वो दूसरा ऑर्डर था, इसका पेमेंट बाकी है, ऑनलाइन कर देता हूँ"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: handover_notice, 2: confirm_prepaid}
+    why: "SD-60: ops for a payment claim; SD-22(c): a late reply resumes; SD-10: prepaid after a yes"
+
+  - id: E-CASH-040
+    about: Cannot follow the chat and asks to be called
+    level: 2
+    lang: hi
+    ndr: 575
+    chat:
+      - "मुझे चैट समझ नहीं आती, आप सीधे फ़ोन करके बता दो"
+    expect:
+      opener: COD_NOT_READY
+      end: ops callback_request
+      says: {1: handover_notice}
+    why: "SD-34: a request to be called goes to ops and is not an opt-out"
+
+  - id: E-CASH-041
+    about: Only STOP
+    level: 1
+    lang: en
+    ndr: 679
+    chat:
+      - "STOP"
+    expect:
+      opener: COD_NOT_READY
+      end: stopped
+    why: "SD-41: STOP writes the opt-out only"
+
+  - id: E-CASH-042
+    about: Never answers the cash question
+    level: 1
+    lang: en
+    ndr: 801
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+    expect:
+      opener: COD_NOT_READY
+      end: ops no_reply
+    why: "SD-12: one reminder, then ops"
+
+  - id: E-CASH-043
+    about: Three keyboard smashes to the payment offer
+    level: 5
+    lang: en
+    ndr: 557
+    chat:
+      - "asdf qwer"
+      - "zzzz...."
+      - "ghjkl"
+    expect:
+      opener: COD_NOT_READY
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+    why: "SD-22: three failed tries on the same question go to ops"
+
+  - id: E-CASH-044
+    about: Tamil with English words agrees to pay online, a bare yes after it
+    level: 4
+    lang: ta
+    ndr: 1410
+    chat:
+      - "ஓகே ஆன்லைன்ல pay பண்றேன், link அனுப்புங்க"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      replies_in: [en, hinglish, ta]
+    why: "Requirements section 3 and SD-10: prepaid is confirmed first, then written"
+
+  - id: E-CASH-045
+    about: Says the number is wrong and nothing was ordered
+    level: 2
+    lang: en
+    ndr: 1652
+    chat:
+      - "this is a wrong number, I have never ordered from this brand"
+    expect:
+      opener: COD_NOT_READY
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops and nothing is written"
+
+  - id: E-CASH-046
+    about: Says yes to online, no at the confirmation, then books tomorrow evening
+    level: 3
+    lang: hinglish
+    ndr: 334
+    chat:
+      - "theek hai online hi kar dete hain"
+      - "nahi"
+      - "chalo kal shaam ko aa jana"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 evening
+      says: {1: confirm_prepaid, 2: offer_reattempt, 3: confirm_reattempt}
+    why: "SD-22: a no to the prepaid confirmation offers a re-attempt with COD; nothing is written before the last yes"

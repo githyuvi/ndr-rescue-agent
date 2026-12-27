@@ -126,6 +126,7 @@ scripts/server.sh stop --db
 | `scripts/test-unit.sh` | Unit and frontend tests, lint and import rules |
 | `scripts/test-integration.sh` | Integration tests; needs the database from [Setup](#setup) |
 | `scripts/eval-harness.sh` | Accuracy on the 300 gold samples (needs `local/`); add `--live --sample 50` to use DeepSeek (billed) |
+| `scripts/eval-harness.sh simulated chats --live` | 1,500 scripted chats, from sensible to gibberish, on our own simulated TMS with 4,000 NDRs (needs `local/`, billed). Latest result: [eval report](docs/EVAL_REPORT.md). `simulated feed` tests loading and first contact; `simulated serve` runs the TMS alone |
 | `scripts/smoke-llm.sh` | Optional: a few real DeepSeek calls with synthetic messages (billed) |
 
 ## Deployment
@@ -266,3 +267,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Opus 5.6 | Handling of unfamiliar reasons and languages, and the agent's scope (ACT-039) | Human designed the approach, decided SD-58 to SD-64 and asked for the build with subagents; AI tested the current behaviour, raised gaps, wrote the documents, built and tested it |
 | 2026-12-27 | Claude Code / Opus 5.6 | Ingestion redesign: solution review, design, phase 14 plan and build (ACT-040) | Human brought a solution from another AI session, made the TMS the source of truth and asked for a design and a multi-session phase; AI reviewed it with subagents, simulated the final design, wrote the documents, built all four steps and checked them on the live sandbox; human approved phase 14; review of the code TBD |
 | 2026-12-27 | Claude Code / Opus 5.6, Haiku | Plan for an eval mode with our own TMS simulation, and a fix for lost house numbers (ACT-041) | Human asked for the mode and its size, chose the plan and the pass mark; AI collected scenarios with subagents, tested unusual chats on the live model and fixed the address parser |
+| 2026-12-27 | Claude Code / Opus 5.6, Sonnet | Simulated eval mode with 4,000 NDRs and 1,500 chats (ACT-042) | Human asked for the build and for subagents to write the data, checked the pilot and decided eleven open questions; AI built the mode, had the chats written, played all 1,500 on the live model (1,353 passed) and corrected eleven faults in the tests |

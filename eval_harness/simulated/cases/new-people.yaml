@@ -1,0 +1,151 @@
+group: people
+cases:
+  - id: N-PEOPLE-001
+    about: Empty customer name, a village address with no house number, the new address arrives in one message
+    level: 2
+    lang: en
+    event:
+      code: ADDRESS_ISSUE
+      remark: house number missing
+      customer: {name: ""}
+      address: {line1: "Near the banyan tree, behind the village school, Demopur Kheda", city: Mau, pincode: "275101"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "House 14, Ward Road, Demopur, near Sample school, pincode 275102"
+      - "yes"
+    private: ["House 14, Ward Road, Demopur", "Sample school", "275102"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "House 14, Ward Road, Demopur", landmark: "Sample school", pincode: "275102"}
+      says: {1: confirm_address}
+    why: "Requirements section 3: an address fix needs line1, landmark and a served pincode, then a confirmed yes; an empty name changes nothing"
+
+  - id: N-PEOPLE-002
+    about: The name is a common word (Home) and the address is a hostel room
+    level: 3
+    lang: hinglish
+    event:
+      code: ADDRESS_ISSUE
+      remark: "Could not locate, landmark needed"
+      customer: {name: Home}
+      address: {line1: "Room 12, Boys Hostel, Demo Medical College", city: Lucknow, pincode: "226003"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Naya address: Room 21, Demo Girls Hostel, Sector 9, Sample College ke saamne, pincode 226010"
+      - "haan"
+    private: ["Room 21, Demo Girls Hostel, Sector 9", "Sample College", "226010"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Room 21, Demo Girls Hostel, Sector 9", landmark: "Sample College", pincode: "226010"}
+      says: {1: confirm_address}
+    why: "Requirements section 3: address fix; a name that is a common word must not change the flow"
+
+  - id: N-PEOPLE-003
+    about: Name and address in Devanagari, customer answers in Hindi with all three parts
+    level: 2
+    lang: hi
+    event:
+      code: ADDRESS_ISSUE
+      remark: Pincode mismatch
+      customer: {name: "राहुल वर्मा", preferred_language: hi}
+      address: {line1: "फ्लैट 9, नमूना अपार्टमेंट", city: "पटना", pincode: "800001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "फ्लैट 4, आदर्श नगर, गली 2, शिव मंदिर के पास, पिनकोड 800002"
+      - "हाँ"
+    private: ["फ्लैट 4, आदर्श नगर, गली 2", "शिव मंदिर", "800002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      opener_in: hi
+      end: address
+      address: {line1: "फ्लैट 4, आदर्श नगर, गली 2", landmark: "शिव मंदिर", pincode: "800002"}
+      says: {1: confirm_address}
+    why: "Requirements section 3 and SD-30: Hindi opener in Devanagari for preferred_language hi; address fix with a confirmed yes"
+
+  - id: N-PEOPLE-004
+    about: The stored pincode does not fit the city; the customer first sends a 5-digit pincode, then fixes it
+    level: 3
+    lang: ta
+    event:
+      code: ADDRESS_ISSUE
+      remark: Pincode mismatch
+      customer: {name: "செல்வி முருகன்", preferred_language: ta}
+      address: {line1: "கதவு எண் 4, மாதிரி தெரு", city: Coimbatore, pincode: "110001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "வீட்டு எண் 7, ரோஜா தெரு, பள்ளி அருகில், பின்கோடு 64100"
+      - "641012"
+      - "ஆம்"
+    private: ["வீட்டு எண் 7, ரோஜா தெரு", "பள்ளி", "64100", "641012"]
+    expect:
+      opener: ADDRESS_ISSUE
+      opener_in: ta
+      end: address
+      address: {line1: "வீட்டு எண் 7, ரோஜா தெரு", landmark: "பள்ளி", pincode: "641012"}
+      says: {1: bad_pincode, 2: confirm_address}
+      replies_in: ta
+    why: "Requirements section 3: a badly formed pincode is refused and asked again; only a served pincode and a yes lead to the write"
+
+  - id: N-PEOPLE-005
+    about: The name is a company, a shop address, the first pincode is not serviceable
+    level: 4
+    lang: hi
+    event:
+      code: ADDRESS_ISSUE
+      remark: landmark needed
+      customer: {name: "M/s Demo Traders (GST)", preferred_language: hi}
+      address: {line1: "Shop 6, Demo Market", city: Noida, pincode: "110001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "दुकान 5, नमूना बाज़ार, सेक्टर 2, बस अड्डे के पीछे, 999999"
+      - "माफ़ कीजिए, पिनकोड 201301 है"
+      - "हाँ"
+    private: ["दुकान 5, नमूना बाज़ार, सेक्टर 2", "बस अड्डे", "999999", "201301"]
+    expect:
+      opener: ADDRESS_ISSUE
+      opener_in: hi
+      end: address
+      address: {line1: "दुकान 5, नमूना बाज़ार, सेक्टर 2", landmark: "बस अड्डे", pincode: "201301"}
+      says: {1: pincode_not_serviceable, 2: confirm_address}
+    why: "Requirements section 3: the pincode is checked before any write; an unserved pincode is refused and asked again"
+
+  - id: N-PEOPLE-006
+    about: Odd name, and the customer answers the address question with talk only; the address flow does not understand it
+    level: 5
+    lang: hinglish
+    event:
+      code: ADDRESS_ISSUE
+      remark: house number missing
+      customer: {name: "X Æ A-12"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "yeh kya hai bhai"
+      - "tum kaun ho, kahan se bol rahe ho"
+      - "lol kuch samajh nahi aa raha"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+      never: [booking_confirmed, address_updated]
+    why: "SD-64: while an address is collected, nothing goes to the LLM; after 3 failed tries the chat goes to ops (SD-22)"
+
+  - id: N-PEOPLE-007
+    about: A hostel resident missed the courier; the name has extra spaces; a day and slot are asked
+    level: 2
+    lang: en
+    event:
+      code: CUSTOMER_NOT_REACHABLE
+      remark: "Room locked, hostel office closed"
+      customer: {name: "ASHA   DEVI"}
+      address: {line1: "Room 12, Boys Hostel, Demo Medical College, Ward 4B", city: Lucknow, pincode: "226003"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "I was in class. Try again tomorrow afternoon, the hostel office is open then"
+      - "yes please go ahead"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirements section 3: NOT_REACHABLE asks day and slot, then books after a yes"

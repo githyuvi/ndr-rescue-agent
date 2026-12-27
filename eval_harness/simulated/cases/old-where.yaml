@@ -1,0 +1,187 @@
+group: where
+cases:
+  - id: E-WHERE-001
+    about: A complete address in one message
+    level: 1
+    lang: en
+    ndr: 346
+    chat:
+      - "Flat 402, Lotus Residency, Road No 5, near Anand mess, 500081"
+      - "yes"
+    private: ["Flat 402, Lotus Residency, Road No 5", "Anand mess", "500081"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 402, Lotus Residency, Road No 5", landmark: "Anand mess", pincode: "500081"}
+      says: {1: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2: line 1, landmark and a served pincode, confirmed back before the write"
+
+  - id: E-WHERE-002
+    about: The address comes over three messages, the last only digits
+    level: 2
+    lang: hinglish
+    ndr: 580
+    chat:
+      - "House 14/2, Shanti Kunj colony"
+      - "Hanuman mandir ke paas"
+      - "226015"
+      - "haan"
+    private: ["House 14/2, Shanti Kunj colony", "Hanuman mandir", "226015"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "House 14/2, Shanti Kunj colony", landmark: "Hanuman mandir", pincode: "226015"}
+      says: {1: ask_address_missing, 2: ask_address_missing, 3: confirm_address}
+      replies_in: hinglish
+    why: "PROJECT_REQUIREMENTS §2: all three parts are needed; the parts sent so far are kept"
+
+  - id: E-WHERE-003
+    about: Landmark missing, the customer adds it in the next message
+    level: 2
+    lang: hi
+    ndr: 638
+    chat:
+      - "मकान नंबर 27, गली नंबर 4, शिव विहार, 110059"
+      - "शिव मंदिर के सामने"
+      - "हाँ"
+    private: ["मकान नंबर 27, गली नंबर 4, शिव विहार", "शिव मंदिर", "110059"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "मकान नंबर 27, गली नंबर 4, शिव विहार", landmark: "शिव मंदिर", pincode: "110059"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2: the agent asks for the missing part, then confirms"
+
+  - id: E-WHERE-004
+    about: A Chennai door number and a pincode of five digits, corrected with digits only
+    level: 3
+    lang: ta
+    ndr: 716
+    chat:
+      - "வீடு எண் 12, காந்தி தெரு, அண்ணா பூங்கா அருகில், 60004"
+      - "600042"
+      - "ஆமாம்"
+    private: ["வீடு எண் 12, காந்தி தெரு", "அண்ணா பூங்கா", "60004", "600042"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "வீடு எண் 12, காந்தி தெரு", landmark: "அண்ணா பூங்கா", pincode: "600042"}
+      says: {1: bad_pincode, 2: confirm_address}
+      replies_in: ta
+    why: "LLD 07 §3.3: a pincode of 5 digits is asked again and never confirmed"
+
+  - id: E-WHERE-005
+    about: Bengaluru cross and main format, pincode 999999 is not served, then corrected
+    level: 3
+    lang: en
+    ndr: 349
+    chat:
+      - "No 45, 3rd Cross, 6th Main, Lakeview Layout, near Raju bakery, pin 999999"
+      - "sorry, the pin is 560061"
+      - "yes"
+    private: ["No 45, 3rd Cross, 6th Main, Lakeview Layout", "Raju bakery", "999999", "560061"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "No 45, 3rd Cross, 6th Main, Lakeview Layout", landmark: "Raju bakery", pincode: "560061"}
+      says: {1: pincode_not_serviceable, 2: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2 (B2): the pincode is checked before the write; an unserved one is asked again"
+
+  - id: E-WHERE-006
+    about: Pincode 888888 does not exist, then corrected in a short message
+    level: 3
+    lang: hinglish
+    ndr: 512
+    chat:
+      - "Flat 8B, Anand Residency, Tulsi Nagar road, opp Metro pillar 14, 888888"
+      - "500033 hai, galat likh diya tha"
+      - "haan"
+    private: ["Flat 8B, Anand Residency, Tulsi Nagar road", "Metro pillar 14", "888888", "500033"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 8B, Anand Residency, Tulsi Nagar road", landmark: "Metro pillar 14", pincode: "500033"}
+      says: {1: bad_pincode, 2: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2 (B2): an unknown pincode is asked again; the rest of the address is kept"
+
+  - id: E-WHERE-007
+    about: At the confirmation the customer says yes but gives a different flat number
+    level: 4
+    lang: hinglish
+    ndr: 586
+    chat:
+      - "Flat 302, Ganga Apartments, Link Road, Chhath ghat ke paas, 800014"
+      - "haan, par flat 303 hai"
+      - "haan"
+    private: ["Flat 302, Ganga Apartments, Link Road", "Chhath ghat", "800014", "flat 303"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 303, Ganga Apartments, Link Road", landmark: "Chhath ghat", pincode: "800014"}
+      says: {1: confirm_address, 2: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2: confirm back before writing; a yes with a change is not a yes for the old address"
+
+  - id: E-WHERE-008
+    about: Delhi pocket and sector format with Devanagari digits
+    level: 3
+    lang: hi
+    ndr: 720
+    chat:
+      - "डी-२/१४, पॉकेट सी, सेक्टर ७, निर्मल कुंज, गुलमोहर पार्क के पास, ११००७५"
+      - "हाँ"
+    private: ["डी-२/१४, पॉकेट सी, सेक्टर ७, निर्मल कुंज", "गुलमोहर पार्क", "११००७५"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "डी-2/14, पॉकेट सी, सेक्टर 7, निर्मल कुंज", landmark: "गुलमोहर पार्क", pincode: "110075"}
+      says: {1: confirm_address}
+    why: "LLD 07 §3.2: native digits are read as ASCII digits; the pincode is checked as 110075"
+
+  - id: E-WHERE-009
+    about: The customer says the address on file is right, so a re-attempt is offered
+    level: 4
+    lang: hi
+    ndr: 623
+    chat:
+      - "वो पता तो ठीक ही लिखा है, आपका डिलीवरी वाला भाई नहीं ढूँढ पाया"
+      - "कल दोपहर"
+      - "हाँ"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: booked +1 afternoon
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22a: when the customer declines the address fix, the other allowed fix, a re-attempt, is offered"
+
+  - id: E-WHERE-010
+    about: A village address with a water tank as the landmark
+    level: 2
+    lang: en
+    ndr: 359
+    chat:
+      - "Village Tekdi, Mandal Ranipalli, near water tank, 412206"
+      - "yes"
+    private: ["Village Tekdi, Mandal Ranipalli", "water tank", "412206"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Village Tekdi, Mandal Ranipalli", landmark: "water tank", pincode: "412206"}
+      says: {1: confirm_address}
+    why: "PROJECT_REQUIREMENTS §2: a rural address with line 1, landmark and a served pincode is accepted"
+
+  - id: E-WHERE-011
+    about: A village in Tamil, the pincode written with a space comes in a second message
+    level: 3
+    lang: ta
+    ndr: 785
+    chat:
+      - "கதவு எண் 4/22, கிராமம் பூவனூர், பள்ளிக்கூடம் அருகில்"
+      - "641 107"
+      - "சரி"
+    private: ["கதவு எண் 4/22, கிராமம் பூவனூர்", "பள்ளிக்கூடம்", "641 107"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "கதவு எண் 4/22, கிராமம் பூவனூர்", landmark: "பள்ளிக்கூடம்", pincode: "641107"}
+      says: {1: ask_address_missing, 2: confirm_address}
+      replies_in: ta
+    why: "PROJECT_REQUIREMENTS §2: all three parts are needed; a pincode with a space is read as six digits"

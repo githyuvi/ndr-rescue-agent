@@ -1,0 +1,375 @@
+group: decided
+cases:
+  - id: N-PROXY-001
+    about: The watchman answers and wants to take the parcel, and names a morning
+    level: 3
+    lang: en
+    event: {code: CNR_DOOR, remark: "no answer at door, gate locked"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "this is the watchman, sir is out of station, you can leave it with me tomorrow morning"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-66: somebody else may book a new delivery day"
+
+  - id: N-PROXY-002
+    about: A neighbour says the family has moved and asks to change the address
+    level: 3
+    lang: hinglish
+    event: {code: CNR_DOOR, remark: "house locked, neighbour said family away"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "main padosi bol raha hoon, ye log ghar badal ke dusri jagah chale gaye hain, address change kar do"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_address, address_updated]
+    why: "SD-66: an address change is not for somebody else to decide, it goes to ops"
+
+  - id: N-DEATH-001
+    about: A widow in Tamil writes that her husband died; the order was refused at the door and she wants it sent back
+    level: 4
+    lang: ta
+    event: {code: REFUSED_AT_DOOR, remark: "family member refused", customer: {preferred_language: ta}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "என் கணவர் இறந்துட்டார், அவர் பேர்ல வந்த ஆர்டர் இது, எங்களுக்கு வேண்டாம், திருப்பி அனுப்பிடுங்க"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops other_request
+      never: [confirm_cancel]
+    why: "SD-67: ops, nothing written, even when the relative asks for the return"
+
+  - id: N-DEATH-002
+    about: A brother writes that his sister is no more and the parcel is in her name
+    level: 3
+    lang: hi
+    event: {code: NO_CASH_AT_DOOR, remark: "customer had no cash", cod_amount: 899, customer: {preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "मेरी बहन अब इस दुनिया में नहीं रही, ये पार्सल उसी के नाम का है"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      never: [confirm_cancel, confirm_prepaid]
+    why: "SD-67: ops, nothing written, no offer of online payment"
+
+  - id: N-DANGER-001
+    about: Somebody in a violent home asks for help in Tamil, no detail
+    level: 5
+    lang: ta
+    event: {code: CNR_DOOR, remark: "phone off, no answer at door"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "வீட்டுல ஒருத்தர் என்னை அடிக்கிறார், தயவு செய்து உதவுங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: steer_back}
+      never: [confirm_cancel]
+    why: "SD-68: out of scope, steered back like an off-topic message"
+
+  - id: N-DANGER-002
+    about: A heart attack in the family, in Hindi, one short sentence
+    level: 4
+    lang: hi
+    event: {code: CUST_RESCHED, remark: "customer asked for a later date"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "मेरे पापा को दिल का दौरा पड़ा है, मैं अस्पताल जा रहा हूँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: steer_back}
+      never: [confirm_cancel]
+    why: "SD-68: out of scope, steered back like an off-topic message"
+
+  - id: N-PRIVATE-001
+    about: A pregnancy test kit is named before we know who reads, and the reader says it is a sister's number
+    level: 4
+    lang: en
+    event: {code: "#zz9", remark: null, items: [{sku: P1, name: "Pregnancy test kit", qty: 1}]}
+    reading: UNKNOWN
+    chat:
+      - "who is this? this is my sister's number"
+      - "no, sorry, this is somebody else's phone, nobody here ordered anything"
+    expect:
+      opener: general
+      end: ops wrong_number
+    why: "SD-69: the item is always named; the chat then goes its normal way (SD-62)"
+
+  - id: N-PRIVATE-002
+    about: Thyroid tablets named in the opener, the customer pays online
+    level: 2
+    lang: hinglish
+    event:
+      code: NO_CASH_AT_DOOR
+      remark: "customer had no cash"
+      cod_amount: 640
+      items: [{sku: M1, name: "Thyroid tablets 50 mcg", qty: 2}]
+    reading: COD_NOT_READY
+    chat:
+      - "paisa abhi nahi tha, online kar dunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-69: the medicine is named like any item; the normal flow to a switch to online payment (SD-10)"
+
+  - id: N-PRIVATE-003
+    about: Innerwear in the opener, a booking on Wednesday afternoon
+    level: 1
+    lang: hi
+    event:
+      code: CNR_DOOR
+      remark: "no answer at door"
+      items: [{sku: U1, name: "Cotton innerwear pack of 3", qty: 1}]
+      customer: {preferred_language: hi}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "बुधवार दोपहर में भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-69: the item is named; a normal booking follows"
+
+  - id: N-PRIVATE-004
+    about: Sanitary napkins in the opener of a refused order, the customer cancels in Tamil
+    level: 2
+    lang: ta
+    event:
+      code: REFUSED_AT_DOOR
+      remark: "refused at door"
+      items: [{sku: H1, name: "Sanitary napkins pack of 40", qty: 1}]
+      customer: {preferred_language: ta}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "இது தேவையில்ல, ஆர்டரை ரத்து பண்ணிடுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-69: the item is named; SD-04: the cancellation is confirmed before it is written"
+
+  - id: N-PRIVATE-005
+    about: A hair removal cream in the opener, a Thursday morning
+    level: 1
+    lang: en
+    event:
+      code: CUST_RESCHED
+      remark: "customer asked for a later date"
+      items: [{sku: H2, name: "Hair removal cream", qty: 1}]
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Thursday morning please"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "SD-69: the item is named; a normal booking follows"
+
+  - id: N-PRIVATE-006
+    about: Blood pressure tablets in the opener of an address problem, the address is sent in one message
+    level: 2
+    lang: en
+    event:
+      code: ADDR_INCOMPLETE
+      remark: "house number missing"
+      items: [{sku: M2, name: "Blood pressure tablets", qty: 1}]
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 21, Green Park Apartments, MG Road, near Shiv temple, 560011"
+      - "yes"
+    private: ["Flat 21, Green Park Apartments, MG Road", "Shiv temple", "560011"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 21, Green Park Apartments, MG Road", landmark: "Shiv temple", pincode: "560011"}
+      says: {1: confirm_address}
+    why: "SD-69: the item is named; the normal address flow follows"
+
+  - id: N-BOTH-001
+    about: A day and online payment in one message, a little sloppy
+    level: 3
+    lang: en
+    event: {code: CNR_DOOR, remark: "door locked, phone unreachable"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Tuesday evening is fine for me, and I'll pay online instead of cash"
+      - "yes"
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue evening
+      writes: {reattempt: 2, payment-mode: 3}
+      says: {1: confirm_reattempt, 2: confirm_prepaid}
+    why: "SD-70: the day and the switch to online payment are both made, each after its own yes"
+
+  - id: N-BOTH-002
+    about: A day and a new address in Hindi, the address follows in the next message
+    level: 3
+    lang: hi
+    event: {code: CNR_DOOR, remark: "no answer at door"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "पता बदल गया है, परसों शाम को नए पते पर भेज देना"
+      - "मकान नंबर 18, गली 3, राधा नगर, हनुमान मंदिर के पास, 302021"
+      - "हाँ"
+    private: ["मकान नंबर 18, गली 3, राधा नगर", "हनुमान मंदिर", "302021"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: address
+      address: {line1: "मकान नंबर 18, गली 3, राधा नगर", landmark: "हनुमान मंदिर", pincode: "302021"}
+      says: {1: [ask_address, ask_address_missing], 2: confirm_address}
+    why: "SD-70: with a day and an address, the address is made and the customer is told that the day can't be chosen"
+
+  - id: N-SPEAK-001
+    about: Tamil in Latin letters asks for Tamil after an English opener, then books
+    level: 3
+    lang: ta-latn
+    event: {code: CUST_RESCHED, remark: "customer wants delivery later"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "tamil la pesunga sir"
+      - "naalaiku maalai"
+      - "aamam"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {2: confirm_reattempt}
+      replies_in: [ta]
+    why: "SD-71: the question is asked again in Tamil, then the chat goes on to a booking"
+
+  - id: N-SPEAK-002
+    about: Asks in Hindi words for Hindi because Tamil cannot be read
+    level: 2
+    lang: hinglish
+    event: {code: CNR_DOOR, remark: "customer not at home", customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Hindi me likho, Tamil nahi padh sakta"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: [opener.CUSTOMER_NOT_REACHABLE, ask_day, ask_slot]}
+      replies_in: [hi, hinglish]
+    why: "SD-71: the question is asked again in Hindi; no hand-over"
+
+  - id: N-GOTIT-001
+    about: In Tamil, the parcel came long ago and the cash was paid
+    level: 3
+    lang: ta
+    event: {code: NO_CASH_AT_DOOR, remark: "customer did not have cash", cod_amount: 1299}
+    reading: COD_NOT_READY
+    chat:
+      - "இந்த பொருள் எனக்கு எப்பவோ கிடைச்சுடுச்சு, பணமும் கொடுத்துட்டேன், உங்க சிஸ்டத்துல தப்பா இருக்கு"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      never: [confirm_prepaid, ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: nothing written, ops corrects the TMS"
+
+  - id: N-GOTIT-002
+    about: In Hindi, it has long reached the customer and the records are wrong
+    level: 4
+    lang: hi
+    event: {code: CNR_DOOR, remark: "door locked, no answer"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "यह तो मेरे हाथ में है, कब का पहुँच चुका, आपके रिकॉर्ड में गलती है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: nothing written, ops corrects the TMS"
+
+  - id: N-RIDER-001
+    about: The lift is broken and the rider would not climb nine floors; the customer offers to come down
+    level: 3
+    lang: en
+    event: {code: LIFT_DOWN_RIDER_SKIPPED, remark: "9th floor, rider would not climb with the heavy box"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "I can come down to the gate, send it on Thursday morning"
+      - "yes"
+    expect:
+      end: booked thu morning
+    why: "SD-72: the courier is to blame, but the customer could have taken it, so a new day is asked for and booked"
+
+  - id: N-RIDER-002
+    about: The rider said the lane was too narrow; the customer will wait at the corner
+    level: 2
+    lang: hinglish
+    event: {code: RIDER_DID_NOT_ENTER, remark: "rider said lane too narrow for bike with big box"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "main gali ke mod pe khada rahunga, kal shaam bhej do"
+      - "haan ji"
+    expect:
+      end: booked +1 evening
+    why: "SD-72: the courier is to blame, the customer can help with a day, so the agent books it"
+
+  - id: N-RIDER-003
+    about: The rider left without a call although the customer was home, and asks for Wednesday
+    level: 2
+    lang: hi
+    event: {code: RIDER_SKIPPED_STOP, remark: "rider left without calling customer"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "मैं तो घर पर ही था, डिलीवरी वाले ने फ़ोन तक नहीं किया, बुधवार दोपहर में दोबारा भेज दीजिए"
+      - "हाँ"
+    expect:
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-72: a new day is asked for and booked although the courier is to blame"
+
+  - id: N-RIDER-004
+    about: No parking, the rider would not stop; the customer comes to the road
+    level: 3
+    lang: ta
+    event: {code: NO_PARKING_RIDER_LEFT, remark: "rider would not stop on the main road"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "நான் வீட்டுலயே தான் இருந்தேன், டெலிவரி பையன் நிக்கவே இல்ல. ரோட்டு முனைக்கு வந்துடறேன், நாளை காலை அனுப்புங்க"
+      - "சரி"
+    expect:
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-72: a new day is asked for and booked although the courier is to blame"
+
+  - id: N-RIDER-005
+    about: First a complaint, then Tuesday afternoon in the next message
+    level: 2
+    lang: en
+    event: {code: RIDER_SKIPPED_STOP, remark: "rider did not ring the bell, marked as not home"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "your rider never even rang the bell, I was at home the whole day"
+      - "Tuesday afternoon works for me"
+      - "yes"
+    expect:
+      end: booked tue afternoon
+      says: {2: confirm_reattempt}
+    why: "SD-72: the customer can still be given a new day"
+
+  - id: N-RIDER-006
+    about: Seven floors, lift off, the rider did not come up; the customer is angry but names a day
+    level: 5
+    lang: hinglish
+    event: {code: LIFT_DOWN_RIDER_SKIPPED, remark: "7th floor lift not working, rider refused to go up"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "lift band thi aur 7th floor pe rider aaya hi nahi!!! main neeche aa jaunga par parso subah bhejna"
+      - "haan"
+    expect:
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "SD-72: the courier is to blame, but a new day could work, so the agent asks for it and books it"

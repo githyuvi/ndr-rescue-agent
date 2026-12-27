@@ -120,18 +120,24 @@ class Guarded:
         self._inner = inner
         self._max_calls = max_calls
         self._secrets: tuple[str, ...] = ()
+        self._words: frozenset[str] = frozenset()
         self.calls = 0
         self.sent = 0  # calls that reached the inner provider
         self.leaks = 0
 
-    def protect(self, values: list[str]) -> None:
-        """The customer data of the conversation now running. Short values would match by chance."""
+    def protect(self, values: list[str], words: list[str] = ()) -> None:
+        """The customer data of the conversation now running. Short values would match by chance, and
+        ``words`` (such as names) count only as whole words."""
+        self._words = frozenset(w.casefold() for w in words if len(w) >= 4)
         self._secrets = tuple(s for v in values if v and len(s := _squash(v)) >= 4)
 
     async def complete_json(self, *, system: str, user: str, schema: dict, timeout_s: float):
         self.calls += 1
-        squashed = [_squash(t) for t in _texts(json.loads(user))]
-        if any(secret in text for secret in self._secrets for text in squashed):
+        texts = _texts(json.loads(user))
+        squashed = [_squash(t) for t in texts]
+        if any(secret in text for secret in self._secrets for text in squashed) or any(
+            word.strip(".,!?:;()'\"").casefold() in self._words for text in texts for word in text.split()
+        ):
             self.leaks += 1
             raise ProviderError("refused")
         if self._max_calls is not None and self.sent >= self._max_calls:

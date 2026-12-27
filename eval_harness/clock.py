@@ -18,25 +18,25 @@ CREATE FUNCTION g1_clock.now() RETURNS timestamptz LANGUAGE sql STABLE AS 'SELEC
 
 
 class VirtualClock:
-    def __init__(self, connection: asyncpg.Connection) -> None:
+    def __init__(self, connection: asyncpg.Connection, start: datetime) -> None:
         self._connection = connection
-        self._now = START
+        self._start = self._now = start
 
     @classmethod
-    async def install(cls, url: str) -> "VirtualClock":
+    async def install(cls, url: str, start: datetime = START) -> "VirtualClock":
         """Call before the pool is opened: only new connections see the search path."""
         connection = await asyncpg.connect(url)
         await connection.execute(_SQL)
-        await connection.execute("INSERT INTO g1_clock.t VALUES ($1)", START)
+        await connection.execute("INSERT INTO g1_clock.t VALUES ($1)", start)
         name = await connection.fetchval("SELECT current_database()")
         await connection.execute(f'ALTER DATABASE "{name}" SET search_path = g1_clock, public, pg_catalog')
-        return cls(connection)
+        return cls(connection, start)
 
     def now(self) -> datetime:
         return self._now
 
     def monotonic(self) -> float:
-        return (self._now - START).total_seconds()
+        return (self._now - self._start).total_seconds()
 
     async def set(self, at: datetime) -> None:
         self._now = at

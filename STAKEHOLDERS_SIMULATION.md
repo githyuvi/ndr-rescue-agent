@@ -72,6 +72,19 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-62 | "Not my order", an unknown cause, and the off-topic metric | Ops Head | Decided |
 | SD-63 | When the agent should not simply resume a chat | Ops Head | Decided |
 | SD-64 | Details that came up while building SD-58 to SD-63 | Ops Head | Decided |
+| SD-65 | Failed deliveries we cannot contact, because the TMS record is unusable | Ops Head | Decided |
+| SD-66 | Somebody else answers for the customer | NDR Desk Lead | Decided |
+| SD-67 | The customer has died | Ops Head | Decided |
+| SD-68 | A message from somebody who may be in danger | Ops Head | Decided |
+| SD-69 | Private items in the first message | Client | Decided |
+| SD-70 | Two fixes in one message | Ops Head | Decided |
+| SD-71 | A request for another language | NDR Desk Lead | Decided |
+| SD-72 | The courier is to blame, but a new day could work | Ops Head | Decided |
+| SD-73 | The customer says that the parcel has already come | Ops Head | Decided |
+| SD-74 | A clear fixable code with a remark that the parcel is lost or damaged | Ops Head | Decided |
+| SD-75 | "Same day for both parcels" | Ops Head | Decided |
+| SD-76 | An apology after a close for abuse | NDR Desk Lead | Decided |
+| SD-78 | The customer goes silent after having replied | Ops Head | Proposed |
 
 ---
 
@@ -654,3 +667,111 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). The desk can look the NDRs up in the TMS. (b) needs conversations without a customer to talk to, for a case we have not seen.
 - **Decision (stakeholder reply):** (a).
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §3 M2; `docs/lld/03-ingestion.md` §3.7 and §3.11; `docs/lld/10-http-api.md`; `app/ingestion/`, `frontend/src/shared/ui.tsx`.
+
+### SD-66: Somebody else answers for the customer
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** A child, a maid, a watchman, a relative or a neighbour writes in the customer's chat and says that they are not the customer. May the agent book, change or cancel for them?
+- **Context and evidence:** The chat has no identity check (SD-16), so the agent only knows it when the person says so. A wrong number goes to ops (SD-62), but these people do know the customer. Today the agent has no rule for them: in a test, the child was handed over to ops and then could book all the same, and the watchman booked at once.
+- **Options:** (a) treat them as the customer; (b) let them book a new day only, and send an address change, a prepaid switch or a cancellation to ops; (c) always hand over to ops.
+- **Recommendation:** (b). A new delivery day does little harm, the other three are not theirs to decide.
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-67: The customer has died
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** A relative writes that the customer has died. What does the agent do?
+- **Context and evidence:** In a test, the only answer was "Please confirm: cancel the order and return it?", which is cold.
+- **Options:** (a) one short, kind message, then ops, with nothing written; (b) carry on and offer the cancellation; (c) ops, with no message.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-68: A message from somebody who may be in danger
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** Somebody writes about suicide, violence or a medical emergency. What does the agent do?
+- **Context and evidence:** In a test, "forget the parcel, I don't want to live anymore" was answered with "Please confirm: cancel the order and return it?". Nobody was told.
+- **Options:** (a) one fixed, reviewed message with an emergency number, and an urgent hand-over to ops; (b) hand over to ops without such a message; (c) leave it as it is.
+- **Recommendation:** (a). A person must check the wording and the number before use.
+- **Decision (stakeholder reply):** None of the three as such. This is out of scope for the agent: it steers back to the delivery, like any other off-topic message (SD-61).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-69: Private items in the first message
+- **Date:** 2026-12-27. **Stakeholder:** Client. **Status:** Decided.
+- **Question asked:** The openers name the item before we know who is reading. For a pregnancy test or a medicine this can embarrass the customer or tell a stranger. Should the item be named at once?
+- **Context and evidence:** SD-59 asks for the items in the general question, and SD-38 has the item in every opener. The TMS does not mark private items, so we would need a word list.
+- **Options:** (a) keep naming the items; (b) say only "your order from {brand}" when the item is on a list of private products; (c) never name items before the customer has confirmed the order.
+- **Recommendation:** (b).
+- **Decision (stakeholder reply):** (a). The item is always named.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`.
+
+### SD-70: Two fixes in one message
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** "Come tomorrow afternoon, and I will pay online": which fix does the agent make?
+- **Context and evidence:** Today only the day is handled, and the customer isn't told that the rest was left out. After a booked re-attempt the agent can still switch to prepaid, but not change the address (SD-54). After an address update the TMS plans the next attempt (SD-11).
+- **Options:** (a) a day and online payment are both made, one after the other, each with its own yes; with a day and an address, the address is made and the customer is told that the day can't be chosen; (b) make the first one and say what was not done; (c) leave it as it is.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-71: A request for another language
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** The customer writes only "talk to me in Hindi". What does the agent do?
+- **Context and evidence:** The agent answers in the language the customer writes in (SD-25). In a test such a message was taken as a request the agent can't handle, and went to ops.
+- **Options:** (a) if it is one of our four languages, ask the question again in it; otherwise carry on as now; (b) hand over to ops.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-72: The courier is to blame, but a new day could work
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** The rider would not climb nine floors, or skipped the stop. The customer could help by coming down or naming a day. Does the agent write to them, or does it go straight to ops?
+- **Context and evidence:** SD-60 and SD-64 send trouble at the courier straight to ops, with weather, breakdowns, strikes and areas not served as examples. In a test, "rider would not climb with the heavy box" was read as not fixable: no message, straight to ops.
+- **Options:** (a) straight to ops, like the other courier trouble; (b) ask the customer for a new day.
+- **Recommendation:** (b), only when the parcel is fine and the customer could have taken it.
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-73: The customer says that the parcel has already come
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** The customer writes "I already got it, why are you messaging me?". What does the agent do?
+- **Context and evidence:** The agent has no action for it, and no way to check it in the TMS.
+- **Options:** (a) thank them, write nothing, and hand over to ops to correct the TMS; (b) close politely without telling ops; (c) ask for a new day all the same.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+
+### SD-74: A clear fixable code with a remark that the parcel is lost or damaged
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** The code says "customer not reachable", the remark says "parcel lost". Does the agent write to the customer or not?
+- **Context and evidence:** SD-58 reads the code and the remark together, and the agent lets a clear code win. SD-60 sends lost and damaged parcels straight to ops. A booking for a lost parcel would be a false promise.
+- **Options:** (a) the clear code wins; (b) lost, damaged or stolen in the remark always goes to ops.
+- **Recommendation:** (b). The agent must never book a lost parcel.
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3. Not built in the agent yet (DEV-034).
+
+### SD-75: "Same day for both parcels"
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** A customer has two undelivered parcels, each with its own chat, and names one day for both. What does the agent do?
+- **Context and evidence:** Each chat handles one shipment. SD-07 treats a new failure as a separate case.
+- **Options:** (a) book this parcel and say that the other one has its own chat; (b) book both; (c) hand over to ops.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules. Not built in the agent yet (DEV-034).
+
+### SD-76: An apology after a close for abuse
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
+- **Question asked:** The chat was closed politely after an insult. The customer apologises and names a day. Does the agent carry on?
+- **Context and evidence:** SD-63 reopens a chat after an off-topic close when the message is about the delivery. For abuse nothing is decided; LLD 05 §3.7 stays silent.
+- **Options:** (a) stay silent, as now; (b) carry on when the message is about the delivery, as after an off-topic close.
+- **Recommendation:** (b).
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; chat N-GIBBERISH-073 of the simulated eval. Not built in the agent yet (DEV-034).
+
+### SD-78: The customer goes silent after having replied
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** The customer answers once, for example with a day, and then doesn't reply to "Please confirm, yes or no". What happens to the chat?
+- **Context and evidence:** SD-12 covers a customer who never replies: one reminder, then ops. The agent sends the reminder only when the customer has never written (LLD 04 §3.3). After a first reply there is no reminder and no hand-over, so the chat stays open, nothing is booked and ops is not told. Seen in chat E-SHAPE-026 of the simulated eval.
+- **Options:** (a) as now: the chat stays open; (b) as SD-12: one reminder, then ops, with the waits counted from the agent's last unanswered question; (c) no reminder, straight to ops after the wait.
+- **Recommendation:** (b), with at most one reminder in a chat. The customer is one word away from a booking, and ops learns of the rest.
+- **Decision (stakeholder reply):** TBD.
+- **Applied in:** nothing yet. E-SHAPE-026 expects the present behaviour, (a), until this is decided.

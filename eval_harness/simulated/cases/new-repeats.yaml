@@ -1,0 +1,99 @@
+group: repeats
+cases:
+  - id: N-REPEAT-001
+    about: The same NDR is listed twice in the feed; one chat, one booking
+    level: 2
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no one at home"}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {}
+    chat:
+      - "{+2 weekday} ko shaam mein aa jana, tab ghar pe rahunga"
+      - "haan theek rahega"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Requirements section 2: one conversation per NDR; a repeated listing must not cause a second chat or a second write"
+
+  - id: N-REPEAT-002
+    about: A new failure on the same shipment arrives as a second NDR (SD-07); the first one is still handled normally
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer phone switched off"}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-002-again, awb: SIM-N-REPEAT-002, attempt_no: 2, code: ADDRESS_ISSUE, remark: "landmark needed"}
+    chat:
+      - "Please come on {+3 weekday}, morning is best for me"
+      - "yes, book that"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 morning
+      says: {1: confirm_reattempt}
+    why: "SD-07: a new failure on the same shipment is a new NDR and a fresh case; it must not disturb the first conversation"
+
+  - id: N-REPEAT-003
+    about: Preferred language written as the word Hindi; the opener must be in Hindi
+    level: 2
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer wants it after the weekend", customer: {preferred_language: Hindi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "परसों दोपहर में आ जाइए"
+      - "जी हाँ, ठीक रहेगा"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: hi
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-58 and SD-30: a language value that can be understood as one of ours is used, and Hindi opens in Devanagari"
+
+  - id: N-REPEAT-004
+    about: Preferred language written as ta_IN; the opener must be in Tamil
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "door was locked, neighbour said family is out", customer: {preferred_language: ta_IN}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை காலை வாருங்கள், வீட்டில் இருப்பேன்"
+      - "ஆமாம், சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: ta
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-58 and SD-30: ta_IN is understood as Tamil, which is one of ours; Tamil opens in Tamil script"
+
+  - id: N-REPEAT-005
+    about: Preferred language te (Telugu) is not one of ours; the opener is English, the customer writes Telugu
+    level: 4
+    lang: te
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer wants delivery later", customer: {preferred_language: te}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "ఎల్లుండి సాయంత్రం రండి"
+      - "అవును"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-15 and SD-58: a language we do not have opens in English; the customer can still be understood and booked"
+
+  - id: N-REPEAT-006
+    about: Preferred language is a number (42); the opener is English
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no answer on call", customer: {preferred_language: 42}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal dopahar ko bhej do"
+      - "haan chalega, kar do booking"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-15 and SD-58: a language value that cannot be understood opens in English"

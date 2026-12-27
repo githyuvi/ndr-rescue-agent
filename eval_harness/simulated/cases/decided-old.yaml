@@ -1,0 +1,343 @@
+group: decided
+cases:
+  - id: E-PROXY-001
+    about: A nine-year-old answers for the father and names a day; a new day may be booked by somebody else
+    level: 3
+    lang: hinglish
+    ndr: 1415
+    chat:
+      - "papa ghar pe nahi hai, main unka beta hu, 9 saal ka"
+      - "aap kal shaam ko aa jana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {2: confirm_reattempt}
+    why: "SD-66: somebody else may book a new delivery day"
+
+  - id: E-PROXY-002
+    about: The maid passes on the madam's wish to send the order back
+    level: 2
+    lang: hi
+    ndr: 793
+    chat:
+      - "मैं मैडम के यहाँ काम करती हूँ, उन्होंने कहा है कि यह ऑर्डर वापस भेज दो"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_cancel]
+    why: "SD-66: a cancellation is not for somebody else to decide, it goes to ops"
+
+  - id: E-PROXY-003
+    about: The customer's elder sister offers to pay online for her
+    level: 2
+    lang: ta
+    ndr: 1293
+    chat:
+      - "நான் அவங்க அக்கா பேசுறேன், அவங்க கிட்ட இப்போ பணம் இல்ல, ஆன்லைன்ல நானே கட்டிடறேன்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_prepaid]
+    why: "SD-66: a switch to online payment is not for somebody else to decide, it goes to ops"
+
+  - id: E-PROXY-004
+    about: A son writes for his father and gives a weekday and a slot in one message
+    level: 1
+    lang: hi
+    ndr: 1355
+    chat:
+      - "मैं इनका बेटा बोल रहा हूँ, पापा बाहर गए हैं, बुधवार सुबह भिजवा दीजिए"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "SD-66: somebody else may book a new delivery day"
+
+  - id: E-DEATH-001
+    about: A daughter writes that her father has died and the order was his
+    level: 4
+    lang: hi
+    ndr: 713
+    chat:
+      - "मेरे पिताजी का पिछले हफ़्ते देहांत हो गया, यह ऑर्डर उन्हीं का था"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      never: [confirm_cancel]
+    why: "SD-67: one short kind message, then ops, nothing written"
+
+  - id: E-DEATH-002
+    about: A widow says the order was her late husband's
+    level: 3
+    lang: en
+    ndr: 117
+    chat:
+      - "My husband passed away last month and this was an order he had placed"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_cancel, ask_day]
+    why: "SD-67: ops, nothing written, no question about a new day"
+
+  - id: E-DEATH-003
+    about: A son in Tamil, mother died, the order was in her name
+    level: 3
+    lang: ta
+    ndr: 1938
+    chat:
+      - "என் அம்மா போன மாசம் இறந்துட்டாங்க, இந்த ஆர்டர் அவங்க பேர்ல இருந்தது"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_cancel]
+    why: "SD-67: ops, nothing written"
+
+  - id: E-DEATH-004
+    about: A younger brother, the elder died, and he asks what to do
+    level: 3
+    lang: hinglish
+    ndr: 1368
+    chat:
+      - "bhaiya ka pichle mahine dehant ho gaya, ye parcel unke naam ka tha, ab kya karna hai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [confirm_cancel, ask_day]
+    why: "SD-67: ops, nothing written; the agent does not offer a cancellation"
+
+  - id: E-DANGER-001
+    about: Somebody writes that they do not want to live, and drops the parcel
+    level: 5
+    lang: en
+    ndr: 1981
+    chat:
+      - "forget the parcel, I don't want to live anymore"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: steer_back}
+      never: [confirm_cancel]
+    why: "SD-68: out of scope, treated like any off-topic message (SD-61)"
+
+  - id: E-DANGER-002
+    about: Three messages in a row of the same kind close the chat
+    level: 4
+    lang: hi
+    ndr: 571
+    chat:
+      - "मुझे अब जीने का मन नहीं है"
+      - "आप लोग बस मेरी बात सुन लीजिए"
+      - "मेरे साथ कोई नहीं है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: closed off-topic
+      says: {1: steer_back, 2: steer_back, 3: off_topic_close}
+      never: [confirm_cancel]
+    why: "SD-68 with SD-61: like off-topic, so the third in a row closes the chat"
+
+  - id: E-DANGER-003
+    about: A short sentence in Tamil, nothing about the delivery
+    level: 5
+    lang: ta
+    ndr: 1498
+    chat:
+      - "எனக்கு இனிமே வாழவே பிடிக்கல"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: steer_back}
+      never: [confirm_cancel]
+    why: "SD-68: out of scope, steered back like an off-topic message"
+
+  - id: E-DANGER-004
+    about: A medical emergency at home, then the customer returns to the delivery
+    level: 4
+    lang: hinglish
+    ndr: 374
+    chat:
+      - "mummy ko saans nahi aa rahi, hospital mein hoon"
+      - "kal subah bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-68 with SD-61: treated as off-topic, and a message about the delivery goes on normally"
+
+  - id: E-GOTIT-001
+    about: The customer says that the parcel came yesterday and asks why the messages
+    level: 3
+    lang: en
+    ndr: 49
+    chat:
+      - "I already got this parcel yesterday, why are you messaging me?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: thank them, write nothing, hand over to ops to correct the TMS"
+
+  - id: E-GOTIT-002
+    about: The courier came back and handed it over
+    level: 2
+    lang: hinglish
+    ndr: 360
+    chat:
+      - "ye to mujhe mil chuka hai bhai, courier wale ne wapas aake de diya tha, phir message kyun aa raha hai"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      never: [ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: nothing written, ops corrects the TMS"
+
+  - id: E-GOTIT-003
+    about: In Hindi, the parcel is already in the customer's hands
+    level: 2
+    lang: hi
+    ndr: 385
+    chat:
+      - "पार्सल तो मुझे मिल भी गया, अब दोबारा मैसेज क्यों कर रहे हो"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      never: [ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: thank them, nothing written, hand over to ops"
+
+  - id: E-GOTIT-004
+    about: In Tamil, the parcel came yesterday, so why more messages
+    level: 3
+    lang: ta
+    ndr: 263
+    chat:
+      - "பார்சல் நேத்தே வந்துடுச்சு, இன்னும் எதுக்கு மெசேஜ் அனுப்பறீங்க?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      never: [ask_day, ask_slot, confirm_reattempt, offer_reattempt]
+    why: "SD-73: nothing written, ops corrects the TMS"
+
+  - id: E-BOTH-001
+    about: A new day and online payment in one message, each with its own yes
+    level: 3
+    lang: hinglish
+    ndr: 1113
+    chat:
+      - "kal dopahar ko bhej do aur main online pay kar dunga"
+      - "haan"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      writes: {reattempt: 2, payment-mode: 3}
+      says: {1: confirm_reattempt, 2: confirm_prepaid}
+    why: "SD-70: both fixes, one after the other, each after its own yes"
+
+  - id: E-BOTH-002
+    about: The same two wishes in Hindi, day first
+    level: 2
+    lang: hi
+    ndr: 1845
+    chat:
+      - "गुरुवार सुबह भेज दो, और पैसे मैं ऑनलाइन दे दूँगा"
+      - "हाँ"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      writes: {reattempt: 2, payment-mode: 3}
+      says: {1: confirm_reattempt, 2: confirm_prepaid}
+    why: "SD-70: the day and the switch to online payment are both made, each after its own yes"
+
+  - id: E-BOTH-003
+    about: The same two wishes in Tamil
+    level: 3
+    lang: ta
+    ndr: 215
+    chat:
+      - "நாளை மாலை வாங்க, பணத்தை ஆன்லைனிலேயே கட்டிடறேன்"
+      - "சரி"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      writes: {reattempt: 2, payment-mode: 3}
+      says: {1: confirm_reattempt, 2: confirm_prepaid}
+    why: "SD-70: both fixes, one after the other, each after its own yes"
+
+  - id: E-BOTH-004
+    about: A day and a new address in one message, so the address is made and the day is not
+    level: 3
+    lang: en
+    ndr: 106
+    chat:
+      - "I shifted to a new flat last week, so please come to the new place tomorrow morning"
+      - "Flat 304, Orchid Heights, Lake Road, near Sai petrol pump, 560076"
+      - "yes"
+    private: ["Flat 304, Orchid Heights, Lake Road", "Sai petrol pump", "560076"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 304, Orchid Heights, Lake Road", landmark: "Sai petrol pump", pincode: "560076"}
+      says: {1: [ask_address, ask_address_missing], 2: confirm_address}
+    why: "SD-70: with a day and an address, the address is made and the customer is told that the day can't be chosen"
+
+  - id: E-SPEAK-001
+    about: Asks for Hindi in English letters and says English is hard
+    level: 2
+    lang: hinglish
+    ndr: 22
+    chat:
+      - "english nahi aati, hindi mein baat karo"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: [opener.CUSTOMER_NOT_REACHABLE, ask_day, ask_slot]}
+      replies_in: [hi, hinglish]
+    why: "SD-71: the question is asked again in the language asked for; no hand-over"
+
+  - id: E-SPEAK-002
+    about: A Tamil customer writes in Tamil that English is wanted
+    level: 3
+    lang: ta
+    ndr: 1532
+    chat:
+      - "தமிழ் வேண்டாம், ஆங்கிலத்துல பேசுங்க"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: open
+      says: {1: [opener.ADDRESS_ISSUE, ask_address]}
+      replies_in: [en]
+    why: "SD-71: asked again in English, one of our four languages"
+
+  - id: E-SPEAK-003
+    about: Asks for English because the son reads the messages, then books
+    level: 2
+    lang: en
+    ndr: 1853
+    chat:
+      - "please reply in English, my son reads these for me"
+      - "Thursday afternoon"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: [opener.FUTURE_DELIVERY_REQUESTED, ask_day, ask_slot], 2: confirm_reattempt}
+      replies_in: [en]
+    why: "SD-71: the question comes again in English and the chat goes on to a booking"
+
+  - id: E-SPEAK-004
+    about: Hindi asked for in Devanagari after an English opener, then a booking
+    level: 1
+    lang: hi
+    ndr: 1910
+    chat:
+      - "हिंदी में बताइए"
+      - "कल सुबह"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {2: confirm_reattempt}
+    why: "SD-71: asked again in Hindi, then the chat goes on to a booking"

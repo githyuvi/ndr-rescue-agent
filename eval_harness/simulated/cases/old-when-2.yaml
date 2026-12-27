@@ -1,0 +1,682 @@
+group: when
+cases:
+  - id: E-WHEN-012
+    about: Only a weekday is given, so the slot is asked, then one word answers it
+    level: 1
+    lang: en
+    ndr: 466
+    chat:
+      - "Wednesday works for me"
+      - "morning please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Brief: a day alone asks for the slot; Wednesday is +2 from Monday, inside the window (section 2)"
+
+  - id: E-WHEN-013
+    about: Only a slot is given, then "today" as the day
+    level: 2
+    lang: hinglish
+    ndr: 896
+    chat:
+      - "shaam ko theek rahega"
+      - "aaj hi"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: ask_day, 2: confirm_reattempt}
+    why: "Brief: a slot alone asks for the day; today is bookable and the evening of 09:00 is still open (section 2)"
+
+  - id: E-WHEN-014
+    about: Narso in Devanagari means three days ahead, the last day of the window
+    level: 3
+    lang: hi
+    ndr: 1969
+    chat:
+      - "नरसों सुबह आ जाना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 morning
+      says: {1: confirm_reattempt}
+    why: "PROJECT_REQUIREMENTS section 2: today to +3 days is bookable, so +3 is the last valid day"
+
+  - id: E-WHEN-015
+    about: A weekday and an evening word in Tamil
+    level: 2
+    lang: ta
+    ndr: 1177
+    chat:
+      - "செவ்வாய்க்கிழமை மாலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Section 2: a day inside the window and a slot, confirmed back, is booked; Tuesday is +1 from Monday"
+
+  - id: E-WHEN-016
+    about: A clock time with half an hour and pm, no slot word
+    level: 2
+    lang: en
+    ndr: 1531
+    chat:
+      - "I'm free tomorrow at 3:30 pm"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 12:00 to 15:59 is the afternoon, so 15:30 is the afternoon"
+
+  - id: E-WHEN-017
+    about: A limit "before 8" with a day, which can only be the morning
+    level: 3
+    lang: hinglish
+    ndr: 568
+    chat:
+      - "parso 8 baje se pehle aa jao, uske baad main nikal jaunga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: before 12:00 is the morning; before 8 can only fall in it"
+
+  - id: E-WHEN-018
+    about: One day is ruled out and another named, in Devanagari
+    level: 3
+    lang: hi
+    ndr: 788
+    chat:
+      - "कल नहीं चलेगा, परसों शाम को आइए"
+      - "जी हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Section 2: the day the customer wants (+2, evening) is booked, not the one ruled out"
+
+  - id: E-WHEN-019
+    about: Next month is far beyond the window, then the day after tomorrow
+    level: 4
+    lang: ta
+    ndr: 702
+    chat:
+      - "அடுத்த மாதம் வாங்க"
+      - "சரி, நாளை மறுநாள் காலை வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: [ask_day_invalid, ask_day, clarify], 2: confirm_reattempt}
+    why: "Section 2: only today to +3; a month ahead cannot be booked, nothing is guessed (SD-04)"
+
+  - id: E-WHEN-020
+    about: Sunday asked twice, then Saturday evening
+    level: 3
+    lang: en
+    ndr: 645
+    start: "thu 10:00"
+    chat:
+      - "Only Sunday works for me, I travel on weekdays"
+      - "Sunday morning then, I can wait the whole morning"
+      - "ok, Saturday evening then"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked sat evening
+      says: {1: ask_day_invalid, 2: ask_day_invalid, 3: confirm_reattempt}
+    why: "Section 2: no Sundays; two tries on the same question are below the limit of three (SD-22)"
+
+  - id: E-WHEN-021
+    about: The last day of the window from a Tuesday is a Friday
+    level: 2
+    lang: hinglish
+    ndr: 179
+    start: "tue 09:00"
+    chat:
+      - "Friday shaam ko aa jana"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked fri evening
+      says: {1: confirm_reattempt}
+    why: "Section 2: +3 days is allowed; Friday is +3 from a Tuesday"
+
+  - id: E-WHEN-022
+    about: Tomorrow is a Sunday, said as "kal", then day after tomorrow
+    level: 4
+    lang: hinglish
+    ndr: 1075
+    start: "sat 10:00"
+    chat:
+      - "kal subah bhej dena"
+      - "oh Sunday hai na. phir parso subah"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked mon morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 2: no Sundays, also when the day comes from a relative word; +2 from Saturday is Monday"
+
+  - id: E-WHEN-023
+    about: At 16:30 the afternoon of today is over, a clock time in it is refused
+    level: 3
+    lang: hi
+    ndr: 1274
+    start: "mon 16:30"
+    chat:
+      - "आज दोपहर 2 बजे आ जाइए"
+      - "तो फिर आज शाम को"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Brief slots: the afternoon of today cannot be booked after 16:00; the evening can"
+
+  - id: E-WHEN-024
+    about: Tamil tomorrow, afternoon word and one o'clock
+    level: 1
+    lang: ta
+    ndr: 84
+    chat:
+      - "நாளைக்கு மதியம் 1 மணிக்கு வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 13:00 is in the afternoon; day and slot in one message are confirmed at once"
+
+  - id: E-WHEN-025
+    about: A festival with no date is not a day, then a weekday is named
+    level: 4
+    lang: en
+    ndr: 1114
+    chat:
+      - "Come the day after Eid, we are visiting relatives till then"
+      - "ok, {+2 weekday} afternoon then"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 afternoon
+      says: {1: [ask_day, ask_day_invalid, clarify], 2: confirm_reattempt}
+    why: "SD-04 and section 2: no booking without a clear day; a festival gives no date, so it is asked again"
+
+  - id: E-WHEN-026
+    about: A festival is only the reason, the weekday is plain
+    level: 2
+    lang: hinglish
+    ndr: 293
+    chat:
+      - "Rakhi par bhai ke ghar jaana hai isliye {+3 weekday} ko dopahar mein bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +3 afternoon
+      says: {1: confirm_reattempt}
+    why: "Section 2: the named weekday inside the window and an afternoon word are booked after the yes"
+
+  - id: E-WHEN-027
+    about: Holi holidays give no date, then Thursday evening
+    level: 4
+    lang: hi
+    ndr: 1007
+    chat:
+      - "होली की छुट्टियों में गाँव जा रहा हूँ, उसके बाद आइएगा"
+      - "गुरुवार शाम को आ जाइए"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu evening
+      says: {1: [ask_day, ask_day_invalid, clarify], 2: confirm_reattempt}
+    why: "SD-04 and section 2: a time tied to a festival is not a date; Thursday is +3, the last valid day"
+
+  - id: E-WHEN-028
+    about: Today evening in colloquial Tamil with "after six"
+    level: 2
+    lang: ta
+    ndr: 976
+    chat:
+      - "இன்னைக்கு சாயங்காலம் 6 மணிக்கு மேல வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: after 16:00 is the evening; today is bookable at 09:00"
+
+  - id: E-WHEN-029
+    about: The slot is changed three times before the yes
+    level: 3
+    lang: en
+    ndr: 894
+    chat:
+      - "Tomorrow morning is fine"
+      - "actually afternoon is better for me"
+      - "hmm no, evening, after I'm back from work"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "LLD 05 3.8: a correction while confirming is asked back again; only the last yes writes"
+
+  - id: E-WHEN-030
+    about: A plain "no" at the confirmation clears the day, which is asked again
+    level: 3
+    lang: hinglish
+    ndr: 735
+    chat:
+      - "kal shaam ko"
+      - "nahi"
+      - "{+2 weekday} subah"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt, 2: ask_day, 3: confirm_reattempt}
+    why: "LLD 05 3.8: a no while confirming clears day and slot and asks for the day; nothing was written before the yes"
+
+  - id: E-WHEN-031
+    about: Two days from now, said as do din baad, with a morning
+    level: 2
+    lang: hi
+    ndr: 336
+    chat:
+      - "दो दिन बाद सुबह आना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Section 2: a day counted from today (+2) and a slot are booked once confirmed"
+
+  - id: E-WHEN-032
+    about: Three days from now in spoken Tamil, with a morning
+    level: 3
+    lang: ta
+    ndr: 1793
+    chat:
+      - "மூணு நாள் கழிச்சு காலையில வாங்க"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +3 morning
+      says: {1: confirm_reattempt}
+    why: "Section 2: +3 is the last valid day; morning is before 12:00"
+
+  - id: E-WHEN-033
+    about: Ten days away is outside the window, then a day inside it
+    level: 4
+    lang: en
+    ndr: 229
+    chat:
+      - "I will be away for ten days, deliver after that"
+      - "ok then {+3 weekday} evening, I'll cut the trip short"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 evening
+      says: {1: [ask_day_invalid, ask_day, clarify], 2: confirm_reattempt}
+    why: "Section 2: only today to +3; a later day is not guessed, and the new day is booked after the yes"
+
+  - id: E-WHEN-034
+    about: Hindi weekday name written in Latin letters
+    level: 2
+    lang: hinglish
+    ndr: 275
+    chat:
+      - "Mangalvar subah aa jana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Section 2: a weekday name in any language names the day; Tuesday is +1 from Monday"
+
+  - id: E-WHEN-035
+    about: Around eleven with a weekday, no slot word
+    level: 2
+    lang: hi
+    ndr: 317
+    chat:
+      - "गुरुवार को 11 बजे के आसपास"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 11:00 is before 12:00, so the morning; Thursday is +3"
+
+  - id: E-WHEN-036
+    about: Tamil digits for the hour
+    level: 3
+    lang: ta
+    ndr: 138
+    chat:
+      - "நாளை மாலை ௫ மணிக்கு வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Section 2 and brief slots: tomorrow evening; the Tamil digit 5 is read as 5 pm"
+
+  - id: E-WHEN-037
+    about: The coming Wednesday with three o clock
+    level: 2
+    lang: hi
+    ndr: 1737
+    chat:
+      - "आने वाले बुधवार को दोपहर 3 बजे आना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 15:00 is in the afternoon; Wednesday is +2 from Monday"
+
+  - id: E-WHEN-038
+    about: At 11:20 the morning of today is still open
+    level: 2
+    lang: en
+    ndr: 307
+    start: "wed 11:20"
+    chat:
+      - "Is it possible to come this morning? I'm home till noon"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +0 morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: a slot of today is closed only after its end; the morning ends at 12:00"
+
+  - id: E-WHEN-039
+    about: On a Sunday, "today" cannot be booked
+    level: 3
+    lang: hinglish
+    ndr: 1419
+    start: "sun 10:00"
+    chat:
+      - "aaj shaam ko aa jao"
+      - "oh. phir kal subah"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 2: no Sundays, so today is refused when today is a Sunday; Monday is +1"
+
+  - id: E-WHEN-040
+    about: Friday at 18:30 the customer wants "tonight around nine"
+    level: 3
+    lang: hi
+    ndr: 1079
+    start: "fri 18:30"
+    chat:
+      - "आज रात 9 बजे के आसपास आ जाइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: the evening of today stays open; 21:00 is from 16:00, so evening"
+
+  - id: E-WHEN-041
+    about: On a Saturday, Monday is two days ahead and bookable even though Sunday lies between
+    level: 2
+    lang: ta
+    ndr: 695
+    start: "sat 10:00"
+    chat:
+      - "திங்கட்கிழமை மாலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked mon evening
+      says: {1: confirm_reattempt}
+    why: "Section 2: Monday is +2 from a Saturday, inside the window; only Sunday itself is excluded"
+
+  - id: E-WHEN-042
+    about: A Monday from a Thursday is four days ahead, then Friday
+    level: 4
+    lang: en
+    ndr: 1304
+    start: "thu 10:00"
+    chat:
+      - "Monday morning please, I'm out of town till Sunday"
+      - "ok Friday morning then"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked fri morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 2: only today to +3; Monday is +4 from a Thursday"
+
+  - id: E-WHEN-043
+    about: A complaint about yesterday uses kal, but the day asked is today
+    level: 4
+    lang: hinglish
+    ndr: 1529
+    chat:
+      - "kal koi nahi aaya tha, aaj shaam ko bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Section 2: the day asked is the day booked; here that is today (aaj), not the past day in the complaint"
+
+  - id: E-WHEN-044
+    about: Only after six, because he is at the office before that
+    level: 3
+    lang: hi
+    ndr: 1088
+    chat:
+      - "कल 6 बजे के बाद ही आना, उससे पहले मैं ऑफिस में रहता हूँ"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: from 16:00 is the evening; after 6 is inside it"
+
+  - id: E-WHEN-045
+    about: Sunday in Tamil on a Friday, then Saturday morning
+    level: 3
+    lang: ta
+    ndr: 1297
+    start: "fri 10:00"
+    chat:
+      - "ஞாயிற்றுக்கிழமை வாங்க"
+      - "சரி, சனிக்கிழமை காலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked sat morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 2: no Sundays; the options offered include Saturday, which is +1 from a Friday"
+
+  - id: E-WHEN-046
+    about: A written date four days ahead, then one inside the window
+    level: 3
+    lang: en
+    ndr: 165
+    chat:
+      - "Deliver on {+4 date} morning, I'm free only then"
+      - "ok {+3 date} evening then"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 evening
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 2: only today to +3; a date 4 days ahead is refused with the valid days"
+
+  - id: E-WHEN-047
+    about: Today with no slot asks for the slot
+    level: 2
+    lang: hinglish
+    ndr: 366
+    chat:
+      - "aaj hi bhej do"
+      - "shaam ko"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +0 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Brief: a day alone asks for the slot; at 09:00 today is open"
+
+  - id: E-WHEN-048
+    about: A time without a day in Tamil, the day comes next
+    level: 2
+    lang: ta
+    ndr: 1685
+    chat:
+      - "மாலை 5 மணிக்கு வாங்க"
+      - "நாளைக்கே"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: ask_day, 2: confirm_reattempt}
+    why: "Brief: a slot alone asks for the day; 17:00 is in the evening"
+
+  - id: E-WHEN-049
+    about: Twelve noon is the first minute of the afternoon
+    level: 3
+    lang: en
+    ndr: 1537
+    chat:
+      - "Could you come on Wednesday at 12 noon?"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: morning is before 12:00, the afternoon runs from 12:00"
+
+  - id: E-WHEN-050
+    about: Half past four is the evening, said with "aaspaas"
+    level: 2
+    lang: hinglish
+    ndr: 340
+    chat:
+      - "kal 4:30 baje ke aaspaas aana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: the evening starts at 16:00, so 16:30 is the evening"
+
+  - id: E-WHEN-051
+    about: Early morning at six, because he leaves for work
+    level: 2
+    lang: hi
+    ndr: 244
+    chat:
+      - "कल सुबह सवेरे 6 बजे ही आ जाना, फिर मैं काम पर निकल जाता हूँ"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: before 12:00 is the morning; a morning word with 6 means 06:00"
+
+  - id: E-WHEN-052
+    about: Today at 12:30 the afternoon is open, a clock time at three
+    level: 2
+    lang: ta
+    ndr: 1848
+    start: "mon 12:30"
+    chat:
+      - "இன்று மதியம் 3 மணிக்கு வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: the afternoon of today is closed only from 16:00"
+
+  - id: E-WHEN-053
+    about: Only the day is changed at the confirmation, the slot stays
+    level: 3
+    lang: en
+    ndr: 820
+    chat:
+      - "Thursday evening"
+      - "sorry, Thursday is a bad day, make it Tuesday instead"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "LLD 05 3.8: a correction merges with the proposal and is asked back; only the last yes writes"
+
+  - id: E-WHEN-054
+    about: At the confirmation the new day is a Sunday, then a Monday morning
+    level: 4
+    lang: hinglish
+    ndr: 837
+    start: "fri 09:00"
+    chat:
+      - "kal dopahar"
+      - "nahi nahi, parso"
+      - "chalo Monday subah"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon morning
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day], 3: confirm_reattempt}
+    why: "Section 2: no Sundays; +2 from a Friday is a Sunday, so it is refused; Monday is +3"
+
+  - id: E-WHEN-055
+    about: A day too far away is said while confirming, then the first slot again
+    level: 4
+    lang: hi
+    ndr: 1032
+    chat:
+      - "कल दोपहर में आइए"
+      - "नहीं रुकिए, 10 दिन बाद ही आइए"
+      - "ठीक है फिर कल शाम"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day], 3: confirm_reattempt}
+    why: "Section 2: only today to +3; a day ten days ahead is refused and nothing is written before the last yes"
+
+  - id: E-WHEN-056
+    about: A range of hours in the evening, in English
+    level: 2
+    lang: en
+    ndr: 1259
+    chat:
+      - "Tomorrow between 7 and 9 in the evening works"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: from 16:00 is the evening, and both ends of 19:00 to 21:00 are in it"
+
+  - id: E-WHEN-057
+    about: Tomorrow night at eight in Tamil means the evening slot
+    level: 3
+    lang: ta
+    ndr: 1214
+    chat:
+      - "நாளை இரவு 8 மணிக்கு வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: the evening is from 16:00 with no end, so night at 20:00 is the evening"

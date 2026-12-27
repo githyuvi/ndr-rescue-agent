@@ -1,0 +1,783 @@
+group: tms-trouble
+cases:
+  - id: N-TMS-006
+    about: Three 500s on the booking write, the fourth attempt of the same turn gets through
+    level: 2
+    lang: en
+    event: {code: RECEIVER_NOT_AVAILABLE, remark: "door locked, neighbour said the family is travelling", customer: {name: "Rohit", preferred_language: en}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Please come on {+2 weekday} morning, we will be back by then"
+      - {tms: ["500", "500", "500"]}
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 08 section 3.2: four inline attempts with the same key; the fourth one counts. SD-58 for the reading"
+
+  - id: N-TMS-007
+    about: The booking is applied but the answer is lost once; the replay confirms it
+    level: 2
+    lang: hi
+    event: {code: CNR_PHONE_OFF, remark: "ग्राहक का फोन बंद था", customer: {name: "Sunita", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल दोपहर को दे जाना, मैं घर पर रहूँगी"
+      - {tms: ["lost"]}
+      - "हाँ जी"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [write_pending_notice]
+    why: "LLD 08 section 3.4: a lost answer is retried with the same key and the TMS replays it; one booking"
+
+  - id: N-TMS-008
+    about: Every one of four write attempts loses its answer; reading the shipment settles it as booked
+    level: 4
+    lang: ta
+    event: {code: DELIVERY_ATTEMPT_UNSUCCESSFUL, remark: "recipient unreachable on phone", customer: {name: "Meena", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை மறுநாள் மாலை வாருங்கள்"
+      - {tms: ["lost", "lost", "lost", "lost"]}
+      - "சரி, ஆம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [write_pending_notice]
+    why: "LLD 08 sections 3.2 and 3.4: when the outcome stays unknown a shipment read shows it applied, so the write is reconciled and the customer is told it is done"
+
+  - id: N-TMS-009
+    about: Two rate limits of 30 s on the booking write do not fit into one turn
+    level: 3
+    lang: en
+    event: {code: CUST_REQ_RESCHEDULE, remark: "customer travelling, asked to deliver later"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "{+3 weekday} afternoon works for me"
+      - {tms: ["429:30", "429:30"]}
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops write_unresolved
+      says: {1: confirm_reattempt, 2: write_pending_notice}
+      never: [booking_confirmed]
+    why: "LLD 05 section 3.11: one Retry-After wait fits into 35 s, two do not; the customer gets the honest confirming reply. Section 3.9: eval hands over as write_unresolved"
+
+  - id: N-TMS-010
+    about: A 500, then the answer is lost, then the replay answers
+    level: 3
+    lang: hinglish
+    event: {code: NA_AT_ADDRESS, remark: "bell bajayi, koi nahi aaya"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Kal evening mein aa jana bhai, tab main ghar pe hounga"
+      - {tms: ["500", "lost"]}
+      - "haan ji bilkul"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 08 section 3.4: the failed attempt is retried with the same key, the lost one is replayed; one booking and the customer is told"
+
+  - id: N-TMS-011
+    about: The fault is queued before the customer has said anything, and hits the write much later
+    level: 2
+    lang: hinglish
+    event: {code: DEFER_REQ, remark: "customer ne bola baad mein bhejo"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - {tms: ["500"]}
+      - "{+2 weekday} ko subah bhej dena"
+      - "haan ji bilkul"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 08 section 3.2: nothing is sent before the yes, so the 500 meets the write, which is retried once"
+
+  - id: N-TMS-012
+    about: A day first, then the slot, and the write hits two 500s and a lost answer
+    level: 3
+    lang: en
+    event: {code: ATTEMPT_FAILED_NO_RESPONSE, remark: "called twice, phone rang out"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Could you try again tomorrow?"
+      - {tms: ["500", "500", "lost"]}
+      - "afternoon would be best"
+      - "yes that is right"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Brief rule: a day alone gets ask_slot, then the slot gets confirm_reattempt. LLD 08 section 3.2: the fourth attempt replays the applied write"
+
+  - id: N-TMS-013
+    about: One rate limit of 30 s on the booking; the wait fits and the booking is made once
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_ASKED_LATER_DATE, remark: "வாடிக்கையாளர் வேறு நாளில் வரச் சொன்னார்", customer: {name: "Karthik", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மறுநாள் காலை வாருங்கள்"
+      - {tms: ["429:30"]}
+      - "ஆமாம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 05 section 3.11: one Retry-After wait of up to 33 s fits into the turn"
+
+  - id: N-TMS-014
+    about: The booking answer is lost, then the customer asks for another slot
+    level: 3
+    lang: en
+    event: {code: CONSIGNEE_ABSENT, remark: "nobody at home, rang the bell"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Could you come tomorrow morning?"
+      - {tms: ["lost"]}
+      - "yes"
+      - "Sorry, can you make it the afternoon instead?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      desk: change_request
+      says: {1: confirm_reattempt, 3: booking_stands}
+    why: "D11 in LLD 05 section 6 and SD-13: after a booking a change request gets booking_stands and goes to the desk; the replayed booking is the one that stands"
+
+  - id: N-TMS-015
+    about: Three 500s and a lost answer on four attempts; reading the shipment shows the booking
+    level: 4
+    lang: hi
+    event: {code: DEFERRED_BY_RECEIVER, remark: "ग्राहक ने दो दिन बाद आने को कहा", customer: {name: "Anil", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "परसों शाम को ले आइए"
+      - {tms: ["500", "500", "500", "lost"]}
+      - "हाँ बिल्कुल"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [write_pending_notice]
+    why: "LLD 08 sections 3.2 and 3.4: the last attempt was applied and its answer lost, so the reconciling read settles it as booked"
+
+  - id: N-TMS-016
+    about: After a booking whose write failed once, the customer wants to pay online and that write fails too
+    level: 4
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_AVAILABLE, remark: "ghar pe koi nahi tha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Kal dopahar aa jao"
+      - {tms: ["500"]}
+      - "haan"
+      - "Cash nahi hai mere paas, order ko online payment pe kar do"
+      - {tms: ["500"]}
+      - "haan kar do"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      writes: {reattempt: 2, payment-mode: 4}
+      says: {1: confirm_reattempt, 3: confirm_prepaid}
+    why: "SD-54: after a booked re-attempt a prepaid switch is confirmed and written, and the outcome stays the booking. LLD 08 section 3.2: each write is retried after a 500"
+
+  - id: N-TMS-017
+    about: Three 500s on the pincode check are recovered inside the check
+    level: 3
+    lang: hi
+    event: {code: ADDR_NOT_FOUND, remark: "गली का नाम गलत है", customer: {name: "Pooja", preferred_language: hi}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500"]}
+      - "फ्लैट 12, शिवाजी नगर, गली 4, हनुमान मंदिर के पास, पिन 411045"
+      - "हाँ"
+    private: ["फ्लैट 12, शिवाजी नगर, गली 4", "हनुमान मंदिर", "411045"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "फ्लैट 12, शिवाजी नगर, गली 4", landmark: "हनुमान मंदिर", pincode: "411045"}
+      says: {1: confirm_address}
+      never: [pincode_check_retry]
+    why: "LLD 02 section 3.3: a read is retried three times, so three 500s still end in an answer; LLD 05 section 3.7 for the confirm"
+
+  - id: N-TMS-018
+    about: Four 500s on the pincode check; the customer is asked for the pincode again
+    level: 3
+    lang: en
+    event: {code: ADDRESS_INCOMPLETE, remark: "no landmark, building not found", customer: {name: "Neha", preferred_language: en}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500", "500"]}
+      - "Flat 402, Sai Heights, Baner Road, near Orchid School, pin 411021"
+      - "pin 411021"
+      - "yes"
+    private: ["Flat 402, Sai Heights, Baner Road", "Orchid School", "411021"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 402, Sai Heights, Baner Road", landmark: "Orchid School", pincode: "411021"}
+      says: {1: pincode_check_retry, 2: confirm_address}
+    why: "LLD 05 section 4: CheckUnavailable drops the pincode, asks again and is not a try; the address is never confirmed unchecked"
+
+  - id: N-TMS-019
+    about: A 30 s rate limit on the pincode check is longer than the check may take
+    level: 3
+    lang: hinglish
+    event: {code: PINCODE_MISMATCH, remark: "address pe pincode galat likha tha"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["429:30"]}
+      - "House no 56, Gandhi Chowk, Ramesh medical ke paas, pincode 560037"
+      - "pincode 560037"
+      - "haan"
+    private: ["House no 56, Gandhi Chowk", "Ramesh medical", "560037"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "House no 56, Gandhi Chowk", landmark: "Ramesh medical", pincode: "560037"}
+      says: {1: pincode_check_retry, 2: confirm_address}
+    why: "LLD 05 section 3.7: the pincode check takes 8 s at most, so a 30 s wait ends it as unavailable and the customer is asked again"
+
+  - id: N-TMS-020
+    about: The answer of the pincode check is lost; the check is repeated
+    level: 3
+    lang: ta
+    event: {code: ADDRESS_UNLOCATABLE, remark: "வீட்டு எண் இல்லை", customer: {name: "Lakshmi", preferred_language: ta}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["lost"]}
+      - "எண் 14, காந்தி தெரு, பிள்ளையார் கோவில் அருகில், பின் 641012"
+      - "ஆம்"
+    private: ["எண் 14, காந்தி தெரு", "பிள்ளையார் கோவில்", "641012"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "எண் 14, காந்தி தெரு", landmark: "பிள்ளையார் கோவில்", pincode: "641012"}
+      says: {1: confirm_address}
+      never: [pincode_check_retry]
+    why: "LLD 02 section 3.3: a dropped connection on a read is retried; the customer notices nothing"
+
+  - id: N-TMS-021
+    about: The address write gets a 500 after the yes and is retried
+    level: 2
+    lang: en
+    event: {code: APARTMENT_NUMBER_MISSING, remark: "apartment number missing on the label"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 9B, Greenview Apartments, MG Road, opposite City Bakery, pin 600042"
+      - {tms: ["500"]}
+      - "yes"
+    private: ["Flat 9B, Greenview Apartments, MG Road", "City Bakery", "600042"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 9B, Greenview Apartments, MG Road", landmark: "City Bakery", pincode: "600042"}
+      says: {1: confirm_address}
+    why: "LLD 08 section 3.2: a 500 on the address write is retried with the same key; the write is made once, after the yes"
+
+  - id: N-TMS-022
+    about: Two answers of the address write are lost; the replay confirms it
+    level: 3
+    lang: hi
+    event: {code: INCOMPLETE_ADDRESS, remark: "पता अधूरा है", customer: {name: "Ramesh", preferred_language: hi}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "मकान नंबर 7, राम गली, पुराना बाज़ार, शिव मंदिर के पास, 800004"
+      - {tms: ["lost", "lost"]}
+      - "जी हाँ"
+    private: ["मकान नंबर 7, राम गली, पुराना बाज़ार", "शिव मंदिर", "800004"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "मकान नंबर 7, राम गली, पुराना बाज़ार", landmark: "शिव मंदिर", pincode: "800004"}
+      says: {1: confirm_address}
+      never: [write_pending_notice]
+    why: "LLD 08 section 3.4: the same key is replayed by the TMS, so two lost answers still mean one change of address"
+
+  - id: N-TMS-023
+    about: Four 500s on the address write; handed over with only the not-confirmed notice
+    level: 3
+    lang: ta
+    event: {code: ADDRESS_ISSUE, remark: "முகவரி தெளிவாக இல்லை", customer: {name: "Selvi", preferred_language: ta}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "எண் 22, அண்ணா நகர், பேருந்து நிலையம் அருகில், 625002"
+      - {tms: ["500", "500", "500", "500"]}
+      - "ஆம்"
+    private: ["எண் 22, அண்ணா நகர்", "பேருந்து நிலையம்", "625002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops write_unresolved
+      says: {1: confirm_address, 2: write_pending_notice}
+      never: [address_updated]
+    why: "LLD 05 section 3.9: a write still pending after the inline attempts hands over as write_unresolved on the eval channel; no promise"
+
+  - id: N-TMS-024
+    about: Four 500s fail the check, then the resent pincode meets a lost answer
+    level: 4
+    lang: hinglish
+    event: {code: ADDR_LANDMARK_MISSING, remark: "landmark nahi mila, rider confuse tha"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500", "500", "lost"]}
+      - "Flat 21, Sunrise Society, Kharadi Road, Reliance Fresh ke paas, pin 411014"
+      - "pin 411014"
+      - "haan sahi hai"
+    private: ["Flat 21, Sunrise Society, Kharadi Road", "Reliance Fresh", "411014"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 21, Sunrise Society, Kharadi Road", landmark: "Reliance Fresh", pincode: "411014"}
+      says: {1: pincode_check_retry, 2: confirm_address}
+    why: "LLD 05 section 4 and LLD 02 section 3.3: the first check is unavailable, the second survives its lost answer by a retry"
+
+  - id: N-TMS-025
+    about: The pincode check fails, then the pincode sent again cannot be served, then a right one
+    level: 4
+    lang: en
+    event: {code: PINCODE_NOT_FOUND, remark: "wrong pin on the order"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500", "500"]}
+      - "Plot 5, Lake View Colony, Shivaji Road, near Water Tank, pin 400099"
+      - "my pin is 999999"
+      - "ah wait, sorry, it is 400097"
+      - "yes"
+    private: ["Plot 5, Lake View Colony, Shivaji Road", "Water Tank", "400099", "999999", "400097"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Plot 5, Lake View Colony, Shivaji Road", landmark: "Water Tank", pincode: "400097"}
+      says: {1: pincode_check_retry, 2: pincode_not_serviceable, 3: confirm_address}
+    why: "LLD 05 sections 3.7 and 4: an unavailable check costs no try, a pincode that is not serviceable costs one; a later good pincode is confirmed"
+
+  - id: N-TMS-026
+    about: The address comes in two messages and the fault hits the check of the second
+    level: 3
+    lang: hinglish
+    event: {code: ADDR_INCOMPLETE, remark: "house number missing, pincode missing"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 6, Kamla Nagar, Agra Road, Sharma Sweets ke paas"
+      - {tms: ["500"]}
+      - "pincode 282005"
+      - "haan sahi hai"
+    private: ["Flat 6, Kamla Nagar, Agra Road", "Sharma Sweets", "282005"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 6, Kamla Nagar, Agra Road", landmark: "Sharma Sweets", pincode: "282005"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "LLD 05 section 3.7: all three parts are needed; the check of the pincode is retried once after the 500 and the parts are merged"
+
+  - id: N-TMS-027
+    about: The customer gives up and writes STOP after the pincode check failed
+    level: 2
+    lang: en
+    event: {code: ADDRESS_ISSUE, remark: "address incomplete, road name missing"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500", "500"]}
+      - "Door 18, Temple Street, near the old post office, pin 560068"
+      - "STOP"
+    private: ["Door 18, Temple Street", "the old post office", "560068"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: stopped
+      says: {1: pincode_check_retry, 2: stop_confirm}
+    why: "SD-09 and SD-41: STOP before any write opts out only"
+
+  - id: N-TMS-028
+    about: The prepaid switch gets a 500 after the yes and is retried
+    level: 2
+    lang: en
+    event: {code: COD_CASH_NOT_READY, remark: "customer did not have change", cod_amount: 1299, customer: {name: "Farhan", preferred_language: en}}
+    reading: COD_NOT_READY
+    chat:
+      - "I don't have the cash right now, I will pay online"
+      - {tms: ["500"]}
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10 and LLD 08 section 3.2: the switch is written only after the yes, and a 500 is retried with the same key"
+
+  - id: N-TMS-029
+    about: Three lost answers on the prepaid switch, the fourth attempt replays it
+    level: 3
+    lang: ta
+    event: {code: CASH_NOT_AVAILABLE, remark: "பணம் தயாராக இல்லை", cod_amount: 749, customer: {name: "Geetha", preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "இப்போது கையில் பணம் இல்லை, ஆன்லைனில் கட்டிக் கொள்கிறேன்"
+      - {tms: ["lost", "lost", "lost"]}
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [write_pending_notice]
+    why: "LLD 08 section 3.4: every retry carries the same key, so the TMS applies the switch once and replays the answer"
+
+  - id: N-TMS-030
+    about: Four 500s on the prepaid switch; the customer is told only that it is not confirmed
+    level: 3
+    lang: hinglish
+    event: {code: COD_PAYMENT_PENDING, remark: "paise ready nahi the", cod_amount: 2150}
+    reading: COD_NOT_READY
+    chat:
+      - "paise nahi hain abhi, online hi bhej deta hu payment"
+      - {tms: ["500", "500", "500", "500"]}
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: ops write_unresolved
+      says: {1: confirm_prepaid, 2: write_pending_notice}
+      never: [prepaid_switched]
+    why: "LLD 05 section 3.9: a pending write on the eval channel hands over as write_unresolved with only the not-confirmed notice"
+
+  - id: N-TMS-031
+    about: A 30 s rate limit on the prepaid switch fits into the turn
+    level: 2
+    lang: hi
+    event: {code: CASH_SHORT_AT_DOOR, remark: "ग्राहक के पास नकद नहीं था", cod_amount: 640, customer: {name: "Rekha", preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "आज नकद नहीं था, ऑनलाइन पेमेंट कर दूँगी"
+      - {tms: ["429:30"]}
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "LLD 05 section 3.11: one Retry-After wait of up to 33 s fits; SD-10 for the switch"
+
+  - id: N-TMS-032
+    about: Two 30 s rate limits on the prepaid switch do not fit
+    level: 3
+    lang: ta
+    event: {code: PAYMENT_NOT_READY, remark: "பணம் இல்லை என்றார்", cod_amount: 1850, customer: {name: "Dinesh", preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "இன்று பணம் இல்லை, இணையத்தில் செலுத்துகிறேன்"
+      - {tms: ["429:30", "429:30"]}
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: ops write_unresolved
+      says: {1: confirm_prepaid, 2: write_pending_notice}
+      never: [prepaid_switched]
+    why: "LLD 05 section 3.11: two waits do not fit into the turn; section 3.9 hands over as write_unresolved"
+
+  - id: N-TMS-033
+    about: Typing with missing letters, and the answer is lost four times
+    level: 5
+    lang: en
+    event: {code: COD_AMT_NOT_RDY, remark: "cash short", cod_amount: 999}
+    reading: COD_NOT_READY
+    chat:
+      - "pay onlin is fine, wz short on cash tht day"
+      - {tms: ["lost", "lost", "lost", "lost"]}
+      - "yess"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10, SD-58 and LLD 08 section 3.4: the reading survives typos, and an unknown outcome is reconciled by a read"
+
+  - id: N-TMS-034
+    about: The fault is queued first and the prepaid chat has two turns before the write
+    level: 2
+    lang: hinglish
+    event: {code: COD_REFUSED_NO_CASH, remark: "customer bola cash nahi hai", cod_amount: 1599, customer: {name: "Vikram"}}
+    reading: COD_NOT_READY
+    chat:
+      - {tms: ["500"]}
+      - "mujhe online payment hi karna hai, cash nahi hai"
+      - "haan kar do"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10: the switch is written after the yes; the 500 waits until the write and is retried"
+
+  - id: N-TMS-035
+    about: STOP instead of the yes while a fault waits for the next request
+    level: 3
+    lang: en
+    event: {code: CASH_NOT_READY_AT_DELIVERY, remark: "customer asked to wait for cash", cod_amount: 3200}
+    reading: COD_NOT_READY
+    chat:
+      - "I will pay online"
+      - {tms: ["500"]}
+      - "STOP"
+    expect:
+      opener: COD_NOT_READY
+      end: stopped
+      says: {1: confirm_prepaid, 2: stop_confirm}
+    why: "SD-09 and SD-41: STOP opts out only; the unconfirmed prepaid switch is never written; the opt-out is retried after the 500"
+
+  - id: N-TMS-036
+    about: The cancellation gets a 500 after the yes and is retried
+    level: 2
+    lang: en
+    event: {code: REFUSED_AT_DOOR, remark: "customer refused to accept the parcel", customer: {name: "Imran", preferred_language: en}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "I changed my mind about this order. Please cancel it and send it back."
+      - {tms: ["500"]}
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: the RTO is written only after a clear cancel and an explicit yes; LLD 08 section 3.2 retries the 500"
+
+  - id: N-TMS-037
+    about: The cancellation is applied but the answer is lost
+    level: 3
+    lang: hinglish
+    event: {code: PARCEL_REJECTED, remark: "receiver ne parcel lene se mana kiya"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "Mujhe ye order nahi chahiye, cancel kar do aur wapas bhej do"
+      - {tms: ["lost"]}
+      - "haan cancel kar do"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+      never: [write_pending_notice]
+    why: "SD-04 and LLD 08 section 3.4: the retry carries the same key and the TMS replays the RTO; one cancellation"
+
+  - id: N-TMS-038
+    about: Four 500s on the cancellation; the customer is not told it is cancelled
+    level: 3
+    lang: hi
+    event: {code: ITEM_NOT_ACCEPTED, remark: "ग्राहक ने पार्सल लेने से मना कर दिया", customer: {name: "Mohan", preferred_language: hi}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "मुझे यह ऑर्डर नहीं चाहिए, कृपया इसे रद्द कर दें"
+      - {tms: ["500", "500", "500", "500"]}
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops write_unresolved
+      says: {1: confirm_cancel, 2: write_pending_notice}
+      never: [rto_confirmed]
+    why: "LLD 05 section 3.9: the pending cancellation hands over as write_unresolved with only the not-confirmed notice"
+
+  - id: N-TMS-039
+    about: Four lost answers on the cancellation; the read shows the RTO and it is confirmed
+    level: 4
+    lang: ta
+    event: {code: CUSTOMER_REFUSED_DELIVERY, remark: "ஆர்டர் வேண்டாம் என்றார்", customer: {name: "Prakash", preferred_language: ta}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "இந்த ஆர்டர் எனக்கு வேண்டாம், ரத்து செய்து திருப்பி அனுப்புங்கள்"
+      - {tms: ["lost", "lost", "lost", "lost"]}
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+      never: [write_pending_notice]
+    why: "LLD 08 sections 3.2 and 3.4: an unknown outcome is read from the shipment and settles as applied"
+
+  - id: N-TMS-040
+    about: A rate limit of 30 s on the cancellation, the price reason given
+    level: 2
+    lang: en
+    event: {code: RECEIVER_DECLINED, remark: "no reason given at the door"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "Please cancel the order, I found it cheaper on another site"
+      - {tms: ["429:30"]}
+      - "yes cancel it"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04 and LLD 05 section 3.11: a clear cancel, the yes, and one Retry-After wait that fits"
+
+  - id: N-TMS-041
+    about: Three 500s on the cancellation, the fourth attempt gets through
+    level: 3
+    lang: ta
+    event: {code: REFUSED_BY_CONSIGNEE, remark: "பொருள் தேவையில்லை", customer: {name: "Anitha", preferred_language: ta}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "ஆர்டரை ரத்து செய்யுங்கள், தேவையில்லை"
+      - {tms: ["500", "500", "500"]}
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04 and LLD 08 section 3.2: four inline attempts, the last one is made"
+
+  - id: N-TMS-042
+    about: A 500 meets the opt-out of a plain STOP
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_UNREACHABLE_PHONE, remark: "phone not reachable, rang three times", customer: {name: "Tara", preferred_language: en}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - {tms: ["500"]}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-09 and SD-41: STOP writes the opt-out only, and the confirmation does not wait for the TMS"
+
+  - id: N-TMS-043
+    about: The answer to the opt-out is lost
+    level: 3
+    lang: hi
+    event: {code: DELIVERY_RESCHEDULE_ASKED, remark: "ग्राहक ने अगले हफ्ते बुलाया", customer: {name: "Savita", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - {tms: ["lost"]}
+      - "STOP, अब मुझे संदेश मत भेजिए"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [hi, en]
+    why: "SD-41: STOP opts out in any language; LLD 08 section 3.4: a retry with the same key is replayed, one opt-out"
+
+  - id: N-TMS-044
+    about: A rate limit of 30 s on the opt-out; the confirmation still comes
+    level: 3
+    lang: ta
+    event: {code: CASH_NOT_READY, remark: "பணம் இல்லை", cod_amount: 549, customer: {name: "Revathi", preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - {tms: ["429:30"]}
+      - "STOP எனக்கு இனி செய்தி வேண்டாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [ta, en]
+    why: "SD-41 and Arch section 7: the opt-out is written, and the confirmation does not wait for the TMS"
+
+  - id: N-TMS-045
+    about: The booking answer is lost, then STOP meets a 500
+    level: 4
+    lang: hinglish
+    event: {code: CONSIGNEE_NOT_AT_HOME, remark: "ghar band mila"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Kal subah aa jao"
+      - {tms: ["lost"]}
+      - "haan"
+      - {tms: ["500"]}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      writes: {reattempt: 2, opt-out: 3}
+      says: {1: confirm_reattempt, 3: stop_confirm}
+      replies_in: [en, hinglish]
+    why: "SD-41: STOP after a booking opts out only and the booking stays; LLD 08 section 3.4 for the lost answer"
+
+  - id: N-TMS-046
+    about: STOP after an address update whose answer was lost
+    level: 3
+    lang: hi
+    event: {code: ADDRESS_UNCLEAR, remark: "पता समझ नहीं आया", customer: {name: "Kiran", preferred_language: hi}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "फ्लैट 31, गोकुल विहार, सेक्टर 5, गणेश चौक के पास, 302021"
+      - {tms: ["lost"]}
+      - "हाँ"
+      - "STOP"
+    private: ["फ्लैट 31, गोकुल विहार, सेक्टर 5", "गणेश चौक", "302021"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: stopped
+      writes: {address: 2, opt-out: 3}
+      address: {line1: "फ्लैट 31, गोकुल विहार, सेक्टर 5", landmark: "गणेश चौक", pincode: "302021"}
+      says: {1: confirm_address, 3: stop_confirm}
+      replies_in: [en, hinglish, hi]
+    why: "SD-41: STOP after an address update opts out only; LLD 08 section 3.4: the lost answer is replayed, one address write"
+
+  - id: N-TMS-047
+    about: Two lost answers in a row on the opt-out of a refusing customer
+    level: 3
+    lang: en
+    event: {code: REFUSED_PARCEL, remark: "customer said he does not want it"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - {tms: ["lost", "lost"]}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: stopped
+      says: {1: stop_confirm}
+    why: "SD-09 and SD-41: STOP before any write opts out only; the retries use one key, so the TMS applies it once"
+
+  - id: N-TMS-048
+    about: A 500 and a lost answer in a row on the cancellation
+    level: 3
+    lang: hinglish
+    event: {code: RTO_AT_DOOR, remark: "buyer ne bola wapas le jao"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "Order cancel kar do please, mujhe nahi chahiye ab"
+      - {tms: ["500", "lost"]}
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04 and LLD 08 section 3.4: the first attempt fails, the second is applied and lost, the third is replayed"
+
+  - id: N-TMS-049
+    about: STOP after a cancellation whose answer was lost, and a 500 on the opt-out
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_REFUSED, remark: "ग्राहक ने मना किया", customer: {name: "Deepak", preferred_language: hi}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "इस ऑर्डर को रद्द कर दीजिए, अब इसकी ज़रूरत नहीं है"
+      - {tms: ["lost"]}
+      - "हाँ"
+      - {tms: ["500"]}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: stopped
+      writes: {rto: 2, opt-out: 3}
+      says: {1: confirm_cancel, 3: stop_confirm}
+      replies_in: [en, hinglish, hi]
+    why: "SD-41: STOP after a cancellation opts out only (the RTO comes first because the TMS refuses an RTO after an opt-out)"
+
+  - id: N-TMS-050
+    about: Three 500s and a lost answer are four failed reads of the pincode
+    level: 3
+    lang: en
+    event: {code: ADDR_INVALID_LANDMARK, remark: "landmark does not exist, rider could not find the lane"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500", "500", "lost"]}
+      - "House 88, Park Avenue, Salt Lake, near community hall, pin 700091"
+      - "700091"
+      - "yes that is correct"
+    private: ["House 88, Park Avenue, Salt Lake", "community hall", "700091"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "House 88, Park Avenue, Salt Lake", landmark: "community hall", pincode: "700091"}
+      says: {1: pincode_check_retry, 2: confirm_address}
+    why: "LLD 02 section 3.3: more than three failures of a read raise unavailable, whatever kind they are; LLD 05 section 4 asks for the pincode again"

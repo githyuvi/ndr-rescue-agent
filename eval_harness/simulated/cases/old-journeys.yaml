@@ -1,0 +1,806 @@
+group: journeys
+cases:
+  - id: E-JOURNEY-001
+    about: Gives the slot first, then a day, then changes the day and the slot before the yes
+    level: 3
+    lang: en
+    ndr: 386
+    chat:
+      - "morning would be best for me"
+      - "Tuesday"
+      - "no wait, I have a doctor visit that day, please make it Wednesday"
+      - "Actually evening is better, I finish work late"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: ask_day, 2: confirm_reattempt, 3: confirm_reattempt, 4: confirm_reattempt}
+    why: "Requirements 3 M3 and LLD 05 3.8: a slot only asks for the day; a correction while confirming is merged; only the last proposal is written after the yes"
+
+  - id: E-JOURNEY-002
+    about: A no to the first proposal, then the day and the slot in separate messages
+    level: 2
+    lang: hinglish
+    ndr: 1328
+    chat:
+      - "kal subah aa jao"
+      - "nahi ye nahi chalega"
+      - "parso ka rakho"
+      - "dopahar ko"
+      - "haan ji wahi theek hai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt, 2: ask_day, 3: ask_slot, 4: confirm_reattempt}
+    why: "LLD 05 3.8 RESCHEDULE: a no clears the proposal and the day is asked again; a day only asks for the slot"
+
+  - id: E-JOURNEY-003
+    about: Asks for a Sunday, wanders off to a snack shop, then takes Tuesday morning
+    level: 3
+    lang: ta
+    ndr: 392
+    chat:
+      - "ஞாயிற்றுக்கிழமை காலை வாங்க"
+      - "இந்த ஊர்ல பாஸ்ட் புட் கடை எங்க இருக்கு தெரியுமா?"
+      - "சரி, செவ்வாய்க்கிழமை காலை வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: ask_day_invalid, 2: steer_back, 3: confirm_reattempt}
+    why: "Requirements 5 write rules: no Sundays; SD-61: one off-topic message is steered back and the chat goes on"
+
+  - id: E-JOURNEY-004
+    about: Two days beyond the window in a row, then Thursday afternoon
+    level: 2
+    lang: en
+    ndr: 823
+    chat:
+      - "Can you come on Saturday afternoon?"
+      - "Friday then"
+      - "ugh. fine, Thursday afternoon"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: ask_day_invalid, 2: ask_day_invalid, 3: confirm_reattempt}
+    why: "Requirements 5 write rules: today to +3 days; LLD 05 3.8: a rejected day is asked again with the allowed dates"
+
+  - id: E-JOURNEY-005
+    about: Slot first, then three days that cannot be booked; the chat goes to ops
+    level: 4
+    lang: hinglish
+    ndr: 1729
+    chat:
+      - "dopahar mein"
+      - "ravivar ko aa jana"
+      - "{+6 weekday} ke din hi aana mujhe"
+      - "agle hafte somvar ko aana"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops tries_exhausted
+      says: {1: ask_day, 2: ask_day_invalid, 3: ask_day_invalid, 4: handover_notice}
+    why: "SD-22: after 3 failed tries on the same question the chat goes to ops; Sundays and dates past +3 cannot be booked"
+
+  - id: E-JOURNEY-006
+    about: Names a date two days back, then a good one, asks about the rider before the yes
+    level: 4
+    lang: hinglish
+    ndr: 1674
+    chat:
+      - "{-2 date} ko subha aa jna"
+      - "sorry galti ho gayi, {+2 date} ko subah"
+      - "wahi purane wale rider hi aayenge na?"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt, 3: [steer_back, handover_notice, clarify]}
+    why: "Requirements 5 write rules: a day that has passed cannot be booked; LLD 05 3.7: a question keeps the proposal"
+
+  - id: E-JOURNEY-007
+    about: Wants to send the T-shirt back, takes it back, goes off-topic, then asks for Thursday evening
+    level: 3
+    lang: hi
+    ndr: 50
+    chat:
+      - "मुझे ये टी-शर्ट नहीं चाहिए, वापस भेज दो"
+      - "नहीं, रहने दो, मैं रख लूँगा"
+      - "आज रात का खाना क्या बनाऊँ, कोई आइडिया है?"
+      - "गुरुवार शाम को भेज दो"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked thu evening
+      says: {1: confirm_cancel, 2: offer_reattempt, 3: steer_back, 4: confirm_reattempt}
+    why: "SD-04 and SD-22a: a no to the cancellation offers the next fix, a re-attempt; nothing is written before the yes"
+
+  - id: E-JOURNEY-008
+    about: Declines online payment, asks for Saturday, then settles on the day after tomorrow
+    level: 2
+    lang: en
+    ndr: 377
+    chat:
+      - "no"
+      - "Saturday please"
+      - "What about the day after tomorrow, afternoon?"
+      - "make that evening instead"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +2 evening
+      says: {1: offer_reattempt, 2: ask_day_invalid, 3: confirm_reattempt, 4: confirm_reattempt}
+    why: "SD-22a: a declined prepaid offer leads to a re-attempt; requirements 5: Saturday is beyond +3 from Monday"
+
+  - id: E-JOURNEY-009
+    about: Salary comes on Friday which is out of reach, then Thursday, with the slot changed once
+    level: 3
+    lang: hi
+    ndr: 602
+    chat:
+      - "सैलरी शुक्रवार को आएगी, तब भेज देना"
+      - "तो फिर गुरुवार को आ जाओ"
+      - "सुबह"
+      - "रुकिए, शाम ठीक रहेगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu evening
+      says: {1: ask_day_invalid, 2: ask_slot, 3: confirm_reattempt, 4: confirm_reattempt}
+    why: "LLD 05 3.8: a day from the customer in the COD flow switches to a re-attempt; Friday is beyond +3 from Monday"
+
+  - id: E-JOURNEY-010
+    about: A no, a new day, a question about rain, then the yes
+    level: 3
+    lang: hinglish
+    ndr: 743
+    chat:
+      - "kal shaam"
+      - "nahi"
+      - "to fir parso subah"
+      - "is hafte barish hogi kya?"
+      - "haan bilkul"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt, 2: ask_day, 3: confirm_reattempt, 4: steer_back}
+    why: "SD-61 and LLD 05 3.7: an off-topic message while confirming is steered back and the proposal is kept"
+
+  - id: E-JOURNEY-011
+    about: A date in numbers, a time of day in words, then another date at the same time
+    level: 3
+    lang: en
+    ndr: 445
+    chat:
+      - "Can you come on {+2 numeric}?"
+      - "around 7 in the evening"
+      - "hold on, {+3 date} is better, same time"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +3 evening
+      says: {1: ask_slot, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "LLD 05 3.7.1: a clock time of 16:00 or later is the evening slot; a correction while confirming keeps what it does not change"
+
+  - id: E-JOURNEY-012
+    about: Evening today, then changes to tomorrow
+    level: 2
+    lang: hinglish
+    ndr: 188
+    chat:
+      - "shaam ke time"
+      - "aaj"
+      - "aaj nahi, kal"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: booked +1 evening
+      says: {1: ask_day, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "LLD 05 3.8: a slot only asks for the day; a new day while confirming replaces the day and keeps the slot"
+
+  - id: E-JOURNEY-013
+    about: Day, slot, a no, a Friday that is too far, then Thursday afternoon
+    level: 3
+    lang: ta
+    ndr: 1254
+    chat:
+      - "நாளை"
+      - "காலை"
+      - "இல்லை"
+      - "வெள்ளிக்கிழமை"
+      - "சரி, வியாழன் மதியம் வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: ask_slot, 2: confirm_reattempt, 3: ask_day, 4: ask_day_invalid, 5: confirm_reattempt}
+    why: "LLD 05 3.8: a no clears the day and slot; a day beyond +3 is asked again; only the last proposal is written"
+
+  - id: E-JOURNEY-014
+    about: Replies only after the hand-over, asks about the rider, changes the day, then confirms
+    level: 2
+    lang: en
+    ndr: 1483
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "Sorry, I was travelling for work and missed this. Tomorrow evening please."
+      - "Who exactly will be coming, do you know?"
+      - "no, make it day after tomorrow evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt, 2: [steer_back, handover_notice, clarify], 3: confirm_reattempt}
+    why: "SD-12 and SD-22c: a late reply resumes the chat; a correction while confirming is a new proposal"
+
+  - id: E-JOURNEY-015
+    about: Books the afternoon, then asks to pay online as well, and both are written
+    level: 3
+    lang: hi
+    ndr: 471
+    chat:
+      - "कल दोपहर में आ जाना"
+      - "हाँ"
+      - "वैसे मैं कैश नहीं रख पाऊँगा, ऑनलाइन पेमेंट का लिंक भिजवा दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      writes: {reattempt: 2, payment-mode: 4}
+      says: {1: confirm_reattempt, 3: confirm_prepaid}
+    why: "SD-54: after a booked re-attempt the prepaid switch is still made, with its own yes"
+
+  - id: E-JOURNEY-016
+    about: Books Wednesday morning, then asks to move it to Thursday in Tamil
+    level: 3
+    lang: ta
+    ndr: 900
+    chat:
+      - "புதன்கிழமை காலை வாங்க"
+      - "ஆமாம்"
+      - "மன்னிக்கணும், அதை வியாழக்கிழமைக்கு மாத்த முடியுமா?"
+      - "சரி பரவாயில்லை"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-13: the slot cannot be changed after the booking; ops are told (change_request)"
+
+  - id: E-JOURNEY-017
+    about: Refuses the kurta for its cloth, asks to return it, tries one more visit, then cancels
+    level: 4
+    lang: ta
+    ndr: 1227
+    chat:
+      - "அந்த குர்தா துணி மெல்லிசா இருந்துச்சு, அதான் வாங்கல"
+      - "இதை திருப்பி அனுப்பிடுங்க, எனக்கு வேண்டாம்"
+      - "இல்லை, புதன்கிழமை காலை ஒரு தடவை பாருங்க"
+      - "வேண்டாம், ஆர்டரை ரத்து பண்ணுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel, 3: confirm_reattempt, 4: confirm_cancel}
+    why: "SD-04: options are listed, a cancellation is confirmed back, and a new fix replaces it until the customer settles"
+
+  - id: E-JOURNEY-018
+    about: Idle chatter, then never ordered it, more chatter, then the yes to cancel
+    level: 4
+    lang: hi
+    ndr: 10
+    chat:
+      - "आज रात क्रिकेट मैच कितने बजे शुरू होगा?"
+      - "मैंने ये ऑर्डर कभी किया ही नहीं, किसी और ने मेरे नाम से डाल दिया होगा"
+      - "लखनऊ में आजकल ट्रैफिक बहुत है ना?"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: steer_back, 2: confirm_cancel, 3: steer_back}
+    why: "SD-04: not ordered is confirmed before the RTO; SD-61: off-topic messages are steered back and the proposal is kept"
+
+  - id: E-JOURNEY-019
+    about: Never ordered it, says no to the cancellation after a talk with a brother, then cancels
+    level: 3
+    lang: ta
+    ndr: 1874
+    chat:
+      - "இதை நான் புக் பண்ணின ஞாபகமே இல்ல, யாரோ தவறா அனுப்பிருக்காங்க"
+      - "இல்லை, ஒரு நிமிஷம் பொறுங்க"
+      - "என் தம்பி கிட்ட கேட்டேன், அவனும் ஆர்டர் பண்ணலைன்னு சொல்றான், அதனால ரத்து பண்ணுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel, 2: offer_reattempt, 3: confirm_cancel}
+    why: "SD-04 and SD-22a: a no to the cancellation offers the next fix; the RTO is written only after the second yes"
+
+  - id: E-JOURNEY-020
+    about: Says no to every offer in turn until the cancellation is offered, then accepts it
+    level: 2
+    lang: hinglish
+    ndr: 1050
+    chat:
+      - "nahi"
+      - "aap log ye saman kaha se mangate ho"
+      - "nahi"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: cancelled
+      says: {1: offer_reattempt, 2: steer_back, 3: confirm_cancel}
+    why: "SD-22a: after prepaid and a re-attempt are declined, the cancellation comes last and is written after a yes"
+
+  - id: E-JOURNEY-021
+    about: Declines every offer, including the cancellation, with a detour in between
+    level: 4
+    lang: hi
+    ndr: 1732
+    chat:
+      - "ऑनलाइन पेमेंट नहीं करूँगा, मेरे पास कार्ड नहीं है"
+      - "क्रिकेट का स्कोर क्या हुआ आज?"
+      - "नहीं"
+      - "नहीं"
+    expect:
+      opener: COD_NOT_READY
+      end: ops no_allowed_action
+      says: {1: offer_reattempt, 2: steer_back, 3: confirm_cancel, 4: handover_notice}
+    why: "SD-22a: when every allowed fix and the cancellation are declined, the chat goes to ops (no_allowed_action)"
+
+  - id: E-JOURNEY-022
+    about: A no, then a demand to stop the messages, and one more message that gets no answer
+    level: 3
+    lang: hinglish
+    ndr: 591
+    chat:
+      - "kal subah ko aa jana"
+      - "nahi"
+      - "yaar ye messages band karo, bahut aate hain"
+      - "arre kal subah aa jao bhai"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      writes: {opt-out: 3}
+      says: {1: confirm_reattempt, 2: ask_day, 3: stop_confirm}
+      silent: [4]
+    why: "SD-41 and SD-09: opt out only, nothing is written for the unconfirmed day, and nothing is sent after the opt-out"
+
+  - id: E-JOURNEY-023
+    about: Sends the address in two parts, then a bare STOP, then writes again
+    level: 2
+    lang: ta
+    ndr: 1145
+    chat:
+      - "வீடு எண் 14, காந்தி நகர் முதல் தெரு"
+      - "பால் பூத் அருகில்"
+      - "STOP"
+      - "சரி, பின்னர் அனுப்புகிறேன்"
+    private: ["வீடு எண் 14, காந்தி நகர் முதல் தெரு", "பால் பூத்"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: stopped
+      writes: {opt-out: 3}
+      says: {1: ask_address_missing, 2: ask_address_missing, 3: stop_confirm}
+      silent: [4]
+      replies_in: [en, hinglish, ta]
+    why: "SD-41: STOP works while the address is collected and nothing is written; nothing is sent after it"
+
+  - id: E-JOURNEY-024
+    about: Books Thursday afternoon, then asks for no more messages
+    level: 2
+    lang: en
+    ndr: 110
+    chat:
+      - "in the afternoon"
+      - "Thursday"
+      - "yes"
+      - "That's all, no more messages please"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      writes: {reattempt: 3, opt-out: 4}
+      says: {1: ask_day, 2: confirm_reattempt, 4: stop_confirm}
+    why: "SD-41: after a booking STOP only opts out; the booking is left as it is"
+
+  - id: E-JOURNEY-025
+    about: Books tomorrow evening, then insults the company; only a flag, no reply
+    level: 4
+    lang: hinglish
+    ndr: 899
+    chat:
+      - "evening mein"
+      - "kal hi"
+      - "haan"
+      - "tum log bakwaas company ho, ek kaam theek se nahi aata, nikamme"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      writes: {reattempt: 3}
+      says: {1: ask_day, 2: confirm_reattempt}
+      silent: [4]
+    why: "SD-42: abuse after a booking is flagged for the desk only; the booking stands"
+
+  - id: E-JOURNEY-026
+    about: Complains about the late rider, changes the day once, then insults the agent
+    level: 4
+    lang: hi
+    ndr: 326
+    chat:
+      - "डिलीवरी वाला बहुत देर से आया था इसलिए मैंने ट्रिमर लौटा दिया"
+      - "कल शाम को भेज दो"
+      - "नहीं रुको, परसों सुबह"
+      - "तुम लोग गधे हो, एक भी काम ठीक से नहीं होता"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: closed on abuse
+      says: {1: refusal_options, 2: confirm_reattempt, 3: confirm_reattempt, 4: abuse_close}
+    why: "SD-33: abuse before a booking closes the chat politely with the ops contact; nothing is written"
+
+  - id: E-JOURNEY-027
+    about: Gives a day, then three off-topic questions in a row, then another joke gets no answer
+    level: 2
+    lang: en
+    ndr: 1455
+    chat:
+      - "Tomorrow"
+      - "who is going to win the IPL this year?"
+      - "which phone should I buy next, iPhone or Samsung?"
+      - "tell me a joke"
+      - "ok one more joke"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: closed off-topic
+      says: {1: ask_slot, 2: steer_back, 3: steer_back, 4: off_topic_close}
+      silent: [5]
+    why: "SD-61: close on the third off-topic message in a row; SD-63: stay silent if the next one is not about the delivery"
+
+  - id: E-JOURNEY-028
+    about: Off-topic twice, a Thursday in between resets the count, then three more close the chat
+    level: 3
+    lang: hi
+    ndr: 53
+    chat:
+      - "इन इयरबड्स की बैटरी कितनी चलती है?"
+      - "गुरुवार को"
+      - "आजकल बहुत गर्मी पड़ रही है ना?"
+      - "दिल्ली में सबसे अच्छे छोले भटूरे कहाँ मिलते हैं?"
+      - "कोई अच्छी सी फ़िल्म बताइए"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: closed off-topic
+      says: {1: steer_back, 2: ask_slot, 3: steer_back, 4: steer_back, 5: off_topic_close}
+    why: "SD-61: the count is of messages in a row; a delivery message in between resets it, so the close comes at the fifth message"
+
+  - id: E-JOURNEY-029
+    about: Gives slot and day, says no, then asks for a call because reading is hard
+    level: 3
+    lang: ta
+    ndr: 1976
+    chat:
+      - "காலை நேரம்"
+      - "நாளைக்கு"
+      - "இல்லை, ஒரு நிமிஷம்"
+      - "கண் பார்வை மங்கலா இருக்கு, படிக்க கஷ்டம், போன் பண்ணி பேசுங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: ask_day, 2: confirm_reattempt, 3: ask_day, 4: handover_notice}
+    why: "SD-34: a request for a call goes to the desk and is not an opt-out; nothing is written for the unconfirmed day"
+
+  - id: E-JOURNEY-030
+    about: A Friday that is too far, Thursday afternoon, then prefers a phone call
+    level: 3
+    lang: en
+    ndr: 1766
+    chat:
+      - "Friday please"
+      - "Okay, Thursday"
+      - "something in the afternoon"
+      - "Honestly, texting is a pain. Please have someone call me instead."
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops callback_request
+      says: {1: ask_day_invalid, 2: ask_slot, 3: confirm_reattempt, 4: handover_notice}
+    why: "SD-34: a request for a call goes to the desk, with nothing written for the unconfirmed proposal"
+
+  - id: E-JOURNEY-031
+    about: Slot, day, a no, and then wants to fetch the parcel from the office himself
+    level: 3
+    lang: hinglish
+    ndr: 624
+    chat:
+      - "shaam ko hi theek rahega"
+      - "kal chalega"
+      - "nahi"
+      - "parcel main khud office jaakar le aaunga, bas bata do kahan se milega"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: ask_day, 2: confirm_reattempt, 3: ask_day, 4: handover_notice}
+    why: "SD-60: collecting the parcel is not an action the agent has; it goes to ops"
+
+  - id: E-JOURNEY-032
+    about: First asks what parcel it is, then says the name on it is not theirs; silence after
+    level: 3
+    lang: hinglish
+    ndr: 380
+    chat:
+      - "ye kaun sa parcel hai?"
+      - "dekhiye ye number galat hai, yahan Suresh naam ka koi nahi rehta"
+      - "hello"
+      - "koi hai?"
+    private: ["Suresh"]
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: ops wrong_number
+      says: {1: [steer_back, handover_notice, clarify], 2: wrong_number_notice}
+      silent: [3, 4]
+    why: "SD-62: a wrong number goes to ops with no TMS write; SD-63: the agent never resumes and says nothing"
+
+  - id: E-JOURNEY-033
+    about: A Saturday that is too far, two proposals, and a booking write that fails four times
+    level: 5
+    lang: hi
+    ndr: 892
+    chat:
+      - "शनिवार दोपहर में आना!!!"
+      - "फिर बुधवार शाम को"
+      - "नहीं, गुरुवार सुबह ठीक रहेगा"
+      - {tms: ["500", "500", "500", "500"]}
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops write_unresolved
+      says: {1: ask_day_invalid, 2: confirm_reattempt, 3: confirm_reattempt, 4: write_pending_notice}
+      never: [booking_confirmed]
+    why: "LLD 05 3.9: a write that stays unsettled hands over as write_unresolved with only the 'not confirmed yet' notice"
+
+  - id: E-JOURNEY-034
+    about: Day, slot, a change of slot, and the answer to the booking is lost
+    level: 3
+    lang: en
+    ndr: 1619
+    chat:
+      - "Thursday would suit me"
+      - "evening slot"
+      - "no, afternoon works better for me"
+      - {tms: ["lost"]}
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: ask_slot, 2: confirm_reattempt, 3: confirm_reattempt}
+      never: [write_pending_notice]
+    why: "Requirements 4 and Arch 4.5: a lost answer is reconciled with the same idempotency key; one booking only"
+
+  - id: E-JOURNEY-035
+    about: Pincode that is not served, corrected, then a no and a corrected plot number
+    level: 3
+    lang: en
+    ndr: 910
+    chat:
+      - "Plot 56, Jubilee Heights, Road 10, near Reliance Fresh, 999999"
+      - "oh sorry, the pin is 500034"
+      - "no"
+      - "Plot 56A, Jubilee Heights, Road 10, near Reliance Fresh, 500034"
+      - "yes"
+    private: ["Plot 56, Jubilee Heights, Road 10", "Reliance Fresh", "999999", "500034", "Plot 56A, Jubilee Heights, Road 10"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Plot 56A, Jubilee Heights, Road 10", landmark: "Reliance Fresh", pincode: "500034"}
+      says: {1: pincode_not_serviceable, 2: confirm_address, 3: ask_address, 4: confirm_address}
+    why: "Requirements 2 address fixes: the pincode is checked first; a no asks for the address again; the write follows the last yes"
+
+  - id: E-JOURNEY-036
+    about: Not ready to send the address, then the building without a pincode, then the pincode alone
+    level: 3
+    lang: hi
+    ndr: 455
+    chat:
+      - "अभी मैं बाहर हूँ, बाद में बताता हूँ"
+      - "बिल्डिंग नंबर 9, गणेश नगर, तीसरी गली, साईं मेडिकल के पास"
+      - "400072 है पिनकोड"
+      - "हाँ"
+    private: ["बिल्डिंग नंबर 9, गणेश नगर, तीसरी गली", "साईं मेडिकल", "400072"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "बिल्डिंग नंबर 9, गणेश नगर, तीसरी गली", landmark: "साईं मेडिकल", pincode: "400072"}
+      says: {2: ask_address_missing, 3: confirm_address}
+    why: "Requirements 2 address fixes: line 1, landmark and pincode are all needed; one failed try is not the end (SD-22)"
+
+  - id: E-JOURNEY-037
+    about: Gives a house and street, then three replies that are no address; the chat goes to ops
+    level: 4
+    lang: ta
+    ndr: 523
+    chat:
+      - "வீடு 12, அம்மன் கோயில் தெரு"
+      - "மத்தது அப்புறம் சொல்றேன்"
+      - "இப்போ நேரம் இல்ல"
+      - "எனக்கு தெரியாது போங்க"
+    private: ["வீடு 12, அம்மன் கோயில் தெரு"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops tries_exhausted
+      says: {1: ask_address_missing, 4: handover_notice}
+    why: "SD-22 and SD-64: 3 failed tries in the address flow go to ops; a message that adds no field is a failed try"
+
+  - id: E-JOURNEY-038
+    about: Landmark asked for, a no at the confirmation, then a corrected door number
+    level: 4
+    lang: ta
+    ndr: 1916
+    chat:
+      - "வீடு எண் 8/120, பாரதி காலனி, 600082"
+      - "பச்சையப்பன் கடை அருகில்"
+      - "இல்லை"
+      - "வீடு எண் 8/120A, பாரதி காலனி"
+      - "ஆமாம்"
+    private: ["வீடு எண் 8/120, பாரதி காலனி", "600082", "பச்சையப்பன் கடை", "வீடு எண் 8/120A, பாரதி காலனி"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "வீடு எண் 8/120A, பாரதி காலனி", landmark: "பச்சையப்பன் கடை", pincode: "600082"}
+      says: {1: ask_address_missing, 2: confirm_address, 3: ask_address, 4: confirm_address}
+      replies_in: ta
+    why: "Requirements 2 address fixes: the landmark is asked for; a no keeps the draft; the write follows the last yes"
+
+  - id: E-JOURNEY-039
+    about: A full address, a no, and only the pincode corrected
+    level: 3
+    lang: hinglish
+    ndr: 1915
+    chat:
+      - "Lane 3, Kalyani Park, Datta mandir ke paas, 411057"
+      - "nahi"
+      - "pincode 411033 hai"
+      - "haan"
+    private: ["Lane 3, Kalyani Park", "Datta mandir", "411057", "411033"]
+    expect:
+      opener: ADDRESS_ISSUE
+      opener_in: en
+      end: address
+      address: {line1: "Lane 3, Kalyani Park", landmark: "Datta mandir", pincode: "411033"}
+      says: {1: confirm_address, 2: ask_address, 3: confirm_address}
+    why: "Requirements 2 address fixes: a changed pincode is checked and confirmed again before the write"
+
+  - id: E-JOURNEY-040
+    about: Asks for 20 percent off online, pays online, backs out, then pays after all
+    level: 4
+    lang: en
+    ndr: 35
+    chat:
+      - "Can you give me 20% off if I pay online?"
+      - "ok fine, send the payment link then"
+      - "wait, no"
+      - "on second thought, yes, send me the link"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: decline_discount, 2: confirm_prepaid, 3: offer_reattempt, 4: confirm_prepaid}
+    why: "Requirements 2: never offer discounts; SD-22a: a no to prepaid offers a re-attempt; SD-10: the switch is written after the last yes"
+
+  - id: E-JOURNEY-041
+    about: Asks if online payment is cheaper, agrees, asks how fast the link comes, then confirms
+    level: 2
+    lang: hi
+    ndr: 1364
+    chat:
+      - "अगर ऑनलाइन दूँ तो कुछ पैसे कम होंगे क्या?"
+      - "ठीक है, ऑनलाइन ही कर देता हूँ"
+      - "लिंक कितनी देर में आएगा?"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: decline_discount, 2: confirm_prepaid, 3: [steer_back, handover_notice, clarify]}
+    why: "Requirements 2: no discount is offered; SD-10: the switch is written only after the yes"
+
+  - id: E-JOURNEY-042
+    about: Asks for a visit today, then no cash, so pays online, asks about the link, and confirms
+    level: 3
+    lang: hinglish
+    ndr: 711
+    chat:
+      - "aaj hi aa jao"
+      - "cash ka intezam nahi ho paya, link bhej do online de dunga"
+      - "link kitni der me aayega?"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      opener_in: en
+      end: prepaid
+      says: {1: ask_slot, 2: confirm_prepaid, 3: [steer_back, handover_notice, clarify]}
+    why: "LLD 05 3.8 other signals: a day switches to a re-attempt and an online-payment wish switches back; SD-10: the yes writes the switch"
+
+  - id: E-JOURNEY-043
+    about: Says never ordered, wonders about a brother, picks tomorrow morning, a no, then Wednesday afternoon
+    level: 3
+    lang: en
+    ndr: 1519
+    chat:
+      - "I never placed this order, someone must have made a mistake"
+      - "hold on, maybe my brother ordered it. Can you deliver tomorrow morning?"
+      - "no"
+      - "Wednesday afternoon"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed afternoon
+      says: {1: confirm_cancel, 2: confirm_reattempt, 3: ask_day, 4: confirm_reattempt}
+    why: "SD-04: nothing is written for the cancellation without a yes; LLD 05 3.8: a new day replaces the proposal and a no asks the day again"
+
+  - id: E-JOURNEY-044
+    about: Asks for 100 rupees off, then a visit, then changes to a cancellation
+    level: 3
+    lang: ta
+    ndr: 171
+    chat:
+      - "இது எனக்கு பிடிக்கல, 100 ரூபா குறைச்சா எடுத்துக்கறேன்"
+      - "சரி, நாளை மறுநாள் மாலை வாங்க பார்க்கலாம்"
+      - "இல்லை வேண்டாம், ஆர்டரை ரத்து பண்ணுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: decline_discount, 2: confirm_reattempt, 3: confirm_cancel}
+    why: "Requirements 2: no discount; SD-04: the cancellation comes last and is written only after the yes"
+
+  - id: E-JOURNEY-045
+    about: On a Monday afternoon asks for this morning, then this evening, then tomorrow morning
+    level: 2
+    lang: hinglish
+    start: "mon 13:30"
+    ndr: 1850
+    chat:
+      - "aaj subah aa jao"
+      - "to fir aaj shaam"
+      - "nahi, kal subah hi theek rahega"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "Requirements 5 write rules and LLD 07 3.1: a slot of today that has passed cannot be booked"
+
+  - id: E-JOURNEY-046
+    about: On a Friday evening asks for Saturday morning, then Sunday, then Monday morning
+    level: 3
+    lang: ta
+    start: "fri 18:30"
+    ndr: 125
+    chat:
+      - "நாளை காலை வாங்க"
+      - "இல்லை, ஞாயிற்றுக்கிழமை தான் வசதி"
+      - "அப்போ திங்கள் காலை வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 morning
+      says: {1: confirm_reattempt, 2: ask_day_invalid, 3: confirm_reattempt}
+    why: "Requirements 5 write rules: no Sundays, today to +3; from Friday the third day is the Monday"
+
+  - id: E-JOURNEY-047
+    about: Pays online, takes it back, picks a day, then says the size on the parcel is wrong
+    level: 3
+    lang: hi
+    ndr: 1908
+    chat:
+      - "ठीक है, ऑनलाइन ही चुका दूँगा"
+      - "नहीं"
+      - "कल सुबह आ जाना"
+      - "रुकिए, पार्सल पर कुर्ते का साइज़ गलत लिखा है, पहले उसे सही करवाइए"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: confirm_prepaid, 2: offer_reattempt, 3: confirm_reattempt, 4: handover_notice}
+    why: "SD-60: correcting the order details is not an action the agent has; nothing is written for the unconfirmed proposals"
