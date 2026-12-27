@@ -145,6 +145,16 @@ Two public environments on Railway, dev and production, each with its own web, w
 - **One web process only:** it counts each grader key's TMS requests in memory. Graders' keys are also stored encrypted for 7 days, so a restart does not end their conversations.
 - **Purge raw personal data after the pilot (SD-26):** `.venv/bin/python -m app.cli purge-raw-pii --before YYYY-MM-DD` counts what would change; add `--apply` to do it. It cannot be undone.
 
+### Driving demo usage
+
+On a fresh deployment, with the demo users seeded and `local/ndr_events.jsonl` present, give the script the platform URL and the platform's two no-reply waits (`NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY`):
+
+```bash
+uv run python scripts/demo_usage.py http://127.0.0.1:8000 2m 3m
+```
+
+It uses only the public APIs, and the split of the 2,000 NDRs is fixed, so each run does the same: 40% chat with the agent; 30% never reply (reminder, then handover to ops; half of them write to ops once); 30% reply once after the reminder, then go silent (40% of them are worked by a desk user: a new delivery 40%, online payment 20%, a new address 20%, STOP 10%, or the customer ignores the desk user and the chat stays open 10%). It waits as long as the two waits need, writes a report to `local/demo_runs/`, and refuses a platform that has been used already (`--force` overrides). `--limit N` runs only the first N NDRs, in the same shares. The model calls are real and billed. Make the waits longer than the time it takes to chat with everyone (about 35 minutes at the default 16 chats at once, or raise `--concurrency`), or the last of the chatting customers are reminded and handed over before their turn.
+
 ### Trying the eval hooks
 
 Set `EVAL_HOOKS_ENABLED=true` in `.env`, restart the app, then:
@@ -186,7 +196,7 @@ Demo-only accounts with fake credentials.
 | Role | Username | Password |
 |------|----------|----------|
 | Customer (web chat) | Any customer phone number from the NDR data (10 digits) | None: sign-in is by phone number only, for the hackathon (SD-16) |
-| Desk (ops console) | `demo_desk`, `demo_desk2`, `demo_desk3`, `demo_desk4`, `demo_desk5` | `demo-desk-only-not-secret` (demo only) |
+| Desk (ops console) | `demo_desk`, `demo_desk2` … `demo_desk40` (forty) | `demo-desk-only-not-secret` (demo only) |
 | Ops lead (ops console) | `demo_lead` | `demo-lead-only-not-secret` (demo only) |
 
 `python -m app.cli seed-demo-users` creates these accounts, or resets their passwords, in any environment, production included, because the hackathon needs them there (SD-50). The passwords are public, so anyone with the link can sign in: remove the accounts after the hackathon.
@@ -277,3 +287,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Sonnet 5.6 | The fixes recommended by the eval report, including SD-66 to SD-78 (ACT-045) | Human asked for the fixes; AI built and tested them without calling a real model; review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | Comparing DeepSeek, Haiku and Sarvam, and the first fixes from it (ACT-046) | Human asked for the comparison and the fixes; AI compared the runs, and three subagents built the fixes without calling a real model; review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | The rerun of three models, the rate limiter fixed, prompt understand_v5 (ACT-047) | Human ran the models; AI compared them, fixed the limiter and the prompt without calling a model; review TBD |
+| 2026-12-27 | Claude Code / Sonnet 5.5 | Demo usage script and forty demo desk users (ACT-048) | Human set the split and the inputs; AI wrote and tried the script; human review TBD |

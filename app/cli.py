@@ -37,7 +37,7 @@ async def _seed_brands() -> None:
 
 
 # Demo-only logins, published in the README. The hackathon needs them in production too (SD-50).
-DESK_USERNAMES = ("demo_desk", "demo_desk2", "demo_desk3", "demo_desk4", "demo_desk5")
+DESK_USERNAMES = ("demo_desk", *(f"demo_desk{n}" for n in range(2, 41)))  # forty desk users (SD-50)
 DEMO_USERS = (
     *((username, "demo-desk-only-not-secret", "desk") for username in DESK_USERNAMES),
     ("demo_lead", "demo-lead-only-not-secret", "ops_lead"),
@@ -53,7 +53,7 @@ async def _seed_demo_users() -> None:
                 await UserRepo().upsert(tx, username, hash_password(password), role)
     finally:
         await db.close()
-    print(f"demo users: {', '.join(u[0] for u in DEMO_USERS)} (demo only)")
+    print(f"demo users: {len(DEMO_USERS)} ({len(DESK_USERNAMES)} desk, 1 ops lead) (demo only)")
 
 
 async def _purge_raw_pii(before: date, apply: bool) -> None:
