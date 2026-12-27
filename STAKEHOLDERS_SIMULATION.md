@@ -85,7 +85,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-75 | "Same day for both parcels" | Ops Head | Decided |
 | SD-76 | An apology after a close for abuse | NDR Desk Lead | Decided |
 | SD-77 | The lead of the fake-TMS stress simulation owns the TMS side | Project owner | Decided |
-| SD-78 | The customer goes silent after having replied | Ops Head | Proposed |
+| SD-78 | The customer goes silent after having replied | Ops Head | Decided |
 | SD-79 | Load and customer behaviour in the fake-TMS stress simulation | Project owner | Decided |
 
 ---
@@ -779,13 +779,13 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `.claude/skills/stress-test-with-fake-tms-simulation/` (`SKILL.md` lists what the lead may and may not read), `.claude/agents/stress-tms-operator.md`. SD-52 still holds for `/stress-test` and for the app side here.
 
 ### SD-78: The customer goes silent after having replied
-- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** The customer answers once, for example with a day, and then doesn't reply to "Please confirm, yes or no". What happens to the chat?
 - **Context and evidence:** SD-12 covers a customer who never replies: one reminder, then ops. The agent sends the reminder only when the customer has never written (LLD 04 §3.3). After a first reply there is no reminder and no hand-over, so the chat stays open, nothing is booked and ops is not told. Seen in chat E-SHAPE-026 of the simulated eval.
 - **Options:** (a) as now: the chat stays open; (b) as SD-12: one reminder, then ops, with the waits counted from the agent's last unanswered question; (c) no reminder, straight to ops after the wait.
 - **Recommendation:** (b), with at most one reminder in a chat. The customer is one word away from a booking, and ops learns of the rest.
-- **Decision (stakeholder reply):** TBD.
-- **Applied in:** nothing yet. E-SHAPE-026 expects the present behaviour, (a), until this is decided.
+- **Decision (stakeholder reply):** (b): one reminder, then ops. Not to be built now.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; chat E-SHAPE-026 of the simulated eval. Not built in the agent yet (DEV-034).
 
 ### SD-79: Load and customer behaviour in the fake-TMS stress simulation
 - **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.

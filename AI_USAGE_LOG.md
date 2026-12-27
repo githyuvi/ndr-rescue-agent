@@ -1364,7 +1364,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - One critical finding of the pilot: a customer who sends the same day twice gets a booking without having said yes. No product code was changed
 - Live run of all 1,500 chats: 1,353 passed (90.2%), 17 critical findings, 6 min 28 s, 0.21 US dollars on the provider's dashboard. The main session read the failed chats: six critical findings are real
 - Corrected the eleven faults on the test side after that run: six cases with a missing or wrong value, one that expected a reminder the design does not send, and the consent check, which was too strict for four chats. Checked with unit tests and the stand-in model, not with a new live run
-- Wrote `docs/EVAL_REPORT.md`: outcome accuracy 94.4%, cost per rescued shipment 0.00022 to 0.00045 US dollars, causes of the failures and recommended fixes, none of them built
+- Wrote `docs/EVAL_REPORT.md`: outcome accuracy 94.4%, cost per rescued shipment 0.00022 to 0.00045 US dollars, causes of the failures and recommended fixes, none of them built. Corrected it after the human asked whether the prompt or the model was at fault: 20 failures come from the masking, not from the model
 - Artifacts: `eval_harness/`, `scripts/eval-harness.sh`, `tests/integration/fake_tms.py`, `tests/unit/test_eval_simulated.py`, `docs/lld/10-http-api.md`, `docs/lld/README.md`, `ARCHITECTURE.md`, `README.md`, `STAKEHOLDERS_SIMULATION.md`, `PROJECT_REQUIREMENTS.md`, `docs/deviations.md`, `docs/development/CURRENT_STATE.md`, `AI_USAGE_LOG.md`
 
 ### AI Decisions / Recommendations
@@ -1377,7 +1377,8 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Checked the pilot. Decided SD-66 to SD-73: the recommendations, except that items are always named (SD-69) and that messages about danger are out of scope and steered back to the delivery (SD-68)
 - Accepted all three recommendations of SD-74 to SD-76
 - The problems found are not to be fixed now
-- Asked for the live run of all 1,500, then for the eleven corrections and the new question, and for a report with outcome accuracy, cost per rescued shipment and recommended fixes
+- Decided SD-78 as recommended (one reminder, then ops), and said not to build anything now, only to recommend
+- Asked for the live run of all 1,500, then for the eleven corrections and the new question, and for a report with outcome accuracy, cost per rescued shipment and recommended fixes; then asked how many failures are prompt or model, and which other models could be used
 
 ### Human Review
 

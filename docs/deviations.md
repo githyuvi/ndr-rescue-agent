@@ -39,7 +39,7 @@ Differences found between the documents and the code: `PRD → Architecture → 
 | DEV-031 | Per-model modules and USD cost | 13 | Approved by the project owner with the phase 13 plan (2026-12-24) |
 | DEV-032 | Graders' keys stored encrypted | — | Approved by the project owner (2026-12-25) |
 | DEV-033 | Ingestion design replaced before the code | 14 | Approved by the project owner with phase 14 (2026-12-27) |
-| DEV-034 | SD-66 to SD-76 decided but not built | after 14 | Proposed |
+| DEV-034 | SD-66 to SD-76 and SD-78 decided but not built | after 14 | Proposed |
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
@@ -419,12 +419,12 @@ Differences found between the documents and the code: `PRD → Architecture → 
 - **Status:** Approved by the project owner with phase 14 (2026-12-27). Closed: the code follows the design.
 - **Resolved in:** phase 14.
 
-### DEV-034: SD-66 to SD-76 decided but not built
-- **Reference:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; SD-66 to SD-68 and SD-70 to SD-76.
-- **Required:** the rules for somebody else who answers, a customer who has died, messages about danger, two fixes in one message, a request for another language, a rider's fault that a new day solves, a parcel that has already come, a fixable code with a lost or damaged parcel in the remark, one day for two parcels, and an apology after a close for abuse.
-- **Actual:** the agent has no rule for them. ARCHITECTURE.md and the LLD describe the agent as it is. SD-69 (items are always named) is already so.
-- **Reason:** the project owner decided them after the pilot of the simulated eval, and asked for test cases only, with no change to the agent.
+### DEV-034: SD-66 to SD-76 and SD-78 decided but not built
+- **Reference:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; SD-66 to SD-68, SD-70 to SD-76 and SD-78.
+- **Required:** the rules for somebody else who answers, a customer who has died, messages about danger, two fixes in one message, a request for another language, a rider's fault that a new day solves, a parcel that has already come, a fixable code with a lost or damaged parcel in the remark, one day for two parcels, an apology after a close for abuse, and a reminder and hand-over when a customer goes silent after having replied.
+- **Actual:** the agent has no rule for them. ARCHITECTURE.md and the LLD describe the agent as it is. The reminder goes only to a customer who has never written (LLD 04 §3.3). SD-69 (items are always named) is already so.
+- **Reason:** the project owner decided them after the pilot of the simulated eval, and asked for test cases only, with no change to the agent. After the full run the project owner decided SD-78 and said again not to build anything now (2026-12-27).
 - **Alternatives:** build them in the same change.
-- **Impact:** the simulated eval's `decided-*` chats and N-GIBBERISH-073 fail where the agent doesn't follow these rules yet.
+- **Impact:** the simulated eval's `decided-*` chats, N-GIBBERISH-073 and E-SHAPE-026 fail where the agent doesn't follow these rules yet.
 - **Status:** Proposed.
 - **Resolved in:** open.
