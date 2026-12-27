@@ -20,8 +20,10 @@ from app.llm.usage.base import UsageReader
 class ModelSpec:
     """Every feature a model needs. No field has a default: a model cannot be half integrated."""
 
-    id: str
+    id: str  # what LLM_MODEL names
+    api_model: str  # what the provider is asked for; several ids may share one, with other settings
     provider: str
+    key_setting: str  # the field of Settings that holds this provider's key
     completion: Completion
     usage: UsageReader
     errors: ErrorMap
@@ -57,7 +59,12 @@ class LlmClient:
         started = monotonic()
         try:
             response = await spec.completion.send(
-                self._client, model=spec.id, system=system, user=user, schema=schema, timeout_s=timeout_s
+                self._client,
+                model=spec.api_model,
+                system=system,
+                user=user,
+                schema=schema,
+                timeout_s=timeout_s,
             )
         except Exception as exc:
             kind = spec.errors.from_exception(exc)
@@ -77,6 +84,7 @@ class LlmClient:
             cache_read_tokens=usage.cache_read_tokens,
             latency_ms=int((monotonic() - started) * 1000),
             request_id=spec.completion.request_id(response),
+            cache_write_tokens=usage.cache_write_tokens,
         )
         if problem := spec.errors.from_response(response, text):
             raise ProviderError(problem, usage=result)

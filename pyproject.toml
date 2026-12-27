@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "NDR Rescue Agent: recovers failed deliveries through a customer chat and an ops console."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "anthropic>=2.25.0",
     "argon2-cffi>=25.1.0",
     "asyncpg",
     "cryptography",

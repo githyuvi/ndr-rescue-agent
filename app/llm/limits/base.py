@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Limits:
-    concurrency: int  # requests in flight, per account
+    concurrency: int | None  # requests in flight, per account; None: not published
     context_tokens: int
-    max_output_tokens: int
+    max_output_tokens: int | None
     source: str
     checked: str  # date

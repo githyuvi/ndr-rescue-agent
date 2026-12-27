@@ -1,6 +1,6 @@
 """Real-API smoke test of the LLM gateway: synthetic, masked messages. Run scripts/smoke-llm.sh.
 
-It costs money (a few dozen calls), needs LLM_API_KEY, and is never run by the test suites. Nothing
+It costs money (a few dozen calls), needs the model's key, and is never run by the test suites. Nothing
 is stored: the database and recorder are stand-ins that only collect the token counts. It prints the
 synthetic input and the validated output, never a setting's value.
 """

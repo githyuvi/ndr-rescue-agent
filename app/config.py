@@ -74,7 +74,10 @@ class Settings(BaseSettings):
     rate_ceiling_p2: Ceiling = 12
     rate_ceiling_p3: Ceiling = 8
 
-    llm_api_key: SecretStr | None = None
+    llm_api_key: SecretStr | None = None  # DeepSeek's
+    anthropic_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
+    sarvam_api_key: SecretStr | None = None
     llm_model: str = "deepseek-flash"
 
     eval_hooks_enabled: bool = False
