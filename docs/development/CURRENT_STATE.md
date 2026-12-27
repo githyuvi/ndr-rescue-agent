@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-27. **Phase:** 00–13 built and merged to `main`; 14 built on a branch, not merged. **Next:** review and merge phase 14.
+**Updated:** 2026-12-27. **Phase:** 00–14 built and merged to `main`. **Next:** deploy phase 14.
 
 ## Done
 | Phase | Delivered |
@@ -39,4 +39,4 @@ The dev database holds the open sandbox NDRs (2,024 after the phase 14 live chec
 - Dev and production are shut down (project owner, 2026-12-27). Bring them back with the phase 14 code only: after migration `0008` an earlier version cannot run (`DEPLOYMENT.md` §3).
 
 ## Next action
-Review and merge phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)), then deploy it.
+Deploy phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)) to dev, then production, when the project owner asks for it.
