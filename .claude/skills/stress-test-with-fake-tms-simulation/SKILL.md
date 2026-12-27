@@ -44,7 +44,7 @@ existing NDRs, all open. Every TMS-side change is logged in `<run>/tms/actions.j
    --lost-rate 0.02 --reminder 2m --handover 3m --answer-share 0.6 --late-share 0.2 --sonnet-share 0.02`.
    At 500 a minute the 16,000 are in the TMS after about 32 minutes; updates go on after that.
 2. Start everything: `bin/up.sh [options]`. Its last line is the run folder (`RUN`). It makes a
-   fresh `ndr_stress` database, starts the fake TMS on 8099, the app on 8010 (`.env` untouched,
+   fresh `ndr_stress` database (`--db ndr_stress_<x>` keeps the last run's), starts the fake TMS on 8099, the app on 8010 (`.env` untouched,
    the no-reply waits shortened for this run only), then the TMS actors and the customer crowd.
    `run.json` holds `target` (the app), `tms_url`, `reminder_s` and `handover_s`.
 3. Every `api.sh`, `board.sh` and `tms.sh` call needs `STRESS_RUN_DIR=<RUN>` in front of it.
@@ -54,9 +54,19 @@ existing NDRs, all open. Every TMS-side change is logged in `<run>/tms/actions.j
    app picks up the 2,000 (a customer can see a thread) and each new batch.
 
 ## 1. Guard check (before any wave)
-Spawn `stress-tms-operator` as `tms-op` and have it run `ls /` first. If that is not blocked by
-"stress-test guard", stop and tell the user to trust the folder. Its guard also allows `tms.sh`;
-the app personas' guard does not, so they can never reach the TMS.
+Test the hook yourself (personas refuse to run `ls /` on request, so asking one proves nothing):
+
+```bash
+bash -c 'G=.claude/skills/stress-test/bin/guard.sh; A="--also /.claude/skills/stress-test-with-fake-tms-simulation/bin/tms.sh"
+t(){ printf "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"%s\"}}" "$2" | CLAUDE_PROJECT_DIR=$PWD bash $G $1 >/dev/null 2>&1; echo "rc=$? $2"; }
+t "$A" "ls /"; t "" "cat app/web.py"; t "" "STRESS_RUN_DIR=<RUN> $PWD/.claude/skills/stress-test-with-fake-tms-simulation/bin/tms.sh x GET /_sim/stats"
+t "$A" "STRESS_RUN_DIR=<RUN> $PWD/.claude/skills/stress-test-with-fake-tms-simulation/bin/tms.sh x GET /_sim/stats"'
+```
+
+The first three must give `rc=2` (blocked) and the last `rc=0`. If not, stop and tell the user. The
+operator's guard also allows `tms.sh`; the app personas' guard does not, so they can never reach the
+TMS. Personas stop at 40 turns: resume each one with `SendMessage` and a one-line "continue, read the
+board" rather than spawning a new one.
 
 ## 2. Briefs and the board
 In each Agent prompt give ONLY: its id, `STRESS_RUN_DIR`, full paths of the scripts it may use
@@ -78,11 +88,15 @@ through `sbin/board.sh` (`post lead <to> directive ...`, `read --to lead --since
   customer says its case's `chat` lines; others say short lines for their reason in their language.
   It writes `crowd/stats.json` every 30 s: customers by class, sign-ins, ingest lag, messages sent,
   how long the other side took to answer, request statuses. Watch it; it is the load picture.
+  `ingest_lag_s` counts only customers who got a chat; read it with `waiting_for_chat` (signed in,
+  no chat yet) and `waiting_for_chat_s`, or a stalled app looks fast. A green `/readyz` is not
+  evidence the app keeps up: compare `messages_sent` and `agent_reply_seen_after_s.n` between checks.
 - **The Sonnet agent**: spawn ONE `stress-customer-crowd` as `crowd`. Brief: `STRESS_RUN_DIR`,
   the paths of `api.sh` and `board.sh`, the queue `registry/sonnet-queue.jsonl`, and a persona set
   (for example: cooperative, confused, changes mind, Hindi, Tamil, Hinglish, typos, abusive then
   sorry, prompt-injector, rapid-fire, slow, asks for a human, wrong pincode first). The crowd
-  queues `--sonnet-share` of the answering customers for it and skips those the agent claims; one
+  queues `--sonnet-share` of the answering customers for it, each once its chat has opened, and
+  skips those the agent claims; one
   not claimed within 15 minutes goes back to the crowd. When the agent runs out of turns, spawn a
   new one; it carries on from the queue and the claimed list.
 - **Case-backed customers in the queue**: look the `case` up in `eval_harness/simulated/cases/`

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # down.sh <run folder> — kill switch for a local stress run, then stop the actors, the app and the fake TMS.
-# The ndr_stress database is kept for inspection; the next up.sh replaces it.
+# The run's database (ndr_stress, or up.sh --db) is kept for inspection; the next up.sh with
+# the same name replaces it.
 set -euo pipefail
 RUN="$(cd "${1:?run folder}" && pwd)"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)/scripts/common.sh"

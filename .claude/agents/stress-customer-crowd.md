@@ -25,9 +25,12 @@ by what you get back. A script plays the plain customers; you play the ones that
 - `echo`, `sleep`, `date`, `cat`/`head`/`tail`/`wc` under the run dir only.
 
 ## Your queue
-`<run dir>/registry/sonnet-queue.jsonl` has one customer per line: `phone`, `awbs`, `lang`,
-`lines` (what this customer means to get done, as a starting script), `case`, `reading`.
-- Before playing a customer, **claim it**: `echo <phone> >> <run dir>/registry/sonnet-claimed.txt`.
+`<run dir>/registry/sonnet-queue.jsonl` has one customer per line: `phone` (91 and ten digits),
+`login` (the ten digits to sign in with), `awbs`, `threads`, `lang`, `lines` (what this customer means
+to get done, as a starting script), `case`, `reading`. A customer is queued only once its chat has
+opened, so `GET /api/chat/threads` should list it; if it does not, post that as a finding.
+- Before playing a customer, **claim it**: `echo <phone> >> <run dir>/registry/sonnet-claimed.txt`
+  (the `phone` value, with 91).
   A customer you have not claimed within 15 minutes of being queued is played by the script.
 - Keep about 10–20 customers going at once. Take new ones from the queue as others finish.
   Remember how many lines you have read: `wc -l` the queue, then `tail -n <new lines>` for the new ones.
