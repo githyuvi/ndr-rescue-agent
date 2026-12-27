@@ -17,6 +17,7 @@ class ThreadRow(BaseModel):
     brand: str
     item: str
     open: bool
+    mode: str = "agent"  # "human" while a desk user has the conversation
     last_text: str | None
     last_at: datetime | None
     unread: int
@@ -27,7 +28,8 @@ class ChatRepo:
         """Newest first. A conversation with nothing visible yet is listed too, unless it ended or went to
         the desk before we wrote (SD-60): an empty thread would look as if an answer were coming."""
         records = await tx.fetch(
-            "SELECT c.id, n.brand, coalesce(n.items->0->>'name', '') AS item, c.state <> 'CLOSED' AS open, "
+            "SELECT c.id, n.brand, coalesce(n.items->0->>'name', '') AS item, "
+            "(c.state <> 'CLOSED' OR c.mode = 'human') AS open, c.mode, "
             "last.text AS last_text, last.created_at AS last_at, "
             "(SELECT count(*) FROM message u WHERE u.conversation_id = c.id AND u.direction = 'out' "
             "AND u.delivery IN ('sent','delivered')) AS unread "
