@@ -56,7 +56,7 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 **Client rules (from the kick-off call).**
 - **"I never ordered this"**: if the customer insists, mark RTO. Don't argue. Confirm the cancellation with the customer before writing RTO (SD-04).
 - **Refused at door**: don't go straight to RTO. Ask why and give options; the last option is "Should we cancel the order?" (SD-04).
-- **Abuse**: end politely, offer an ops contact, no write-back. After a booking, or while one is being made, abuse is only flagged for the desk and the booking stands (SD-42).
+- **Abuse**: end politely, offer an ops contact, no write-back. If the customer then writes about the delivery, for example with an apology and a day, carry on (SD-76). After a booking, or while one is being made, abuse is only flagged for the desk and the booking stands (SD-42).
 - **"Don't message me, call me"**: hand over to the desk. It is not an opt-out (SD-34).
 - **After a re-attempt is booked**: the slot can't be changed (SD-13). The agent still makes a switch to prepaid; every other request goes to ops (SD-54).
 - **RTO by the desk**: not while a re-attempt is still being written; allowed once it is booked. If an RTO from the TMS side overrides a re-attempt the customer asked for, the customer gets one message with the ops contact (SD-53).
@@ -65,6 +65,8 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 - **Unfamiliar reason**: the TMS can send a reason code we don't know. If the code and the courier remark mean the same as a known reason, take that path; if the code is gibberish, use the remark only (SD-58). If neither helps, tell the customer the order is undelivered, show the AWB, items, address (no house number until they confirm the order) and payment mode, ask whether this is their order, and work out what they want (SD-59). If it is not their order, ask whether the number is wrong or they never ordered. If they ask why it was not delivered, say we have no clear reason, never invent one, and offer to reschedule (SD-62).
 - **Somebody else answers** and says so (a child, a watchman, a relative): they may only book a new delivery day. An address change, a prepaid switch or a cancellation goes to ops (SD-66).
 - **The customer has died**: one short, kind message, then ops. Nothing is written (SD-67).
+- **Lost, damaged or stolen in the courier remark**: always straight to ops, even when the code names a reason the customer could fix (SD-74).
+- **One day for two parcels**: book this parcel, and say that the other one has its own chat (SD-75).
 - **Two fixes in one message**: a new day and online payment are both made, one after the other, each with its own yes. With a day and an address, the address is changed and the customer is told that the day can't be chosen (SD-70).
 - **A request for another language**: if it is one of our four, ask the question again in it (SD-71).
 - **"I already got it"**: thank them, write nothing, and hand over to ops (SD-73).
@@ -151,7 +153,7 @@ In scope is what the agent can handle itself. Everything else goes to ops.
 
 | Out of scope: goes to ops | Decision |
 |---|---|
-| A reason the customer can't fix, such as a damaged or lost parcel, bad weather or a vehicle breakdown. The agent does not message the customer, and the chat stays with ops | SD-60, SD-63, SD-64 |
+| A reason the customer can't fix, such as a damaged or lost parcel, bad weather or a vehicle breakdown. The agent does not message the customer, and the chat stays with ops | SD-60, SD-63, SD-64, SD-74 |
 | The phone number belongs to someone else. Nothing is written to the TMS, and the chat stays with ops | SD-62, SD-63 |
 | Somebody else than the customer wants to change the address, pay online or cancel | SD-66 |
 | The customer has died, or says that the parcel has already come | SD-67, SD-73 |

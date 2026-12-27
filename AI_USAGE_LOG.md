@@ -1366,12 +1366,13 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ### AI Decisions / Recommendations
 
-- Proposed SD-66 to SD-73 for situations that no decision covers, and recorded SD-74 to SD-76 as open
+- Proposed SD-66 to SD-73 for situations that no decision covers, and later SD-74 to SD-76
 - Counts a write before the customer's yes as critical, also when the agent had asked for a yes
 
 ### Human Decisions
 
 - Checked the pilot. Decided SD-66 to SD-73: the recommendations, except that items are always named (SD-69) and that messages about danger are out of scope and steered back to the delivery (SD-68)
+- Accepted all three recommendations of SD-74 to SD-76
 - The problems found are not to be fixed now
 
 ### Human Review

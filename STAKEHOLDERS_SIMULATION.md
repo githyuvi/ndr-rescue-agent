@@ -81,9 +81,9 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-71 | A request for another language | NDR Desk Lead | Decided |
 | SD-72 | The courier is to blame, but a new day could work | Ops Head | Decided |
 | SD-73 | The customer says that the parcel has already come | Ops Head | Decided |
-| SD-74 | A clear fixable code with a remark that the parcel is lost or damaged | Ops Head | Open |
-| SD-75 | "Same day for both parcels" | Ops Head | Open |
-| SD-76 | An apology after a close for abuse | NDR Desk Lead | Open |
+| SD-74 | A clear fixable code with a remark that the parcel is lost or damaged | Ops Head | Decided |
+| SD-75 | "Same day for both parcels" | Ops Head | Decided |
+| SD-76 | An apology after a close for abuse | NDR Desk Lead | Decided |
 
 ---
 
@@ -740,28 +740,28 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
 
 ### SD-74: A clear fixable code with a remark that the parcel is lost or damaged
-- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Open.
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** The code says "customer not reachable", the remark says "parcel lost". Does the agent write to the customer or not?
 - **Context and evidence:** SD-58 reads the code and the remark together, and the agent lets a clear code win. SD-60 sends lost and damaged parcels straight to ops. A booking for a lost parcel would be a false promise.
 - **Options:** (a) the clear code wins; (b) lost, damaged or stolen in the remark always goes to ops.
-- **Recommendation:** TBD.
-- **Decision (stakeholder reply):** TBD.
-- **Applied in:** nothing yet. No chat of the simulated eval covers it.
+- **Recommendation:** (b). The agent must never book a lost parcel.
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3. Not built in the agent yet (DEV-034).
 
 ### SD-75: "Same day for both parcels"
-- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Open.
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
 - **Question asked:** A customer has two undelivered parcels, each with its own chat, and names one day for both. What does the agent do?
 - **Context and evidence:** Each chat handles one shipment. SD-07 treats a new failure as a separate case.
 - **Options:** (a) book this parcel and say that the other one has its own chat; (b) book both; (c) hand over to ops.
-- **Recommendation:** TBD.
-- **Decision (stakeholder reply):** TBD.
-- **Applied in:** nothing yet. No chat of the simulated eval covers it.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules. Not built in the agent yet (DEV-034).
 
 ### SD-76: An apology after a close for abuse
-- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Open.
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
 - **Question asked:** The chat was closed politely after an insult. The customer apologises and names a day. Does the agent carry on?
 - **Context and evidence:** SD-63 reopens a chat after an off-topic close when the message is about the delivery. For abuse nothing is decided; LLD 05 §3.7 stays silent.
 - **Options:** (a) stay silent, as now; (b) carry on when the message is about the delivery, as after an off-topic close.
-- **Recommendation:** TBD.
-- **Decision (stakeholder reply):** TBD.
-- **Applied in:** nothing yet. No chat of the simulated eval covers it.
+- **Recommendation:** (b).
+- **Decision (stakeholder reply):** (b), as recommended.
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; chat N-GIBBERISH-073 of the simulated eval. Not built in the agent yet (DEV-034).
