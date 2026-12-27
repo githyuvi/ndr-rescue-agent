@@ -38,7 +38,8 @@ class Budget:
         self.name, self.model, self.spec = inner.name, inner.model, inner.spec
         self._inner, self._left, self._reuse = inner, max_calls, reuse
         self._answers: dict[tuple[str, str], object] = {}
-        self.paid = 0
+        self.paid = 0  # calls the provider answered (billed or not usable)
+        self.refused = 0  # calls the provider turned away: they do not use up the cap
 
     async def complete_json(self, *, system: str, user: str, schema: dict, timeout_s: float):
         key = (system, user)
@@ -46,9 +47,22 @@ class Budget:
             return self._answers[key]
         if self._left <= 0:
             raise ProviderError("misconfigured")
+        try:
+            answer = await self._inner.complete_json(
+                system=system, user=user, schema=schema, timeout_s=timeout_s
+            )
+        except ProviderError as exc:
+            if exc.usage is not None:  # answered, so billed
+                self._left -= 1
+                self.paid += 1
+            else:
+                self.refused += 1
+            raise
+        except BaseException:  # cancelled by the call's timeout, or ours
+            self.refused += 1
+            raise
         self._left -= 1
         self.paid += 1
-        answer = await self._inner.complete_json(system=system, user=user, schema=schema, timeout_s=timeout_s)
         if self._reuse:
             self._answers[key] = answer
         return answer
@@ -217,6 +231,7 @@ def main() -> None:
         "model": f"{provider.name}/{provider.model}",
         "start_monday": monday.isoformat(),
         "paid_calls": provider.paid,
+        "refused_calls": provider.refused,
     } | result
     kind = f"live-{provider.model}" if args.live else "stand-in"
     path = args.out / f"simulated-{args.what}-{kind}.json"

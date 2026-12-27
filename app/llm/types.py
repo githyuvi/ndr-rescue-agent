@@ -51,7 +51,14 @@ class ProviderError(Exception):
     ``usage`` is set when the provider answered, and therefore billed, but the answer is unusable.
     """
 
-    def __init__(self, kind: ProviderErrorKind, *, usage: ProviderResult | None = None) -> None:
+    def __init__(
+        self,
+        kind: ProviderErrorKind,
+        *,
+        usage: ProviderResult | None = None,
+        retry_after_s: float | None = None,
+    ) -> None:
         super().__init__(kind)
         self.kind: ProviderErrorKind = kind
         self.usage = usage
+        self.retry_after_s = retry_after_s  # from a 429's Retry-After header, in seconds

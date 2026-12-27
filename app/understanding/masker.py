@@ -81,7 +81,7 @@ _PLAIN_WORDS = frozenset(
 )
 
 # Names that are also words for a day or a time. Alone they stay readable: "kal" is mostly tomorrow.
-_DAY_WORDS = frozenset(
+DAY_WORDS = frozenset(
     "kal aaj parso subah shaam dopahar morning evening afternoon night today tomorrow sunday monday "
     "tuesday wednesday thursday friday saturday कल आज सुबह शाम நாளை இன்று காலை மாலை".split()
 )
@@ -188,10 +188,10 @@ class Masker:
         if len(names) > 1:
             replace(_loose(" ".join(names)), "[customer name]")
         for name in names:
-            if len(name) >= 3 and name.casefold() not in _DAY_WORDS:
+            if len(name) >= 3 and name.casefold() not in DAY_WORDS:
                 replace(_loose(name), "[customer name]")
         for word in re.findall(rf"[{_WORD}]+", current):
-            if word.casefold() not in _DAY_WORDS and any(sounds_like(word, n) for n in names):
+            if word.casefold() not in DAY_WORDS and any(sounds_like(word, n) for n in names):
                 replace(_loose(word), "[customer name]")
         for pattern in (*_INTRODUCTIONS, _HERE):
             for match in reversed(list(pattern.finditer(current))):

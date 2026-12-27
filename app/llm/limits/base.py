@@ -1,4 +1,4 @@
-"""A model's published limits. Declared for reference and capacity planning; nothing enforces them yet."""
+"""A model's limits. Only ``requests_per_minute`` is enforced (``app/llm/rate_limit.py``)."""
 
 from dataclasses import dataclass
 
@@ -10,3 +10,4 @@ class Limits:
     max_output_tokens: int | None
     source: str
     checked: str  # date
+    requests_per_minute: int | None = None  # None: no limit known, none enforced

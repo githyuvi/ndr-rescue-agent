@@ -1496,3 +1496,38 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** Yes, by the project owner
 - **Approval:** Approved to commit and open a pull request
+
+## ACT-046: Comparing models, and the first fixes from that comparison
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.5 (lead), Sonnet 5.5 (three subagents)
+
+### Human Request
+
+- Compare the live runs of DeepSeek Flash, Claude Haiku 5.5 and Sarvam: cost, chats both models pass or fail, chats only one passes, the root causes of failures, and whether a prompt for each model would help. Put the findings in `docs/EVAL_REPORT.md`
+- Then, with Sonnet subagents: narrow the prompt rules that misfire, fix the harness privacy guard and the address parser, and add a rate limiter (Sarvam allows 60 requests a minute). Update the docs, commit and open a pull request. The owner reruns the three models
+
+### AI Execution
+
+- Read every failed chat of both runs and gave each a cause (section 8 of the eval report)
+- Found that the Sarvam run is not a score: almost every call was refused by its rate limit, and the refused calls used up the call budget
+- Three subagents built: prompt `understand_v4` (narrower SD-70, SD-66 and charges rules), a name guard in the harness that lets day and time words through, "No" and "Post Box No" kept in line 1 and lead-ins with a colon dropped, and a requests-a-minute limiter with a wait on Retry-After and a call budget that counts only answered calls
+- Checked with the unit and integration tests and the free stand-in. No real model was called
+- Artifacts: `docs/EVAL_REPORT.md`, `app/llm/`, `app/domain/address.py`, `app/understanding/masker.py`, `eval_harness/`, `docs/lld/06`, `07`, `10`, tests
+
+### AI Decisions / Recommendations
+
+- Tune DeepSeek first: it is more accurate, cheaper per rescue and faster
+- Fix the shared prompt before writing a prompt for each model, then add only a short section for each model, checked on a held-out half of the chats
+- The limiter uses real time, not the harness's virtual clock, because the provider counts real minutes
+
+### Human Decisions
+
+- Chose the fixes to build and that the owner reruns the models
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+

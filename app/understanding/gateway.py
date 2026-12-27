@@ -135,19 +135,25 @@ class LlmGateway:
         for attempt in range(1, retry.attempts + 1):
             if not deadline.fits(retry.min_budget_s):
                 return GatewayError(kind="deadline")
-            result, error, answer = await self._attempt(task, user, deadline.cap(retry.call_timeout_s))
+            result, error, answer, wait_s = await self._attempt(
+                task, user, deadline.cap(retry.call_timeout_s)
+            )
             await self._record(task, conversation, attempt, result, error, answer)
             if answer is not None:
                 return answer
             failure = _GATEWAY_KIND.get(error, "invalid_output")
             if not retry.should_retry(error):
                 break
+            if wait_s and attempt < retry.attempts and deadline.fits(wait_s + retry.min_budget_s):
+                # A 429 that says when to come back. Real time: the provider counts real seconds.
+                # When the wait does not fit the deadline, the retry is immediate, as for any error.
+                await asyncio.sleep(wait_s)
         return GatewayError(kind=failure)
 
     async def _attempt[T](
         self, task: _Task[T], user: str, timeout_s: float
-    ) -> tuple[ProviderResult | None, str | None, T | None]:
-        """(what was billed, error code, the validated answer)."""
+    ) -> tuple[ProviderResult | None, str | None, T | None, float | None]:
+        """(what was billed, error code, the validated answer, seconds the provider asked us to wait)."""
         try:
             # The SDK timeouts apply per read; this one bounds the whole call.
             async with asyncio.timeout(timeout_s):
@@ -155,13 +161,13 @@ class LlmGateway:
                     system=task.prompt.system, user=user, schema=task.schema, timeout_s=timeout_s
                 )
         except TimeoutError:
-            return None, "timeout", None
+            return None, "timeout", None, None
         except ProviderError as exc:
-            return exc.usage, exc.kind, None
+            return exc.usage, exc.kind, None, exc.retry_after_s
         try:
-            return result, None, task.read(json.loads(result.text))
+            return result, None, task.read(json.loads(result.text)), None
         except (ValueError, RecursionError):  # the message could quote the output: it is not logged
-            return result, "invalid_output", None
+            return result, "invalid_output", None, None
 
     async def _record[T](
         self,
@@ -219,9 +225,7 @@ class LlmGateway:
                 details["code"] = error
             await self._recorder.timeline(tx, type=TimelineType.LLM_CALL, details=details, **timeline)
             if answer is not None:
-                await self._recorder.timeline(
-                    tx, type=task.event, details=task.details(answer), **timeline
-                )
+                await self._recorder.timeline(tx, type=task.event, details=task.details(answer), **timeline)
                 await self._recorder.clear_alert(tx, AlertKind.LLM_MISCONFIGURED)
             elif error == "misconfigured":
                 await self._recorder.raise_alert(tx, AlertKind.LLM_MISCONFIGURED, {"provider": provider})

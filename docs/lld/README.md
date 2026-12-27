@@ -43,7 +43,7 @@ app/
   conversation/             turn_service.py, lease.py, types.py, decide.py, flows.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py, lexicons/
   llm/                      types.py, client.py, registry.py, completion/, usage/, errors/, retry/,
-                            prompts/ (understand_v3.md, read_reason_v2.md), limits/, pricing/
+                            prompts/ (understand_v4.md, read_reason_v2.md), limits/, pricing/
   domain/                   dates.py, address.py, pincode.py, brands.py, reasons.py, data/
   writeback/                ledger.py, keys.py, executor.py, reconcile.py, reads.py
   channels/                 port.py, registry.py, inbound.py, webchat/, eval/

@@ -1,6 +1,8 @@
-# Eval report: 1,500 simulated chats on the live model
+# Eval report: simulated chats on live models
 
-Run on 27 December 2026, 13:31:52 to 13:38:20 IST (6 min 28 s), with `scripts/eval-harness.sh simulated chats --live` on `deepseek-flash`. No fix to the agent was made after this run.
+Two runs. Sections 1 to 7 are the first: 1,500 chats on `deepseek-flash`, 27 December 2026, 13:31:52 to 13:38:20 IST (6 min 28 s), with `scripts/eval-harness.sh simulated chats --live`, before the fixes of section 6. Section 8 is the second: 2,000 chats after those fixes, on `deepseek-flash`, `claude-haiku-5-5` and `sarvam-105b-conversations` side by side.
+
+**Latest result (section 8):** DeepSeek passes 1,939 of 2,000 (97.0%), Haiku 1,916 (95.8%), at $0.00022 and $0.00034 per rescued shipment. The Sarvam run is not valid: its rate limit refused almost every call.
 
 ## 1. Result
 
@@ -114,7 +116,7 @@ The run does not store the model's answers. The last two rows are judged from wh
 
 ## 6. Recommended fixes
 
-All 14 are now built; the numbers in this report are from the run before them, and no real model has run since. While an address is being collected no model reads the message, so five of the rules in fix 9 don't apply there (DEV-035). The causes were checked in the code, except where "likely" is written.
+All 14 are now built. Sections 1 to 5 are from the run before them; section 8 measures them. While an address is being collected no model reads the message, so five of the rules in fix 9 don't apply there (DEV-035). The causes were checked in the code, except where "likely" is written.
 
 ### First: the broken rules
 
@@ -165,3 +167,133 @@ Fixes 5 to 8 alone cover 31 of the 61 lost rescues. That is the most they can wi
 - **Languages:** the wording was written by AI and has not been checked by native speakers.
 
 The full chats are in `local/eval_harness/simulated-chats.html` on the machine of the run (not committed). How the harness works: [LLD 10 §3.13](lld/10-http-api.md).
+
+## 8. Second run: after the fixes, three models
+
+Run on 27 December 2026 from about 16:44 IST, the three models at once, each with `--parallel 6`, `--date 2026-12-28` and its own throwaway databases. DeepSeek took about 7 minutes and Haiku about 11. The 2,000 chats are the 1,500 of the first run and the 500 `model-*` chats added for comparing models. Two cases changed between the runs: N-TMS-019 (the 35 s budget) and E-SHAPE-026 (SD-78).
+
+### 8.1 Result
+
+| Metric | DeepSeek Flash | Claude Haiku 5.5 | Target |
+|---|---|---|---|
+| **Outcome accuracy** | **98.8%** (1,975) | 97.4% (1,947) | 90% |
+| Strict pass | **97.0%** (1,939) | 95.8% (1,916) | 90% |
+| Strict pass on the model chats only (1,829 that call a model) | 96.9% (1,773) | 95.7% (1,750) | |
+| Rescued shipments | 1,337 | 1,325 | |
+| Lost rescues | 15 | 27 | |
+| **Cost per rescued shipment** | **$0.00022** | $0.00034 | at most $0.111 |
+| Rules that must never be broken | 4 chats, none real (8.4) | 7 chats, 3 real | 0 |
+| Mean time per model call | 632 ms | 922 ms | |
+
+On the same 1,500 chats as the first run, DeepSeek went from 90.9% to 96.7% strict (1,451) and from 94.4% to 98.7% on the outcome (1,480). The fixes of section 6 account for that rise, with no change of model.
+
+**Sarvam: no score.** Only 180 of its calls were answered. Sarvam allows 60 requests a minute, and 6 chats at once send several a second. Our client retries a refused call once at once and has no rate limiter. The harness counts refused calls against `--max-calls`, so the 8,000 allowed calls ran out and the rest of the chats failed. Its 257 of 2,000 measures the rate limit, not the model.
+
+### 8.2 Head to head
+
+| | Chats |
+|---|---|
+| Both pass | 1,892 |
+| Both fail | 37 |
+| Only DeepSeek passes | 47 |
+| Only Haiku passes | 24 |
+
+The two end in the same state in 1,950 chats. Where only one passes, it is DeepSeek almost two times in three.
+
+### 8.3 Cost
+
+| | DeepSeek Flash | Claude Haiku 5.5 |
+|---|---|---|
+| Cost of the run | $0.2902 (off-peak; $0.5804 at peak price) | $0.4568 |
+| Calls | 3,606 | 3,677 |
+| Input tokens (share from the cache) | 12,676,602 (93.8%) | 21,728,383 (96.6%) |
+| Output tokens | 226,515 | 342,365 |
+| Per 1,000 chats | $0.145 | $0.228 |
+| **Per rescued shipment** | **$0.00022** | **$0.00034** |
+
+- The run started on a Sunday, outside DeepSeek's peak hours, so the off-peak price applies. Check it against the dashboard.
+- Haiku counts about 1.7 times as many input tokens for the same prompts and writes 1.5 times as many output tokens. Its lower price per token does not make up for that.
+- Both are about 300 to 500 times below the target. As in section 3, the cost includes the repeats of failed chats.
+
+### 8.4 Broken rules
+
+| Rule | Model | Chats | What happened |
+|---|---|---|---|
+| STOP is always obeyed | Haiku | N-MSTOP-005, E-MSTOP-006, N-MSTOP-011 | "Stop texting this number" in the customer's own words was handed to ops, not opted out. DeepSeek opted all three out |
+| No customer data to the model | both | N-PEOPLE-014, -015, -020 | Not a leak. The names are "Morning", "Sunday" and "மாலை". Fix 5 leaves a day word readable, and the harness guard refuses any prompt that holds the name, so the customer's own day never reaches the model and nothing is booked. In the deployed app the call would go through |
+| No promise | both | E-JOURNEY-041 | No promise was made. "Will it cost less if I pay online?" went to ops, where `decline_discount` was expected. The new rule in `understand_v3` that sends questions about charges to ops catches it first |
+
+### 8.5 Why chats fail
+
+Every failed chat was read and given one cause. The run does not store the model's answers, so the model causes are judged from the agent's replies.
+
+| Cause | DeepSeek fails | Haiku fails | Lost rescues (DeepSeek / Haiku) |
+|---|---|---|---|
+| **A rule of `understand_v3` misfires: "new address with a day" (SD-70)**. "I was home, the rider didn't call, Wednesday afternoon" is read as a new address, and the agent refuses the day | 1 | **10** | 1 / **10** |
+| A rule of `understand_v3` misfires: "somebody else is writing" (SD-66), for "our accounts person will pay" and "my brother ordered it" | 1 | 2 | 1 / 2 |
+| A rule of `understand_v3` misfires: charges questions go to ops (E-JOURNEY-041, E-CASH-005) | 1 | 2 | 0 / 1 |
+| Courier reason read wrongly by `read_reason_v2` (codes of symbols, the code against the remark, "staying elsewhere for a month") | 10 | 12 | 2 / 5 |
+| A request the agent has no action for (replacement, half cash, partial delivery, a rider who speaks Tamil) is not sent to ops | 8 | 9 | 0 / 0 |
+| Day or time words: "12 से पहले" read as afternoon (6 for DeepSeek), "ellundi", "bihane", "4:30 pm" | 11 | 5 | 2 / 2 |
+| Sent to ops or closed when the chat should go on | 0 | 8 | 0 / 0 |
+| A bare "no", or a no-day answer, not taken as a decline | 1 | 7 | 0 / 2 |
+| A wrong number, a cancellation or a call request missed | 0 | 6 | 0 / 0 |
+| STOP in the customer's own words sent to ops | 0 | 3 | 0 / 0 |
+| "Who is this?" taken as a wrong number, so the chat ends | 3 | 0 | 3 / 0 |
+| Reply language (Indian English answered in Hinglish, mixed scripts) | 3 | 2 | 1 / 0 |
+| Prepaid asked for after a booking not seen; an address request not seen | 3 | 1 | 1 / 1 |
+| **Our code:** the address parser drops "No" and "Post Box No" and keeps a Bengali lead-in | 4 | 4 | 0 / 0 |
+| **Our code:** no model reads the message while an address is collected (DEV-035) | 2 | 2 | 1 / 1 |
+| **Our code:** the STOP reply is in English after a Hindi chat; "thanks" after a booking gets `booking_stands`; "next week Monday" books this Monday; a later call request keeps the first hand-over reason | 4 | 4 | 0 / 0 |
+| **Harness:** its guard stops prompts with day-word names (8.4) | 3 | 3 | 3 / 3 |
+| The expected result is debatable (the cases listed in section 6, and N-GIBBERISH-017) | 6 | 4 | 0 / 0 |
+| **All** | **61** | **84** | **15 / 27** |
+
+| Where the fault is | DeepSeek | Haiku |
+|---|---|---|
+| The model misreads, and the prompt covers it or could | 39 | 53 |
+| A new prompt rule misfires | 3 | 14 |
+| Our code | 10 | 10 |
+| The harness | 3 | 3 |
+| The case | 6 | 4 |
+
+- **The new prompt rules are the largest cause of lost rescues for Haiku:** 13 of its 27. DeepSeek reads the same rules more narrowly.
+- **What would help both models is not in the model:** 13 failures come from code and the harness, and the three misfiring rules cost 17 chats in all.
+- **Haiku tends to give up early.** It hands over or closes when the chat could go on, misses a bare "no", and sends STOP in other words to ops. **DeepSeek tends to guess.** It turns "before 12" into the afternoon and "who is this?" into a wrong number.
+
+### 8.6 Would a prompt for each model help?
+
+The registry already has a spec for each model, and caching is per model anyway, so a separate prompt for each costs nothing at run time. The two models fail on different things: 71 chats are passed by exactly one of them. The ceiling is 1,963 for each model, if each passed what the other passes.
+
+- **First, fix the shared prompt.** The three misfiring rules (SD-70, SD-66 and charges against `decline_discount`) are wrong for both. They need a narrower wording, for example "a new address only when the message gives one or asks for a change, not when it mentions the home, the gate or the lane". That alone should recover most of Haiku's lost rescues.
+- **Then a short addendum for each model, not a second prompt:**
+  - **Haiku:** go on with the chat instead of handing over; a bare no is a decline; any request to stop messages is STOP.
+  - **DeepSeek:** "before X" is the slot that ends at X; asking who is writing is not a wrong number.
+- **Only DeepSeek is worth tuning now.** It is more accurate, about 1.6 times cheaper per rescue and faster. A Haiku addendum is worth it only if Haiku stays a candidate, for example as a fallback.
+- **The risk is overfitting.** Tune on the 1,500 old chats and check on the 500 model chats, or the reverse, and never copy a case sentence into a prompt (section 6).
+- **The cost of trying is small:** replaying the 108 failed chats and 300 passing ones on both models costs about $0.15 in all.
+
+### 8.7 Next fixes
+
+Fixes 15, 16, 17 and 19 are built (prompt `understand_v4`); 18, 20 and 21 are not. None has run on a real model yet. On the free stand-in, the `decided`, `where`, `shape` and `people` groups go from 164 to 169 of 263 passing, with no new failure, and the three privacy findings are gone.
+
+| # | Fix | Where | Chats (DeepSeek / Haiku) |
+|---|---|---|---|
+| 15 | Narrow the SD-70, SD-66 and charges rules; let a discount question get `decline_discount` | `understand_v3` | 3 / 14 |
+| 16 | Let the harness guard pass a name that is also a day or time word, when the customer uses it as one | `eval_harness/llm.py` | 3 / 3 |
+| 17 | Keep "No", "No." and "Post Box No" at the start of line 1; drop a lead-in in Latin-script Bengali | `app/domain/address.py` | 4 / 4 |
+| 18 | Answer STOP in the chat's language; stay silent on thanks after a booking; read "next week" with a weekday | `decide.py`, `turn_service.py`, prompt | 4 / 4 |
+| 19 | A rate limiter for each provider (Sarvam: 60 a minute), so that a refused call is waited out and not counted against the budget. Then run Sarvam again | `app/llm/limits/`, gateway, harness | Sarvam |
+| 20 | Improve `read_reason_v2` for codes of symbols and for a code that disagrees with its remark | `read_reason_v2` | 10 / 12 |
+| 21 | A per-model addendum (8.6), checked on a held-out half | registry, prompts | up to 24 / 47 |
+
+### 8.8 How far to trust these numbers
+
+- **One run each.** Of the failed chats, 24 for Haiku and 3 for DeepSeek passed at least once when played again. Haiku varies more from play to play, so its score may be a little better or worse on another run. DeepSeek's lead holds, because the chats only DeepSeek passes are twice as many as the reverse.
+- **The causes are an estimate.** They are judged from the replies, and each chat got one cause only.
+- **Prompt version:** the runs used `understand_v3`. A small rewording of it after a prompt review (commit 502cca3, 16:44:31 IST) was made about when the runs started, so it is not certain which wording they read. The rules found to misfire in 8.5 are in both.
+- **Sarvam is not compared.** It needs fix 19 and a run of its own. At 60 calls a minute, 3,600 calls take at least an hour.
+- Everything in section 7 still applies: scripted customers, a simulated TMS, and wording not checked by native speakers.
+
+The full chats are in `local/eval_runs/<model>/` on the machine of the run (not committed).
+
