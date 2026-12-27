@@ -65,7 +65,14 @@ _START, _END = rf"(?<![{_WORD}])", rf"(?![{_WORD}])"
 
 # Any Indian mobile: optional +91 or 0, then 10 digits, contiguous or written 5 + 5.
 _ANY_PHONE = re.compile(r"(?<!\d)(?:(?:\+|00)?91[\s\-]*|0)?[6-9]\d{4}[\s\-]?\d{5}(?!\d)")
+# Digits in groups of any size, as people write a number they read out: "8100 000 494", "011 3527 5162".
+_GROUPED_DIGITS = re.compile(r"(?<![\d\w])\+?\d(?:[\s\-.]?\d){7,13}(?![\d\w])")
 _EMAIL = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)*")  # also UPI ids
+# PAN: five letters, of which the fourth names the holder type, four digits, a letter. GSTIN holds a PAN.
+_PAN = re.compile(r"(?<![^\W_])[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z](?![^\W_])", re.IGNORECASE)
+_GSTIN = re.compile(
+    r"(?<![^\W_])\d{2}[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z][A-Z\d]Z[A-Z\d](?![^\W_])", re.IGNORECASE
+)
 _SIX_DIGITS = re.compile(r"(?<!\d)(?:\d{6}|\d{3} \d{3})(?!\d)")
 _LONG_NUMBER = re.compile(r"(?<!\d)(?:\d{4}[ \-]){2,}\d{1,4}(?!\d)|\d{5,}")
 
@@ -120,6 +127,15 @@ def _loose(value: str) -> str | None:
     return _START + r"[\s,.\-/#]*".join(map(re.escape, words)) + _END
 
 
+def _is_phone(digits: str) -> bool:
+    """A mobile: 10 digits from 6-9, or with 91 in front. A landline: 0, the STD code and the number."""
+    return (
+        (len(digits) == 10 and digits[0] in "6789")
+        or (len(digits) == 12 and digits[:2] == "91" and digits[2] in "6789")
+        or (len(digits) == 11 and digits[0] == "0")
+    )
+
+
 def _names_no_place(value: str) -> bool:
     return _PLAIN_WORDS.issuperset(re.findall(rf"[{_WORD}]+", value.casefold()))
 
@@ -150,8 +166,13 @@ class Masker:
                 "[phone number]",
             )
         replace(_ANY_PHONE, "[phone number]")
-        # 2. email
+        current = _GROUPED_DIGITS.sub(
+            lambda m: keep("[phone number]", m[0]) if _is_phone(re.sub(r"\D", "", m[0])) else m[0], current
+        )
+        # 2. email, PAN and GSTIN
         replace(_EMAIL, "[email]")
+        replace(_GSTIN, "[number]")
+        replace(_PAN, "[number]")
         # 3. address: the phrase the general opener showed (some of its parts are too short to be masked
         # alone), what we already hold, then what the parser finds, then other pincodes
         if known.shown_address:
