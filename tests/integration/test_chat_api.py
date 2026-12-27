@@ -86,7 +86,6 @@ class World:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=ndr_id,
-                    ndr_seq=1,
                     awb=awb,
                     brand=brand,
                     reason_code="CUSTOMER_NOT_REACHABLE",

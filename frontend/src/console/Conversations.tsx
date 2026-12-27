@@ -6,7 +6,7 @@ import {
   CHANNELS, LANGUAGES, OUTCOMES, REASON_CODES, STATES,
   type Alert, type BrandConfig, type ConversationSummary, type Metrics, type Page,
 } from "../shared/types";
-import { ErrorNote, Loading, Reason } from "../shared/ui";
+import { AlertLine, ErrorNote, Loading, Reason } from "../shared/ui";
 import { useLoad } from "../shared/useLoad";
 import { useMe, useOpsEvents } from "./ConsoleApp";
 import { conversationQuery, FILTER_NAMES, metricsQuery } from "./logic";
@@ -129,9 +129,7 @@ export default function Conversations() {
         {alerts.data && alerts.data.length > 0 && (
           <ul className="alerts" aria-label="Active alerts">
             {alerts.data.map((alert) => (
-              <li key={alert.kind}>
-                <strong>{humanise(alert.kind)}</strong> since {formatDateTime(alert.since)}
-              </li>
+              <li key={alert.kind}><AlertLine alert={alert} /></li>
             ))}
           </ul>
         )}

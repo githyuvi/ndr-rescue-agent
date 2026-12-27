@@ -141,7 +141,8 @@ async def test_a_thousand_outcomes_under_faults_have_no_double_effect(db, clock,
                     pass
 
             # ingestion, then the openers through their jobs
-            await worker.poller.baseline()
+            while (await worker.poller._store.state()).load_completed_at is None:
+                await clock.sleep(await worker.poller.step())
             await worker.poller.close()
             await drain()
             async with db.tx() as tx:
