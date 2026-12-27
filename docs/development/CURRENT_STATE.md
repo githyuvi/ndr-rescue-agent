@@ -24,14 +24,15 @@
 Results are in each phase file.
 
 ## Test results (2026-12-27)
-`scripts/test-unit.sh`: 13122 passed, 30 frontend tests. `scripts/test-integration.sh`: 245 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in.
+`scripts/test-unit.sh`: 13203 passed, 30 frontend tests. `scripts/test-integration.sh`: 246 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in. `scripts/eval-harness.sh simulated chats --live`: 140/150 pilot chats, one critical finding (a booking without a yes, E-SHAPE-010).
 
 ## Local state
 The dev database holds the open sandbox NDRs (2,024 after the phase 14 live check), with reminders queued. Starting the server again runs those jobs.
 
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
-- SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
+- SD-35 to SD-39, SD-42 to SD-45, SD-47, SD-48 and SD-66 to SD-73 are Proposed.
+- Simulated eval: the project owner checks the 150 pilot chats (`local/eval_harness/simulated-chats.html`) before the other 1,350 are written.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
 - Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.

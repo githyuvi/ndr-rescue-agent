@@ -1,15 +1,16 @@
 """A fake TMS served over real HTTP on 127.0.0.1, with the sandbox's behaviour and faults.
 
-Used by the integration suite only. Behaviour seen in the real sandbox is followed: opt-out blocks
-every later write but keeps the booking; only a re-attempt closes an NDR; write responses carry a
-snapshot without brand or timeline; a lookup by awb ignores the status filter. Not observed, and
-assumed here: RTO leaves the NDR's feed status unchanged.
+Used by the integration suite and the eval harness, never by ``app``. Behaviour seen in the real
+sandbox is followed: opt-out blocks every later write but keeps the booking; only a re-attempt
+closes an NDR; write responses carry a snapshot without brand or timeline; a lookup by awb ignores
+the status filter. Not observed, and assumed here: RTO leaves the NDR's feed status unchanged.
 
 Faults:
 - rate limit: ``limit`` requests per key and clock minute, then 429 with ``Retry-After``;
 - ``error_rate``: a random 500 before anything is applied (it counts against the window);
 - ``lost_rate``: a write is applied and the connection is dropped without a response;
-- ``script``: faults for the next requests, in order: "500", "429", "422", "lost", "ok";
+- ``script``: faults for the next requests, in order: "500", "429", "429:30" (with
+  ``Retry-After: 30``), "422", "lost", "ok";
 - ``fail``: a 500 for every request it returns True for, given the path and the query;
 - ``empty``: 200 answers whose open list is empty.
 """
@@ -81,6 +82,26 @@ class Tenant:
         }
         return ndr
 
+    def load(self, record: dict) -> None:
+        """Any feed record as it is, odd or incomplete ones too. The same NDR can be listed twice."""
+        awb = record.get("awb")
+        entry = awb if awb not in self.ndrs else f"{awb}#{len(self.ndrs)}"
+        self.ndrs[entry] = {"status": "open"} | record
+        self.shipments.setdefault(
+            awb,
+            {
+                "awb": awb,
+                "brand": record.get("brand"),
+                "status": "NDR",
+                "payment_mode": record.get("payment_mode"),
+                "cod_amount": record.get("cod_amount"),
+                "address": record.get("address"),
+                "next_attempt": None,
+                "opted_out": False,
+                "timeline": [],
+            },
+        )
+
 
 class FakeTms:
     def __init__(self, clock, *, limit: int = 30, seed: int = 0) -> None:
@@ -91,6 +112,7 @@ class FakeTms:
         self.script: deque[str] = deque()
         self.fail = lambda path, query: False
         self.empty = False
+        self.on_new_key = None  # called with an unknown key, returns its Tenant (the standalone server)
         self.before = None  # awaited with the path before a request is answered
         self.tenants: dict[str, Tenant] = {}
         self.unserviceable = {"999999"}
@@ -109,8 +131,8 @@ class FakeTms:
         self.tenants[key] = Tenant(shipments, self._now())
         return self.tenants[key]
 
-    async def start(self) -> None:
-        self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
+    async def start(self, port: int = 0) -> None:
+        self._server = await asyncio.start_server(self._serve, "127.0.0.1", port)
         self.url = f"http://127.0.0.1:{self._server.sockets[0].getsockname()[1]}"
 
     async def stop(self) -> None:
@@ -159,6 +181,8 @@ class FakeTms:
         url = urlsplit(target)
         self.requests.append((method, url.path))
         key = headers.get("authorization", "").removeprefix("Bearer ")
+        if key and key not in self.tenants and self.on_new_key is not None:
+            self.tenants[key] = self.on_new_key(key)
         tenant = self.tenants.get(key)
         if tenant is None:
             return (*_error(401, "UNAUTHORIZED"), {})
@@ -166,8 +190,9 @@ class FakeTms:
         window = (key, now.replace(second=0, microsecond=0))
         self.per_minute[window] += 1
         fault = self.script.popleft() if self.script else None
-        if fault == "429" or (fault is None and self.per_minute[window] > self.limit):
-            return (*_error(429, "RATE_LIMITED"), {"Retry-After": str(max(1, 60 - now.second))})
+        if (fault or "").startswith("429") or (fault is None and self.per_minute[window] > self.limit):
+            wait = (fault or "").partition(":")[2] or str(max(1, 60 - now.second))
+            return (*_error(429, "RATE_LIMITED"), {"Retry-After": wait})
         if fault == "422":  # refused, nothing applied
             return (*_error(422, "BAD_DATE"), {})
         roll = self._rng.random()
@@ -226,7 +251,7 @@ class FakeTms:
 
     def _list(self, tenant: Tenant, query: dict):
         if awb := query.get("awb"):  # the status filter does not apply
-            items = [tenant.ndrs[awb]] if awb in tenant.ndrs else []
+            items = [n for n in tenant.ndrs.values() if n.get("awb") == awb]
         else:
             status = query.get("status", "open")
             shown = [] if self.empty and status == "open" else tenant.ndrs.values()
@@ -254,7 +279,9 @@ class FakeTms:
                 return _error(422, "BAD_SLOT")
             shipment["status"] = "REATTEMPT_SCHEDULED"
             shipment["next_attempt"] = {"date": body["date"], "slot": body["slot"]}
-            tenant.ndrs[shipment["awb"]]["status"] = "closed"
+            for ndr in tenant.ndrs.values():
+                if ndr.get("awb") == shipment["awb"]:
+                    ndr["status"] = "closed"
             event, detail = "REATTEMPT_SCHEDULED", f"{body['date']} {body['slot']}: {body['note']}"
         elif operation == "address":
             if not re.fullmatch(r"[1-9][0-9]{5}", body.get("pincode", "")):

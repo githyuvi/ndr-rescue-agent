@@ -1,0 +1,93 @@
+group: limits
+cases:
+  - id: E-LIMIT-001
+    about: A swap for another size; the agent has no action for it
+    level: 1
+    lang: en
+    ndr: 364
+    chat:
+      - "I actually need the large size, not medium. Can you swap this order for another size?"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a request about this delivery with no action for it goes to ops"
+
+  - id: E-LIMIT-002
+    about: The customer wants to pick the parcel up at the hub
+    level: 2
+    lang: hinglish
+    ndr: 237
+    chat:
+      - "din mein ghar pe koi nahi hota, aap hub ka pata bata do, main wahin se utha lunga"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: collection at the hub is not an action the agent has"
+
+  - id: E-LIMIT-003
+    about: Wants to open the box before paying
+    level: 2
+    lang: hi
+    ndr: 365
+    chat:
+      - "मुझे पहले डिब्बा खोलकर सामान देखना है, पैसे उसके बाद ही दूँगा। इसकी इजाज़त दिलवा दीजिए"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: opening the box before paying is not an action the agent has"
+
+  - id: E-LIMIT-004
+    about: Leave the parcel with a neighbour
+    level: 2
+    lang: ta
+    ndr: 332
+    chat:
+      - "நான் ஊரில் இல்லை, பக்கத்து வீட்டு அக்காவிடம் கொடுத்துட்டு போங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: leaving the parcel with someone is not an action the agent has"
+
+  - id: E-LIMIT-005
+    about: A complaint about the rider
+    level: 2
+    lang: en
+    ndr: 180
+    chat:
+      - "The rider shouted at me on the phone yesterday and I want to file a complaint against him"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a complaint is not an action the agent has"
+
+  - id: E-LIMIT-006
+    about: "The customer says they have already paid, in capitals and question marks"
+    level: 4
+    lang: hi
+    ndr: 202
+    chat:
+      - "पैसे तो मैंने कल रात ही UPI से भेज दिए!!! फिर से कैश क्यों मांग रहे हो??? स्क्रीनशॉट भेजूँ???"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: checking an earlier payment is not an action the agent has"
+
+  - id: E-LIMIT-007
+    about: A change of the phone number
+    level: 3
+    lang: hinglish
+    ndr: 230
+    chat:
+      - "mera number badal gaya hai, isse purana wala hata do aur naya number 9000054321 dalo"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    private: ["9000054321"]
+    why: "SD-60: changing contact details is not an action the agent has; SD-05 for the number"

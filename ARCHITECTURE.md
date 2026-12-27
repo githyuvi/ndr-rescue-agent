@@ -143,7 +143,7 @@ Import rules, database constraints and tests enforce them ([LLD README](docs/lld
 | **HTTP API and live updates** | Console, customer chat, TMS webhook and eval endpoints; pushes changes to browsers | [10](docs/lld/10-http-api.md) |
 | **Frontend** | One React app with the ops console and the customer chat | [10](docs/lld/10-http-api.md) |
 | **Recorder** | The only writer of the timeline, cost records, alerts and change notifications (the cost meter in the diagram) | [01](docs/lld/01-data-model.md) |
-| **Eval harness (G1)** | Offline: replays the gold conversations through the real application against a fake TMS and scores them | [10](docs/lld/10-http-api.md) |
+| **Eval harness (G1)** | Offline: replays the gold conversations, and scripted chats on a simulated TMS with 4,000 NDRs, through the real application against a fake TMS and scores them | [10](docs/lld/10-http-api.md) |
 
 ---
 

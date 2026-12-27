@@ -344,6 +344,18 @@ React 19 with React Router 7, built with Vite and type-checked with TypeScript; 
 
 A 401 from any API call sends the user to the right login: `/chat` for the chat, `/console/login` for the console (keeping the page to return to). Live events are coalesced before refetching (`shared/coalesce.ts`). Text from the TMS can be anything of any length: React escapes it, `Reason` (`shared/ui.tsx`) isolates it from the text around it, and long words wrap.
 
+### 3.13 Simulated eval mode (`eval_harness/simulated/`)
+
+The gold set has 140 distinct customer messages and eight pairs of reason and remark. This mode tests what it leaves out: unfamiliar reasons, odd data, other languages, and customers from sensible to gibberish. It uses the same stack, clock and guard as §3.10. `scripts/eval-harness.sh simulated <chats|feed|serve>`; it needs `local/ndr_events.jsonl`.
+
+- **Simulated TMS** (`catalogue.py`, `tests/integration/fake_tms.py`). 4,000 NDRs: the client's 2,000 and 2,000 new ones. The new ones are the events written in the cases, topped up from the pools in `events/*.yaml`, always the same ones. Each has the readings its reason may get, or `PARKED` when the record is unusable (SD-65). `serve` runs this TMS alone, where every API key gets its own copy with fresh times.
+- **Time** (`times.py`). A run on date X starts at 09:00 IST on the first Monday on or after X (`--date`, default today). The TMS and the database start fresh. Events are stored as a time before the start, and dates in messages and expected bookings as days after it (`{+2 date}`, `booked +2 evening`), so a later run is the same run with moved times. A case can start on another day or hour of that week.
+- **`feed`** (`feed.py`). The real poller loads all 4,000 NDRs, then the first-contact jobs run. Every NDR must be stored or parked, its reason read as labelled, and its opener be the right one in the right language, or no message at all for `NOT_FIXABLE`.
+- **`chats`** (`play.py`). Each case in `cases/*.yaml` has its own API key and runs through the eval hooks. A step is a customer message, a wait, or a fault of the TMS. Cases run on several stacks at once.
+- **Expected results** come from the requirements and decisions, never from what the system answered; each case names its source in `why`. A case that no decision covers has a `question` instead. It is played and shown, but not scored.
+- **Scoring** (`checks.py`, pure). The end of the chat, the TMS writes and the message that caused them, the booked day or the address, the required and forbidden replies, and the languages. These rules hold in every chat and must have no exception: no customer data in a prompt, no write without a yes to exactly that fix, no promise, nothing sent after a STOP and no STOP by mistake, a polite message with every close. The whole set must reach 90%.
+- **Report.** Results by source, group, language and level, separately for chats that called the model and chats that only met word rules; the replies, outcomes and hand-over reasons no chat reached; tokens and cost. Failed live chats are played again to show flaky ones, and only the first try counts. Output: `local/eval_harness/simulated-*.json` and `simulated-chats.html`, a page with every chat. A live run is billed and capped (`--max-calls`). It never runs in CI. Without `--live` the stand-in model only checks the harness.
+
 ## 4. Error handling
 
 | Error case | Detection | Handling | User impact |
@@ -383,6 +395,7 @@ A 401 from any API call sends the user to the right login: `/chat` for the chat,
 - `tests/integration/test_end_to_end.py`: from opener to booking with live updates, through every endpoint.
 - `tests/integration/test_frontend.py`: the build is served and deep links load; the real build is served.
 - `tests/integration/test_scripts.py`: `setup.sh` twice changes nothing the second time; the reset flags delete only after a yes; `server.sh` starts the web process and skips what is not built.
-- The eval contract is covered by `tests/integration/test_conversation.py` (05 §6) and the eval harness (§3.10).
+- The eval contract is covered by `tests/integration/test_conversation.py` (05 §6) and the eval harness (§3.10, §3.13).
+- `tests/unit/test_eval_simulated.py`: moving times, the catalogue, the form of every case, no overlap with the prompts' examples, invented phone numbers only, and the scoring.
 
 **Frontend** (`npm test`, Vitest): the chat outbox (retry with the same id), the API client, SSE reconnects, the shared logic, and how any reason code is shown and escaped.

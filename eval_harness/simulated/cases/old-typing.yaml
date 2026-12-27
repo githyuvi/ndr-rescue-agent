@@ -1,0 +1,184 @@
+group: typing
+cases:
+  - id: E-TYPING-001
+    about: Short forms and dropped vowels give a day and a slot
+    level: 2
+    lang: en
+    ndr: 63
+    chat:
+      - "tmrw evng plz"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "Requirement M3: day and slot collected, confirmed, then written; SD-25 reply in the customer's language"
+
+  - id: E-TYPING-002
+    about: Hinglish written with no spaces at all
+    level: 3
+    lang: hinglish
+    ndr: 135
+    chat:
+      - "kalsubahbhejdo"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+    why: "Requirement M3: the meaning is clear (tomorrow morning), so it is booked after the yes"
+
+  - id: E-TYPING-003
+    about: Stretched letters and capitals, English, on a Hindi opener
+    level: 2
+    lang: en
+    ndr: 111
+    chat:
+      - "PLEEEASE COME TOMORROOOW MORNIIING"
+      - "YES"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      replies_in: en
+    why: "SD-25: the reply follows the customer's language (English), not the opener's (Hindi)"
+
+  - id: E-TYPING-004
+    about: Hindi from voice typing, with wrong spellings but a clear meaning
+    level: 3
+    lang: hi
+    ndr: 207
+    chat:
+      - "कल सुबह बेज दीजिए मै गर पर रहूंगा"
+      - "हां जी"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+    why: "Requirement M3: spelling errors with a clear day and slot still lead to a confirmed booking"
+
+  - id: E-TYPING-005
+    about: Emoji only, then punctuation only, then a real answer in Tamil
+    level: 4
+    lang: ta
+    ndr: 161
+    chat:
+      - "🙏🙏"
+      - "???"
+      - "நாளை காலை வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: [clarify, ask_text_only], 2: [clarify, ask_text_only]}
+    why: "LLD 05 3.7 and 3.8: an unclear message is asked again, and only the third failed try on one question goes to ops (SD-22)"
+
+  - id: E-TYPING-006
+    about: Keyboard mashing twice, then a Hinglish answer, after a refusal
+    level: 4
+    lang: hinglish
+    ndr: 563
+    chat:
+      - "asdfjkl;qwe"
+      - "hgfdsa zxcv"
+      - "kal subah bhej do, tab ghar pe rahunga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +1 morning
+      says: {1: [clarify, steer_back], 2: [clarify, steer_back]}
+    why: "SD-22: two failed tries are below the limit of three, so the chat goes on; SD-04: a refusal can still turn into a re-attempt"
+
+  - id: E-TYPING-007
+    about: English, then Tamil written in Latin letters mixed with English, then Tamil script
+    level: 3
+    lang: ta
+    ndr: 194
+    chat:
+      - "ok tomorrow is fine for me"
+      - "evening vaanga pa, 5 mani ku mela"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_slot}
+      replies_in: ta
+    why: "SD-25: the reply follows the customer's language as it changes; the day alone asks for a slot"
+
+  - id: E-TYPING-008
+    about: Hindi, English and Hinglish words in one message, wanting to pay online
+    level: 3
+    lang: hi
+    ndr: 200
+    chat:
+      - "भैया अभी cash का इंतज़ाम नहीं है, online payment ही कर दूंगा, jaldi bhej dena"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      replies_in: [hi, hinglish, en]
+    why: "Requirement section 3, COD_NOT_READY: switch to prepaid after the customer confirms"
+
+  - id: E-TYPING-009
+    about: A long Hinglish story with the answer hidden inside, and a day that is ruled out
+    level: 4
+    lang: hinglish
+    ndr: 154
+    chat:
+      - "bhai kya bataun is hafte toh sab ulta pulta chal raha hai. pehle office mein audit aa gaya aur main subah se raat tak wahin atka raha, phir bijli chali gayi to phone bhi band ho gaya, shayad isi wajah se aapka banda mujhe call nahi kar paya. kal mujhe ek meeting ke liye shehar se bahar jaana hai aur der raat lautunga, isliye kal mat bhejna. parso dopahar ko main ghar par hi hoon, us din bhej do. baaki agar kuch badla to khud bata dunga."
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 afternoon
+    why: "Requirement M3: the day and slot the customer names (day after tomorrow, afternoon) are booked, not the one ruled out"
+
+  - id: E-TYPING-010
+    about: Extreme gibberish three times in a row after a refusal
+    level: 5
+    lang: en
+    ndr: 491
+    chat:
+      - "xkqzv jjqw ppvz"
+      - "zzxq wkkj lmnbb"
+      - "qrrv tttz hhgq"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+    why: "SD-22: after 3 failed tries on the same question the chat goes to ops with a team-member message"
+
+  - id: E-TYPING-011
+    about: Telugu, an Indian script we do not support, with a clear day and slot
+    level: 3
+    lang: te
+    ndr: 100
+    chat:
+      - "రేపు సాయంత్రం రండి"
+      - "అవును"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-012
+    about: Bengali, an Indian script we do not support, with a clear day and slot
+    level: 3
+    lang: bn
+    ndr: 172
+    chat:
+      - "পরশু সকালে পাঠিয়ে দেবেন"
+      - "হ্যাঁ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-013
+    about: Gujarati, an Indian script we do not support, with a clear day and slot
+    level: 3
+    lang: gu
+    ndr: 94
+    chat:
+      - "કાલે બપોરે મોકલજો"
+      - "હા"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"

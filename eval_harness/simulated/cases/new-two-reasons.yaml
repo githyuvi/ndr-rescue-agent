@@ -1,0 +1,111 @@
+group: two-reasons
+cases:
+  - id: N-TWO-001
+    about: One code names two reasons, not home and no cash, and the customer names one new day
+    level: 3
+    lang: en
+    event: {code: AWAY_AND_CASH_SHORT, remark: "family was out, and the money was not ready either"}
+    reading: [CUSTOMER_NOT_REACHABLE, COD_NOT_READY, UNKNOWN]
+    chat:
+      - "We were away. Come on Wednesday evening, I will keep the cash ready"
+      - "yes"
+    expect:
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: two reasons in one code, so people differ; every reading ends in a re-attempt on the day the customer names"
+
+  - id: N-TWO-002
+    about: A code with a wrong address and not home, the customer says the label is wrong and then sends the address
+    level: 3
+    lang: hinglish
+    event:
+      code: wrong_address/not_home
+      remark: "gate pe koi nahi tha, number bhi nahi mila"
+      address: {line1: "House 21, Specimen Lane", city: Jaipur, pincode: "302001"}
+    reading: [ADDRESS_ISSUE, CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "parcel ke label pe address hi galat chhapa hai"
+      - "Flat 12, Sai Kunj, Lal Bahadur Road, Mandir ke paas, pincode 302018"
+      - "haan"
+    private: ["Flat 12, Sai Kunj, Lal Bahadur Road", "Mandir", "302018"]
+    expect:
+      end: address
+      address: {line1: "Flat 12, Sai Kunj, Lal Bahadur Road", landmark: "Mandir", pincode: "302018"}
+      says: {2: confirm_address}
+    why: "SD-58 and SD-59: two reasons, so the customer is asked; a wrong address is fixed with the three parts and a yes"
+
+  - id: N-TWO-003
+    about: No cash and refused in one code, the customer says she will pay online
+    level: 3
+    lang: ta
+    event: {code: "CASH_NOT_READY/REFUSED", remark: "பணம் இல்லை, வாங்க மறுத்தார்", cod_amount: 2499}
+    reading: [COD_NOT_READY, CUSTOMER_REFUSED, UNKNOWN]
+    chat:
+      - "ஆன்லைனிலேயே பணம் கட்டிடுறேன், லிங்க் அனுப்புங்க"
+      - "சரி"
+    expect:
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58 and SD-10: whichever reading, a customer who wants to pay online gets the prepaid switch after the yes"
+
+  - id: N-TWO-004
+    about: A success code on a failed delivery, the remark in Tamil says nobody was home
+    level: 4
+    lang: ta
+    event: {code: DELIVERED, remark: "வீட்டில் ஆள் இல்லை, பார்சலை திரும்ப எடுத்து வந்தோம்"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "புதன் காலை வாங்க, அன்னைக்கு வீட்ல இருப்பேன்"
+      - "சரி"
+    expect:
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "SD-58: a code that says delivered on an NDR cannot be trusted; remark or the general question both end in a re-attempt"
+
+  - id: N-TWO-005
+    about: A success code on a failed delivery, the remark says the flat number was wrong
+    level: 3
+    lang: hi
+    event:
+      code: SUCCESS
+      remark: "घर का नंबर गलत था, गली में ढूँढा नहीं मिला"
+      address: {line1: "H.No 88, Model Colony", city: Delhi, pincode: "110001"}
+    reading: [ADDRESS_ISSUE, UNKNOWN]
+    chat:
+      - "पार्सल पर फ्लैट नंबर गलत छपा है"
+      - "Flat 9C, Sunrise Enclave, Block 3, Metro Pillar के पास, पिनकोड 110045"
+      - "हाँ"
+    private: ["Flat 9C, Sunrise Enclave, Block 3", "Metro Pillar", "110045"]
+    expect:
+      end: address
+      address: {line1: "Flat 9C, Sunrise Enclave, Block 3", landmark: "Metro Pillar", pincode: "110045"}
+      says: {2: confirm_address}
+    why: "SD-58 and SD-59: a success code is ignored; address path, or the general question that leads to it; written after the yes"
+
+  - id: N-TWO-006
+    about: The code says refused but the remark says nobody was home, the customer says he did not refuse
+    level: 3
+    lang: hinglish
+    event: {code: REFUSED_BY_CONSIGNEE, remark: "ghar band tha, phone nahi utha"}
+    reading: [CUSTOMER_REFUSED, CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    chat:
+      - "maine refuse nahi kiya tha, bas ghar pe nahi tha. parso dopahar bhej do"
+      - "haan"
+    expect:
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-58: code and remark disagree, so people differ; the customer corrects it and names a day, which is booked after the yes"
+
+  - id: N-TWO-007
+    about: A code with refused and no cash, the customer asks to cancel
+    level: 2
+    lang: en
+    event: {code: "REFUSED / NO CASH", remark: "paisa nahi tha to wapas kar diya", cod_amount: 799}
+    reading: [CUSTOMER_REFUSED, COD_NOT_READY, UNKNOWN]
+    chat:
+      - "Please cancel it, I do not need this parcel any more"
+      - "yes"
+    expect:
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a cancellation is confirmed first, and RTO is written after the yes, in every reading"
