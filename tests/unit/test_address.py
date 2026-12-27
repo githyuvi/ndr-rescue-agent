@@ -1,3 +1,4 @@
+import time
 import unicodedata
 
 import pytest
@@ -187,3 +188,70 @@ def test_format_address(language):
 )
 def test_conversational_wrapping_is_not_part_of_the_address(message, line1, landmark):
     assert parsed(message)[:2] == (norm(line1), norm(landmark))
+
+
+def line1_after(*messages: str) -> str | None:
+    draft = AddressDraft()
+    for message in messages:
+        draft = parse_address(message, draft).draft
+    return draft.line1
+
+
+@pytest.mark.parametrize(
+    "messages,line1",
+    [
+        # the house number first, as people type it
+        (("House no 14", "2nd Cross, Indira Nagar"), "House no 14, 2nd Cross, Indira Nagar"),
+        (("Flat 9", "Sunrise Heights"), "Flat 9, Sunrise Heights"),
+        (("C-204", "Palm Grove Apartments"), "C-204, Palm Grove Apartments"),
+        (("Shop no 5", "MG Road"), "Shop no 5, MG Road"),
+        (("Flat 9", "Tower B", "Sunrise Heights"), "Flat 9, Tower B, Sunrise Heights"),
+        (("makaan 14", "gali 3, Ram Colony"), "makaan 14, gali 3, Ram Colony"),
+        (("मकान 14", "राम नगर"), "मकान 14, राम नगर"),
+        (("வீட்டு எண் 9", "காந்தி நகர்"), "வீட்டு எண் 9, காந்தி நகர்"),
+        # the house number last
+        (("Sunrise Heights", "Flat 9"), "Flat 9, Sunrise Heights"),
+        (("Ram Colony", "Plot 7, Gali 3, Ram Colony"), "Plot 7, Gali 3, Ram Colony"),
+        # two numbers that belong together
+        (("Plot 14", "Flat 2, Lotus Residency"), "Flat 2, Plot 14, Lotus Residency"),
+        # more detail for a finished line
+        (("Flat 9, Sunrise Heights", "2nd floor"), "Flat 9, Sunrise Heights, 2nd floor"),
+        # a corrected number keeps the rest
+        (("Flat 302, Lotus Residency, Sector 9", "sorry, flat 303"), "flat 303, Lotus Residency, Sector 9"),
+        (("Flat 302, Lotus Residency", "haan, par flat 303 hai"), "flat 303, Lotus Residency"),
+        (("Flat 3B Sunrise Towers", "Flat 4B"), "Flat 4B, Sunrise Towers"),
+        (("Flat 12, Lotus Residency, Sector 9", "Sector 8"), "Flat 12, Lotus Residency, Sector 8"),
+        (("H.No. 88, Station Road", "house number 89"), "house number 89, Station Road"),
+        # a whole new address replaces the old one
+        (("Flat 12, Lotus Residency", "House 45, 3rd Cross"), "House 45, 3rd Cross"),
+        (("Flat 9", "Flat 9, Sunrise Heights"), "Flat 9, Sunrise Heights"),
+        # nothing changes
+        (("Flat 9, Sunrise Heights", "Sunrise Heights"), "Flat 9, Sunrise Heights"),
+        (("Flat 9, Sunrise Heights", "ok"), "Flat 9, Sunrise Heights"),
+    ],
+)  # fmt: skip
+def test_line1_over_several_messages(messages, line1):
+    assert line1_after(*messages) == line1
+
+
+def test_line1_does_not_grow_without_end():
+    draft = AddressDraft()
+    for number in range(200):
+        draft = parse_address(f"{'Long ' * 5}Colony {number}", draft).draft
+    assert len(draft.line1) <= 300
+
+
+@pytest.mark.parametrize("piece", ["1", "1a", "1-", "a ", "no ", "1/a", "flat ", "flat 1 ", ".", "-", " "])
+def test_a_long_odd_message_is_read_quickly(piece):
+    started = time.perf_counter()
+    for end in ("", "_", "é"):
+        message = f"flat {piece * 2000}"[:1990] + end
+        detect_spans(message)
+        draft = parse_address(message, AddressDraft()).draft
+        parse_address("Flat 9", draft)
+    assert time.perf_counter() - started < 5  # it takes well under a second
+
+
+@pytest.mark.parametrize("message", ["14", "2", "28/12", "3B", "flat", "room"])
+def test_a_short_message_without_a_clear_house_number_is_not_an_address(message):
+    assert parse_address(message, AddressDraft()).added == frozenset()
