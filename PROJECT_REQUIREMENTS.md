@@ -321,18 +321,18 @@ Language mix: en 94, hinglish 88, hi 69, ta 49.
 
 ## 8. Coverage Checklist
 
-- [ ] **M1** `docs/discovery.md` (≤ 2 pages)
-- [ ] **M2** TMS client: retry/backoff, rate limiter, pagination, Idempotency-Key, lost-response reconciliation
-- [ ] **M3** Agent: 5 reason-code flows, 4 languages, confirm-back, one reminder, polite close, STOP, redirect
-- [ ] **M4** Write-back + per-shipment event timeline
-- [ ] **M5** Ops console: live list, filters, conversation view, takeover, metrics
-- [ ] **M6** PII masking (prompts + logs), no-promise guardrail, STOP opt-out
-- [ ] **G1** Eval harness over 300 conversations + cost metrics (effective cost per rescue target ≤ $0.111)
-- [ ] **G2** Per-brand config (tone, allowed actions, languages)
+- [x] **M1** `docs/discovery.md` (≤ 2 pages)
+- [x] **M2** TMS client: retry/backoff, rate limiter, pagination, Idempotency-Key, lost-response reconciliation
+- [x] **M3** Agent: 5 reason-code flows, 4 languages, confirm-back, one reminder, polite close, STOP, redirect
+- [x] **M4** Write-back + per-shipment event timeline
+- [x] **M5** Ops console: live list, filters, conversation view, takeover, metrics
+- [x] **M6** PII masking (prompts + logs), no-promise guardrail, STOP opt-out
+- [x] **G1** Eval harness over 300 conversations + cost metrics (effective cost per rescue target ≤ $0.111)
+- [x] **G2** Per-brand config (tone, allowed actions, languages)
 - [ ] **B1** Voice call for non-responders (future scope, SD-17)
-- [ ] **B2** Pincode serviceability check
-- [ ] **B3** Hindi/Tamil script replies
-- [ ] Tests, README and a deployed live URL
+- [x] **B2** Pincode serviceability check
+- [x] **B3** Hindi/Tamil script replies
+- [x] Tests, README and a deployed live URL
 
 ---
 
