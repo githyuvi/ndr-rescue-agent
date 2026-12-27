@@ -5,8 +5,9 @@
 #   up.sh [--web-port 8010] [--tms-port 8099] [--error-rate 0.05] [--lost-rate 0.02]
 #         [--create-per-min 500] [--max-new 16000] [--batch 40] [--update-per-min 6]
 #         [--reminder 2m] [--handover 3m] [--answer-share 0.6] [--late-share 0.2] [--sonnet-share 0.02]
-#         [--no-actors] [--no-crowd]
+#         [--db ndr_stress] [--no-actors] [--no-crowd]
 #
+# --db: the database to create (dropped first if it exists); give another name to keep the last run's.
 # --reminder / --handover: the app's no-reply waits for this run only (12h each in .env by default),
 # so silent customers get their reminder and go to ops within minutes.
 # Local only. Nothing in .env changes: the app gets its TMS, key, database and port from the
@@ -20,7 +21,7 @@ PY="$ROOT/.venv/bin/python"
 
 web_port=8010 tms_port=8099 error_rate=0.05 lost_rate=0.02
 create=500 max_new=16000 batch=40 updates=6 reminder=2m handover=3m actors=1 crowd=1
-answer=0.6 late=0.2 sonnet=0.02
+answer=0.6 late=0.2 sonnet=0.02 db=ndr_stress
 while [ $# -gt 0 ]; do case "$1" in
   --web-port) web_port="$2"; shift 2;;   --tms-port) tms_port="$2"; shift 2;;
   --error-rate) error_rate="$2"; shift 2;; --lost-rate) lost_rate="$2"; shift 2;;
@@ -28,11 +29,12 @@ while [ $# -gt 0 ]; do case "$1" in
   --update-per-min) updates="$2"; shift 2;; --max-new) max_new="$2"; shift 2;;
   --reminder) reminder="$2"; shift 2;;     --handover) handover="$2"; shift 2;;
   --answer-share) answer="$2"; shift 2;;   --late-share) late="$2"; shift 2;;
-  --sonnet-share) sonnet="$2"; shift 2;;
+  --sonnet-share) sonnet="$2"; shift 2;;  --db) db="$2"; shift 2;;
   --no-actors) actors=0; shift;;           --no-crowd) crowd=0; shift;;
   *) die "unknown option $1";;
 esac; done
 
+[[ "$db" =~ ^ndr_stress[a-z0-9_]*$ ]] || die "--db must start with ndr_stress (it is dropped and recreated)"
 [ -x "$PY" ] || die "run scripts/setup.sh first"
 [ -f "$ROOT/local/ndr_events.jsonl" ] || die "local/ndr_events.jsonl is missing (client data, not in git)"
 for port in "$web_port" "$tms_port"; do
@@ -54,18 +56,18 @@ printf '{"target":"%s","tms_url":"%s","status":"starting","started":"%s","remind
 
 # Fresh database: the app starts knowing nothing, so it first-loads the 2,000 open NDRs.
 require_pg; cluster_exists || die "no database cluster, run scripts/setup.sh first"; start_cluster
-pg_query "drop database if exists ndr_stress with (force)" >/dev/null
-pg_query "create database ndr_stress" >/dev/null
+pg_query "drop database if exists $db with (force)" >/dev/null
+pg_query "create database $db" >/dev/null
 
 export APP_ENV=development WEB_HOST=127.0.0.1 WEB_PORT="$web_port"
-export DATABASE_URL="postgresql://$PG_USER@localhost:$PG_PORT/ndr_stress"
+export DATABASE_URL="postgresql://$PG_USER@localhost:$PG_PORT/$db"
 export TMS_BASE_URL="$tms" TMS_API_KEY="$(cat "$RUN/tms/key")"
 export EVAL_HOOKS_ENABLED=false NO_REPLY_REMINDER_DELAY="$reminder" NO_REPLY_HANDOVER_DELAY="$handover"
 export NDR_RUN_DIR="$RUN/app/run" NDR_LOG_DIR="$RUN/app/logs" NDR_SKIP_FRONTEND=1
 "$PY" -m app.cli migrate >/dev/null
 "$PY" -m app.cli seed-brands >/dev/null
 "$PY" -m app.cli seed-demo-users >/dev/null
-echo "database: ndr_stress, fresh"
+echo "database: $db, fresh"
 
 nohup "$PY" "$BIN/sim_tms.py" --run "$RUN" --port "$tms_port" --error-rate "$error_rate" \
   --lost-rate "$lost_rate" >>"$RUN/tms/sim_tms.log" 2>&1 &

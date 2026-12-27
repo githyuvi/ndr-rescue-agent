@@ -337,3 +337,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | The rerun of three models, the rate limiter fixed, prompt understand_v5 (ACT-047) | Human ran the models; AI compared them, fixed the limiter and the prompt without calling a model; review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Demo usage script and forty demo desk users (ACT-048) | Human set the split and the inputs; AI wrote and tried the script; human review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Final doc cleanup (ACT-049) | Human asked for the fixes and the branch; AI edited the README and requirements checklist; human review TBD |
+| 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | First full fake-TMS stress run, and fixes to the simulation skill (ACT-051) | Human chose the run settings and asked for the fixes; AI ran the run and fixed the skill; human review TBD |

@@ -185,7 +185,7 @@ class SimTms(FakeTms):
                 self.script.extend(str(s) for s in body["script"])
             if "outage_s" in body:
                 self.outage_until = time.time() + max(0.0, float(body["outage_s"]))
-            self._note("faults", by, **body)
+            self._note("faults", by, **{k: v for k, v in body.items() if k != "by"})
             return 200, self._faults()
         return _error(404, "NOT_FOUND")
 

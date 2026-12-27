@@ -13,11 +13,15 @@ a class from its hash, so a run can be repeated:
 What a customer says: the lines of the eval case for its NDR when there is one, else short lines that
 fit its reason in its language (en, hinglish, hi, ta). One line per message from the other side;
 when the lines run out the customer goes quiet. ``--sonnet-share`` of the answering customers are
-put in ``registry/sonnet-queue.jsonl`` for the Sonnet crowd agent and skipped here; one the agent has
-not claimed (``registry/sonnet-claimed.txt``) within ``--sonnet-grace`` minutes is played here after all.
+put in ``registry/sonnet-queue.jsonl`` for the Sonnet crowd agent and skipped here, but only once the
+crowd has seen their chat open with a message from the other side, so the agent never waits on a
+customer the app has not reached. One the agent has not claimed (``registry/sonnet-claimed.txt``)
+within ``--sonnet-grace`` minutes of being queued is played here after all.
 Any phone in the claimed file, queued or not, is left to the agent that claimed it.
 
-Writes ``crowd/stats.json`` every 30 s (classes, sign-ins, ingest lag, messages, statuses, latency)
+Writes ``crowd/stats.json`` every 30 s (classes, sign-ins, ingest lag, messages, statuses, latency).
+``ingest_lag_s`` counts only customers who got a chat; ``waiting_for_chat`` counts the signed-in ones
+still without one, and ``waiting_for_chat_s`` how long they have waited so far.
 and compact traffic to ``traffic/crowd.jsonl``. Stops when ``run.json`` says ``"status": "stopped"``.
 """
 
@@ -107,6 +111,7 @@ class Customer:
     seen_at: float  # when its first NDR appeared in the TMS
     awbs: set[str] = field(default_factory=set)
     case: str | None = None
+    reading: str = ""
     sonnet: bool = False
     token: str | None = None
     said: int = 0
@@ -191,30 +196,12 @@ class Crowd:
         else:
             table = LINES.get(reading) or LINES["OTHER"]
             lines = list(table.get(lang) or table["en"])
-        person = Customer(phone, cls, lang, lines, seen_at, {awb}, case.id if case else None)
+        person = Customer(phone, cls, lang, lines, seen_at, {awb}, case.id if case else None, reading)
         person.sonnet = cls == "answers" and bucket(phone, "sonnet") < a.sonnet_share
         self.people[phone] = person
         self.stats[f"class_{cls}"] += 1
         if cls == "never":
             return
-        if person.sonnet:
-            self.queue.write(
-                json.dumps(
-                    {
-                        "phone": phone,
-                        "awbs": sorted(person.awbs),
-                        "case": person.case,
-                        "lang": lang,
-                        "lines": lines,
-                        "reading": reading,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
-            self.queue.flush()
-            self.queued_at[phone] = now()
-            self.stats["to_sonnet"] += 1
         if cls == "answers":
             first = seen_at + self.rng.uniform(20, 240)
         else:  # past the reminder; some past the handover too
@@ -305,7 +292,8 @@ class Crowd:
         if person.phone in self.claimed:  # an agent plays this one (the Sonnet agent or a hand-driven one)
             self.stats["played_by_agent"] += 1
             return None
-        if person.sonnet and now() - self.queued_at.get(person.phone, 0) < self.args.sonnet_grace * 60:
+        queued = self.queued_at.get(person.phone)
+        if queued is not None and now() - queued < self.args.sonnet_grace * 60:
             return now() + 60
         if person.token is None:
             r = await self.call(person, "POST", "/api/chat/login", {"phone": person.phone[2:]})
@@ -329,6 +317,12 @@ class Crowd:
         if person.first_thread_at is None:
             person.first_thread_at, person.idle = now(), 0
             self.lags.append(person.first_thread_at - person.seen_at)
+        if person.sonnet and queued is None:
+            opened = [t["id"] for t in threads if t.get("last_text")]
+            if not opened:
+                return now() + 30  # the chat is there but nothing has been said yet: wait for the opener
+            self.hand_to_sonnet(person, opened)
+            return now() + 60
         if person.pending:
             thread, person.pending = person.pending, None
             if person.said < len(person.lines):
@@ -396,6 +390,28 @@ class Crowd:
         else:
             self.schedule(phone, again)
 
+    def hand_to_sonnet(self, person: Customer, threads: list[str]) -> None:
+        """Queue a customer whose chat has opened, for the Sonnet agent."""
+        self.queue.write(
+            json.dumps(
+                {
+                    "phone": person.phone,
+                    "login": person.phone[2:],  # the chat sign-in takes the ten digits, without 91
+                    "awbs": sorted(person.awbs),
+                    "threads": threads,
+                    "case": person.case,
+                    "lang": person.lang,
+                    "lines": person.lines,
+                    "reading": person.reading,
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        self.queue.flush()
+        self.queued_at[person.phone] = now()
+        self.stats["to_sonnet"] += 1
+
     def write_stats(self) -> None:
         def spread(values: list[float]) -> dict:
             v = sorted(values)
@@ -408,12 +424,19 @@ class Crowd:
                 "max": round(v[-1], 1),
             }
 
+        waiting = [
+            now() - p.seen_at
+            for p in self.people.values()
+            if p.token is not None and p.first_thread_at is None and not p.done
+        ]
         out = {
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "customers": len(self.people),
             "active": sum(1 for p in self.people.values() if not p.done and p.cls != "never"),
             "counts": dict(self.stats),
             "ingest_lag_s": spread(self.lags),
+            "waiting_for_chat": len(waiting),
+            "waiting_for_chat_s": spread(waiting),
             "agent_reply_seen_after_s": spread(self.reply_waits),
             "send_ms": spread(self.send_ms[-5000:]),
             "requests": dict(self.statuses.most_common(40)),

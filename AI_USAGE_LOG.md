@@ -1629,3 +1629,41 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-051: The first full fake-TMS stress run, and fixes to the simulation skill
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.5 (lead); Sonnet 5.5 (customer agent); persona agents on their own configured models
+
+### Human Request
+
+- Run `/stress-test-with-fake-tms-simulation` with the full defaults
+- Then fix the problems the run found in the skill, on a new branch, and open a PR
+
+### AI Execution
+
+- Ran the simulation for 33 minutes on this machine: 16,499 new NDRs on top of the 2,000 existing ones, TMS churn, a fault storm, a 2-minute TMS outage, 5 desks, an ops lead, a TMS operator and the Sonnet customer agent
+- Wrote the report in the gitignored run folder; it is not in the repo
+- Fixed the skill:
+  - The crowd now queues a customer for the Sonnet agent only once its chat has opened. Under load the agent had been waiting on customers the app had not reached.
+  - Queue entries carry the 10-digit `login` and the thread ids
+  - `crowd/stats.json` adds `waiting_for_chat` and `waiting_for_chat_s`, because the ingest lag only counted customers who got a chat
+  - The fake TMS's `POST /_sim/faults` no longer answers 422 when the body has `by`
+  - `up.sh --db` creates a database with another name, so a new run need not drop the last run's
+  - `SKILL.md` has a guard check the lead runs itself, and says to resume persona agents rather than spawn new ones
+- Checked the fixes in a short run on spare ports with a throwaway database, then dropped that database
+
+### AI Decisions / Recommendations
+
+- No app code changed. The run's app findings are in the report for the user.
+- `--db` must start with `ndr_stress`, so the option can never drop another database
+
+### Human Decisions
+
+- Full defaults for the run; a new branch, then commit and PR for the skill fixes
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
