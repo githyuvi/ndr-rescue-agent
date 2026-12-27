@@ -8,7 +8,22 @@ keywords: [
   floor, pg, hostel, lines, kunj, ghar number, ghar no, house number, village, mohalla, chowk, salai,
   फ्लैट, फ़्लैट, मकान, घर नंबर, प्लॉट, कमरा, सेक्टर, ब्लॉक, गली, लेन, रोड, मार्ग, नगर, कॉलोनी, विहार,
   अपार्टमेंट, सोसाइटी, निवास, टावर, मोहल्ला, चौक, गाँव, गांव,
+  ਮਕਾਨ, ਗਲੀ, ਨਗਰ,
   வீடு, வீட்டு எண், கதவு எண், பிளாட் எண், பிளாட், கதவு, தெரு, சாலை, நகர், காலனி, அபார்ட்மெண்ட், அபார்ட்மென்ட், குடியிருப்பு, மாடி, கிராமம்
+]
+
+# Keywords that are also ordinary words. With the words for a house (house_units.yaml), the masker does
+# not take one alone as a sign of a place.
+weak_keywords: [village, floor, stage, lines, cross, hostel, मोहल्ला, गाँव, गांव, கிராமம், மாடி, ਮਕਾਨ]
+
+# Places that people give as a landmark. A short answer holding one is taken as the landmark when only
+# that is missing: "Metro Station".
+landmark_nouns: [
+  station, temple, mandir, masjid, church, gurdwara, school, college, hospital, clinic, mall, bank, atm,
+  market, bazaar, tower, gate, stand, depot, office, medical, medicals, store, shop, dairy, bakery, stall,
+  tank, pillar, library, hall, signal, bridge, garden, theatre, sweets,
+  मंदिर, मस्जिद, गुरुद्वारा, स्टेशन, स्कूल, कॉलेज, अस्पताल, बैंक, बाज़ार, गेट, अड्डा, डेयरी, दुकान, टंकी, डाकघर,
+  கோயில், கோவில், பள்ளி, மருத்துவமனை, வங்கி, சந்தை, நிலையம், பூங்கா, பூத், கடை
 ]
 
 # A keyword only in front of a number. Without one it can be a phone number ("தவறான எண்" is "wrong
@@ -18,8 +33,8 @@ before_a_number: [எண், shop, shop no, shop no., shop number]
 # Talk that is not part of an address. It is trimmed from both ends of a segment, and a segment
 # without an address keyword or house number that holds one is left out.
 chatter: [
-  a, the, is, are, am, was, it, its, it's, this, that, my, our, i, me, we, you, to, at, on, in, of, for,
-  and, but, so, not, no, yes, ok, okay, please, pls, plz, sorry, hi, hello, sir, madam, actually,
+  a, the, is, are, am, was, it, its, it's, this, that, my, our, i, me, we, you, to, at, "on", in, of, for,
+  and, but, so, not, "no", "yes", ok, okay, please, pls, plz, sorry, hi, hello, sir, madam, actually,
   correct, wrong, right, new, full, address, change, update, use, send, deliver, delivery, come, should,
   be, here, there, will, can, want, missing, number, pin, pincode, code, city, landmark, order, parcel,
   have, has, had, stay, staying, live, living, reside, just, which, would, note, add, nr, landmark,

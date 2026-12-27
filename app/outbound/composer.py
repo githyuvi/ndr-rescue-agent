@@ -75,6 +75,10 @@ TEMPLATE_PARAMS: dict[str, tuple[str, ...]] = {
     "wrong_number_notice": (),  # to a stranger: it promises nothing (SD-62)
     "booking_stands": ("ops_contact",),
     "rto_override": ("ops_contact",),
+    "condolence": ("ops_contact",),  # SD-67
+    "received_notice": ("ops_contact",),  # SD-73
+    "other_parcel_notice": (),  # SD-75
+    "day_not_chosen": (),  # SD-70
     FALLBACK: (),
 }
 
@@ -244,13 +248,20 @@ def _localise(name: str, value: Any, language: Language, words: Words) -> str:
             return "\n".join(f"• {words.tables['fix'][v]}" for v in _items(value))
         case "address":
             if isinstance(value, AddressProposal):
-                return format_address(value, language)
-            return _clip(value, MAX_ADDRESS_CHARS)
+                return _literal(format_address(value, language))
+            return _literal(_clip(value, MAX_ADDRESS_CHARS))
         case "items":
             return _order_items(value, words)
         case "payment":
             return _payment(value, words)
+        case "item" | "brand":
+            return _literal(str(value))
     return str(value)
+
+
+def _literal(text: str) -> str:
+    """Text from the TMS or the customer with braces, which would read as a slot left unfilled."""
+    return text.replace("{", "(").replace("}", ")")
 
 
 def _clip(value: Any, limit: int) -> str:
@@ -260,7 +271,7 @@ def _clip(value: Any, limit: int) -> str:
 
 
 def _order_items(items: Sequence[tuple[str, int]], words: Words) -> str:
-    shown = [f"{_clip(name, MAX_ITEM_CHARS)} × {qty}" for name, qty in items[:MAX_ITEMS]]
+    shown = [f"{_literal(_clip(name, MAX_ITEM_CHARS))} × {qty}" for name, qty in items[:MAX_ITEMS]]
     if left := len(items) - len(shown):
         shown.append(words.tables["items"]["more"].format(count=left))
     return ", ".join(shown) or "—"

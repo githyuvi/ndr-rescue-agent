@@ -26,6 +26,7 @@ __all__ = [
     "format_address",
     "normalise_digits",
     "parse_address",
+    "shows_a_place",
 ]
 
 _DATA = Path(__file__).parent / "data"
@@ -91,8 +92,9 @@ KNOWN_CITIES = frozenset(
     if line.strip() and not line.startswith("#")
 )
 
-# Python's \b breaks inside Devanagari and Tamil words, so word edges are spelled out.
-_WORD = r"\w\u0900-\u0963\u0971-\u097F\u0B80-\u0BFF"
+# Python's \b breaks inside Indian words, so word edges are spelled out: \w does not include vowel signs.
+# Devanagari without its full stops, then Bengali to Malayalam.
+_WORD = r"\w\u0900-\u0963\u0971-\u097F\u0980-\u0D7F"
 _START, _END = rf"(?<![{_WORD}])", rf"(?![{_WORD}])"
 
 
@@ -113,6 +115,9 @@ _KEYWORD = re.compile(
     rf"|(?:{_alternation(_WORDS['before_a_number'])})(?=[ \t]*\d))",
     re.IGNORECASE,
 )
+_LANDMARK_NOUNS = frozenset(_WORDS["landmark_nouns"])
+# What ends a sentence, or a label such as "Here is the full one:".
+_SENTENCE_END = ".।!?"
 _LEAD_IN = re.compile(rf"(?:{_alternation(_WORDS['lead_ins'])}){_END}", re.IGNORECASE)
 _PREPOSITION = _phrases(_MARKERS["preposition"])
 _POSTPOSITION = _phrases(_MARKERS["postposition"])
@@ -312,6 +317,13 @@ def _line_segment(text: str, start: int, end: int) -> tuple[int, int, bool] | No
         preceding = tokens[index - 1][0] if index else ""
         if _KEYWORD.fullmatch(word):
             return True
+        if len(word) == 1 and word.isalpha() and _KEYWORD.fullmatch(preceding):  # "Block A"
+            return True
+        numbering = ("no", "number")  # "Shop no 5": the "no" is not talk
+        if (word.casefold() in numbering and preceding.casefold() in _HOUSE_UNITS) or (
+            following.casefold().strip(".") in numbering and word.casefold() in _HOUSE_UNITS
+        ):
+            return True
         pair = f"{word} {following}".strip(), f"{preceding} {word}".strip()
         return any(_KEYWORD.fullmatch(p) for p in pair)
 
@@ -365,13 +377,33 @@ def _unit_of(match: re.Match[str]) -> str:
     return _HOUSE_UNITS.get(word, word)
 
 
+def _is_lead_in(text: str, start: int, end: int) -> bool:
+    """A sentence or a label in front of the address: "The address was wrong.", "New one:"."""
+    body, mark = text[start:end], text[end : end + 1]
+    if not mark or any(c.isdigit() for c in body):
+        return False
+    if mark == ":":
+        return not _KEYWORD.search(body)
+    return mark in _SENTENCE_END and sum(map(_is_chatter, body.split())) >= 2
+
+
 def _find_line1(text: str) -> list[Span]:
     """The segments that make up line 1, or nothing if none of them reads like an address."""
     text = _PHONE.sub(lambda m: "\n" * len(m[0]), text)
-    kept = [s for start, end in _segments(text) if (s := _line_segment(text, start, end))]
+    segments = _segments(text)
+    kept = [s for start, end in segments if (s := _line_segment(text, start, end))]
+    numbered = (a for a, b, _ in kept if any(c.isdigit() for c in text[a:b]))
+    first = next(numbered, next((start for start, _, address_like in kept if address_like), None))
+    if first is not None:
+        lead_ins = [(a, b) for a, b in segments if b <= first and _is_lead_in(text, a, b)]
+        kept = [s for s in kept if not any(a <= s[0] < b for a, b in lead_ins)]
     if not any(address_like for _, _, address_like in kept):
         return []
     body = "".join(text[a:b] for a, b, _ in kept)
+    # "I moved to my new house yesterday": a sentence that names no place is not line 1
+    talk = not any(c.isdigit() for c in body) and sum(map(_is_chatter, text.split())) >= 2
+    if talk and not shows_a_place(text):
+        return []
     if len(kept) == 1 and _is_house_number(body):
         return [Span(kept[0][0], kept[0][1], "line1")]
     if sum(c.isalnum() or unicodedata.category(c).startswith("M") for c in body) < 6:
@@ -396,6 +428,77 @@ def detect_spans(raw: str, *, known_cities: frozenset[str] = KNOWN_CITIES) -> li
         text = _cut(text, city.start, city.end)
     spans += _find_line1(text)
     return sorted(spans, key=lambda s: s.start)
+
+
+# ------------------------------------------------------------------------------------------- masking
+#
+# The span finder above errs towards reading words as an address, which suits the address flow. The
+# masker must hide an address, and must not hide a sentence such as "the house was locked". So it asks
+# first whether the message shows any sign of a place at all. A message with one is masked as before.
+
+# Words for a home, or ordinary words that also occur in addresses: alone they are not a sign of a place.
+_WEAK = frozenset(_WORDS["weak_keywords"]) | frozenset(_HOUSE_UNITS)
+_AREA_WORD = re.compile(
+    rf"{_START}(?:{_alternation([w for w in _WORDS['keywords'] if w not in _WEAK])}){_END}", re.IGNORECASE
+)
+_WEAK_WORD = _phrases(sorted(_WEAK))
+# Numbers that say when or how much. Only in a context that cannot be a house number: "on 30/12" and
+# "30/12 evening" are dates, and "14/2, Koramangala" stays a house number.
+_WHEN_WORDS = r"(?:morning|afternoon|evening|night|subah|dopahar|shaam|ko|को|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை)"
+_WHEN_OR_MONEY = re.compile(
+    rf"{_START}(?:on|date)\s+\d{{1,2}}/\d{{1,2}}(?![\w/\-])"
+    rf"|(?<![\w/\-])\d{{1,2}}/\d{{1,2}}(?=\s+{_WHEN_WORDS}{_END})"
+    rf"|{_START}(?:at|around|by|after|till|until)\s+\d{{1,2}}(?:[.:]\d\d)?(?![\w/\-])(?!\s*,\s*(?-i:[A-Z]))"
+    rf"|\d{{1,2}}\s*(?:மணி|दिन|நாள்)[{_WORD}]*"
+    rf"|\d+\s*(?:%|rupees?{_END}|rupaye{_END}|रुपये|रुपए|ரூபா[{_WORD}]*)"
+    r"|(?<!\S)\d{1,2}[.)](?=\s)",  # "1. ... 2. ..." numbers a list
+    re.IGNORECASE,
+)
+
+
+_HOME_WORDS = "|".join(sorted(map(re.escape, _HOUSE_UNITS), key=len, reverse=True))
+_HOME_WORD = re.compile(
+    rf"(?<![{_WORD}])(?:{_HOME_WORDS})(?![{_WORD}])",
+    re.IGNORECASE,
+)
+
+
+def shows_a_place(text: str, plain: frozenset[str] = frozenset()) -> bool:
+    """Whether ``text`` holds anything that only an address would: a street or area word, a numbered
+    flat or house, a house number, a landmark, a pincode, or a short name with a word for a home.
+
+    ``plain``: words that name no place, for a landmark such as "doctor ke paas".
+    """
+    text = _PLACEHOLDER.sub("\n", _nfc(normalise_digits(text)))
+    text = _PHONE.sub("\n", text)
+    if _MARKED_PIN.search(text) or _SIX.search(text):
+        return True
+    text = _DATE_OR_TIME.sub("\n", _WHEN_OR_MONEY.sub("\n", _UNITS.sub("\n", text)))
+    if _AREA_WORD.search(text) or any(_unit_of(m) in _HOUSE_UNITS.values() for m in _NUMBERED.finditer(text)):
+        return True
+    # "my flat number is 21 not 12": a home and a number, with words between them
+    if _HOME_WORD.search(text) and re.search(r"\d", text):
+        return True
+    if landmark := _find_landmark(text):
+        value = landmark[0]
+        words = {t[0].casefold() for t in _tokens(text, value.start, value.end)}
+        if not words <= plain:
+            return True
+    for start, end in _segments(text):
+        words = [t[0] for t in _tokens(text, start, end)]
+        if any(_HOUSE_SHAPE.fullmatch(w) and not w.isdigit() for w in words):
+            return True
+        # "12, Hadapsar" and "14 Shanti Kunj", but not "2 parcels".
+        for index, word in enumerate(words):
+            following = words[index + 1] if index + 1 < len(words) else ""
+            if word.isdigit() and (len(words) == 1 or following[:1].isupper()):
+                return True
+        body = text[start:end]
+        if _WEAK_WORD.search(body) and len(words) <= 3:
+            others = {w.casefold() for w in words if not _WEAK_WORD.fullmatch(w)}
+            if others and not others & (plain | _CHATTER):
+                return True
+    return False
 
 
 # -------------------------------------------------------------------------------------------- parser
@@ -471,6 +574,9 @@ def parse_address(
         elif span.kind == "city":
             supplied["city"] = _value(text, span.start, span.end)
     lines = [_value(text, s.start, s.end) for s in spans if s.kind == "line1"]
+    if not spans and previous.line1 and previous.pincode and not previous.landmark:
+        if landmark_answer := _short_landmark(text):  # the only thing we asked for
+            supplied["landmark"] = landmark_answer
     if lines:
         supplied["line1"] = _merge_line1(previous.line1, ", ".join(line for line in lines if line))
 
@@ -485,6 +591,16 @@ def parse_address(
         pincode_format=fmt,  # type: ignore[arg-type]
         missing=tuple(f for f in ("line1", "landmark", "pincode") if not getattr(draft, f)),
     )
+
+
+def _short_landmark(text: str) -> str | None:
+    """A reply that is nothing but the name of a place: "Metro Station"."""
+    words = [t[0] for t in _tokens(text, 0, len(text))]
+    if not 1 <= len(words) <= _MAX_LANDMARK_TOKENS or any(map(_is_chatter, words)):
+        return None
+    if not any(word.casefold() in _LANDMARK_NOUNS for word in words):
+        return None
+    return _value(text, 0, len(text))
 
 
 _LANDMARK_LABEL = {

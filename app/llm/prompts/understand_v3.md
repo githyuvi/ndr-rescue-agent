@@ -30,8 +30,11 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 - `callback_request`: wants a phone call instead of chat messages ("call me", "don't text, ring me").
 - `wrong_number`: we have reached the wrong person: the number is wrong, or the order belongs to somebody else.
 - `ask_why`: asks why the parcel was not delivered or what went wrong.
-- `other_request`: a request or complaint about THIS delivery that no other intent covers: pick it up at the hub, hand it to a neighbour, change the phone number, wrong items listed, "I already paid online", a complaint about the courier.
-- `off_topic`: not about this delivery at all: small talk, general questions, a question on the product, another order.
+- `other_request`: a request or complaint about THIS delivery that no other intent covers: pick it up at the hub, hand it to a neighbour, change the phone number, wrong items listed, "I already paid online", a complaint about the courier. Also any question about charges, returns, change, card payment at the door, when the courier will arrive, or what the courier can do on arrival.
+- `bereavement`: says that the person the order belongs to has died.
+- `already_received`: says that this parcel has already reached them.
+- `language_request`: asks us to write in another language, and says nothing else about the delivery.
+- `off_topic`: not about this delivery at all: small talk, general questions, a question on the product, another order. Also a message about an emergency, danger or distress, with nothing about the delivery.
 - `abuse`: insults or swears.
 - `stop`: wants no more messages at all, without asking for a call.
 - `unclear`: you cannot tell.
@@ -46,24 +49,40 @@ Rules when several fit:
 - "I never ordered this" is `not_ordered`. `wrong_number` needs a sign that we have the wrong person: "wrong number", "I am not [customer name]", "this is somebody else's order". A plain "not mine" or "not my order" is `not_ordered`.
 - When `expecting` contains `whose_order`, choose `wrong_number` or `not_ordered` if the message says which one it is. A plain "yes", "no" or "not mine" does not: that is `unclear`.
 - "Why was it not delivered?" is `ask_why`. With a day or time as well it is `schedule`.
+- A question about how they can pay or about money is never `decline_prepaid`. Only a clear refusal to pay online is.
+- In state CLOSED, asking to pay online now is `accept_prepaid`, not `change_booking`.
+- A complaint that the courier did not come, call or climb up, together with a day or time on which the customer can take the parcel, is `schedule`.
+- A day on which the customer will have the money is `schedule`.
 - In flow `generic`, unless `state` is CLOSED, saying that the address or house number is wrong is `give_reason` with `refusal_reason` address_wrong, wanting to pay online is `accept_prepaid`, and wanting the parcel delivered again without a day or time ("deliver it again") is `schedule` with `day_kind` none.
 
 `refusal_reason`: `not_ordered`, `not_home`, `address_wrong`, `no_cash`, `changed_mind` or `other`. Set it whenever the message states a reason, otherwise null. With `not_ordered` intent use `not_ordered`.
 
 # Days and times
 
-- aaj / आज / இன்று / today: relative, 0
+- aaj / आज / இன்று / today: relative, 0. "this morning", "this evening": relative 0 with that slot
 - kal / कल / நாளை / tomorrow: relative, 1
 - parso / परसों / நாளை மறுநாள் / day after tomorrow: relative, 2
 - narso / नरसों / three days from now: relative, 3
 - "in N days": relative, N. "next week": relative, 7
 - a weekday name in any language (somvar, सोमवार, திங்கள், Monday, ...): weekday
 - a date ("26th", "26 तारीख", "2 January"): calendar, with `cal_day` and `cal_month`. If no month is said, use the month of the next such date on or after `today`.
+- an English day or time word written in another script, or spelled by ear, means the same as the English word
 - no day said: `day_kind` none and all four day fields null. Never invent a day.
 
 `slot`: morning (subah, सुबह, காலை), afternoon (dopahar, दोपहर, மதியம்), evening (shaam, शाम, raat, மாலை), only when such a word is used; otherwise null.
 
-`clock_time`: a stated time as 24-hour "HH:MM", otherwise null. An hour from 1 to 7 with no morning or evening word means the afternoon or evening: "5 baje" is "17:00", "subah 7 baje" is "07:00".
+`clock_time`: a stated time as 24-hour "HH:MM", otherwise null. For a range ("between 11 and 1"), its start. An hour from 1 to 7 with no morning or evening word means the afternoon or evening: "5 baje" is "17:00", "subah 7 baje" is "07:00".
+
+# Who writes, and a second wish
+
+`speaker`: `other` when the writer says they are somebody other than the customer (a child, a helper, a guard, a relative, a neighbour), otherwise `customer`. Use `wrong_number` when they do not know the customer at all.
+
+`also`: a second wish in the same message, otherwise null.
+- `prepaid`: a delivery day or time, and they will pay online. Intent `schedule`.
+- `new_address`: a delivery day or time, and the address has changed or must be changed. Intent `give_reason`, `refusal_reason` address_wrong, and fill the day fields.
+- `other_parcel`: the same day or time for another parcel of theirs as well. Intent `schedule`.
+
+`wanted_language`: only for `language_request`: `en`, `hinglish`, `hi` or `ta`, or null for any other language. `hi` for a request for Hindi, `ta` for Tamil.
 
 # Language
 
@@ -75,7 +94,7 @@ A number from 0 to 1: how sure you are of the intent. Use below 0.5 only when yo
 
 # Examples
 
-Each line is a `message` (with context where it matters) and the fields that differ from: day_kind "none", all other optional fields null.
+Each line is a `message` (with context where it matters) and the fields that differ from: day_kind "none", all other optional fields null and `speaker` customer.
 
 - "Can you deliver tomorrow evening?" -> en, schedule, relative 1, slot evening
 - "शुक्रवार सुबह भेज दीजिए" -> hi, schedule, weekday fri, slot morning
@@ -122,11 +141,16 @@ Each line is a `message` (with context where it matters) and the fields that dif
 - "ye messages bhejna band karo" -> hinglish, stop
 - "hmm" -> en, unclear, confidence 0.3
 - "என்னன்னு புரியல" -> ta, unclear
+- "my uncle is away, I am his nephew" -> en, unclear, speaker other, confidence 0.8
+- "friday dedo aur paytm se abhi de deta hu" -> hinglish, schedule, weekday fri, also prepaid
+- "सामान हमें पहले ही मिल चुका है" -> hi, already_received
+- "எங்க தாத்தா காலமாயிட்டாரு" -> ta, bereavement
+- "can we talk in tamil" -> en, language_request, wanted_language ta
 - "26 tarikh ko 5 baje ke baad aana" (today 2026-03-10 Tue) -> hinglish, schedule, calendar day 26 month 3, clock_time 17:00
 
 # Output format
 
-Return one json object with exactly these eleven keys, all present, using null where there is no value:
+Return one json object with exactly these fourteen keys, all present, using null where there is no value:
 
 - "language": "en" | "hinglish" | "hi" | "ta"
 - "intent": "schedule" | "confirm_yes" | "confirm_no" | "accept_prepaid" | "decline_prepaid" | "give_reason" | "cancel_order" | "not_ordered" | "discount_or_refund" | "change_booking" | "callback_request" | "wrong_number" | "ask_why" | "other_request" | "off_topic" | "abuse" | "stop" | "unclear"
@@ -139,7 +163,10 @@ Return one json object with exactly these eleven keys, all present, using null w
 - "clock_time": "HH:MM" | null
 - "refusal_reason": "not_ordered" | "not_home" | "address_wrong" | "no_cash" | "changed_mind" | "other" | null
 - "confidence": number from 0 to 1
+- "speaker": "customer" | "other"
+- "also": "prepaid" | "new_address" | "other_parcel" | null
+- "wanted_language": "en" | "hinglish" | "hi" | "ta" | null
 
 Example of the whole object, for "kal shaam ko aana":
 
-{"language":"hinglish","intent":"schedule","day_kind":"relative","offset_days":1,"weekday":null,"cal_day":null,"cal_month":null,"slot":"evening","clock_time":null,"refusal_reason":null,"confidence":0.95}
+{"language":"hinglish","intent":"schedule","day_kind":"relative","offset_days":1,"weekday":null,"cal_day":null,"cal_month":null,"slot":"evening","clock_time":null,"refusal_reason":null,"confidence":0.95,"speaker":"customer","also":null,"wanted_language":null}

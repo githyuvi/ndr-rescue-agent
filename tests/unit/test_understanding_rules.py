@@ -323,3 +323,38 @@ def test_no_messages_but_call_me_goes_to_the_desk(text: str, flow: Flow) -> None
 def test_other_call_messages_are_not_a_callback_request(text: str) -> None:
     result = Rules(Lexicons.load()).check(text, state=State.COLLECTING, flow=Flow.ADDRESS, language=None)
     assert result != CallbackRequest()
+
+
+@pytest.mark.parametrize("text", ["बंद करो ये सब, STOP", "enough of this. stop"])
+def test_an_opt_out_inside_a_longer_message_in_the_address_flow(rules, text):
+    assert check(rules, text, Flow.ADDRESS) == Stop()
+
+
+@pytest.mark.parametrize(
+    "text", ["bus stop ke paas", "Gandhi Road, stop, near the gate", "don't stop messaging me"]
+)
+def test_a_stop_beside_an_address_is_not_an_opt_out(rules, text):
+    assert check(rules, text, Flow.ADDRESS) != Stop()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "haan ye sahi hai",
+        "bilkul sahi, aage badho",
+        "haan ekdum sahi hai",
+        "ஆம், இதே முகவரி சரி",
+        "ha thik ache",
+        "ಹೌದು",
+        "ਹਾਂ ਜੀ",
+    ],
+)
+def test_a_fuller_yes_to_an_address(rules, text):
+    assert check(rules, text, Flow.ADDRESS, State.CONFIRMING) == Yes()
+
+
+@pytest.mark.parametrize(
+    "text", ["ye sahi nahi hai", "is this correct?", "haan but pincode galat", "this is the address"]
+)
+def test_not_a_yes_to_an_address(rules, text):
+    assert check(rules, text, Flow.ADDRESS, State.CONFIRMING) == AddressText()

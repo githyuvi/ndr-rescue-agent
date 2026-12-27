@@ -31,6 +31,7 @@ from app.tms.models import (
     AddressBody,
     BadItem,
     KeyRef,
+    NdrItem,
     ReattemptBody,
     RtoBody,
     canonical_json,
@@ -500,3 +501,10 @@ async def test_an_unsendable_key_is_refused_without_being_quoted(make, deadline,
         await read(client, deadline)
     assert secret not in "".join(traceback.format_exception(caught.value))
     assert transport.requests == limiter.admits == []
+
+
+@pytest.mark.parametrize(
+    "written,stored", [("cod", "COD"), ("Cod ", "COD"), ("COD", "COD"), ("Prepaid", "Prepaid")]
+)
+def test_cash_on_delivery_is_read_in_any_case(written, stored):
+    assert NdrItem.model_validate(ndr(payment_mode=written)).payment_mode == stored

@@ -139,5 +139,5 @@ def register_conversation_handlers(
     on(JobKind.STOP_PLAN, stop_plan)
     on(JobKind.FIRST_CONTACT, lambda job: turns.start(job.conversation_id, deadline=deadline()))
     on(JobKind.NDR_CLOSED, lambda job: turns.on_ndr_closed(job.conversation_id))
-    on(JobKind.REMINDER, lambda job: turns.on_timer(job.conversation_id, "reminder"))
-    on(JobKind.HANDOVER, lambda job: turns.on_timer(job.conversation_id, "handover"))
+    on(JobKind.REMINDER, lambda job: turns.on_timer(job.conversation_id, "reminder", job.message_id))
+    on(JobKind.HANDOVER, lambda job: turns.on_timer(job.conversation_id, "handover", job.message_id))

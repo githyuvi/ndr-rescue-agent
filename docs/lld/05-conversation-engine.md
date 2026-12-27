@@ -70,6 +70,10 @@ class Draft(BaseModel):            # frozen, extra="forbid"
     address: AddressDraft = AddressDraft()
     proposal: Proposal | None = None
     refusal_hint: Literal["not_ordered","refused_at_door"] | None = None
+    by_other: bool = False          # somebody else than the customer has written (SD-66)
+    deceased: bool = False          # SD-67
+    wants_prepaid: bool = False     # asked for with a day, offered once that is booked (SD-70)
+    asked_language: Language | None = None     # SD-71
 ```
 
 A day is stored as the resolved calendar date (`CalendarDay`), never as the customer's words, so "tomorrow" does not move overnight.
@@ -87,12 +91,15 @@ class Observation:
     address: AddressParse | None = None     # 07 §1.2, merged with the draft
     pincode: PincodeResult | None = None    # 07 §1.3
     non_text: bool = False
+    yes_word: bool = True              # a word that says yes is in the customer's text (06 §3.3)
+    holds_address: bool = False        # the masker hid an address in it
 
 class Sig:   # what the customer said (§3.7.1)
     Stop; Abuse; CallbackRequest; Cancel(not_ordered: bool); Discount; ChangeBooking; OffTopic; NonText
     Unclear; Yes; No; Schedule(day: DayExpr | None, slot: Slot | None); AddressGiven; AddressOk
     PrepaidAccept; PrepaidDecline; Reason(reason: RefusalReason)
     WrongNumber; AskWhy; OtherRequest; Redeliver     # Redeliver: wants the delivery, named no day or slot
+    Bereaved; AlreadyReceived; LanguageRequest
 
 # app/core/replies.py (in core, so decide() can build them)
 @dataclass(frozen=True)
@@ -169,8 +176,10 @@ def decide_after_write(ctx: TurnContext, results: Sequence[SettledWrite], *, liv
 def decide_refused(ctx: TurnContext, reason: RefusalReason) -> Decision: ...
 def stop_decision(ctx: TurnContext) -> Decision: ...
 def not_fixable_decision(ctx: TurnContext) -> Decision: ...        # SD-60
+def no_reply_decision() -> Decision: ...                            # SD-12, SD-78
+def reminder_decision(ctx: TurnContext) -> Decision: ...            # SD-78: repeats the open question
 def left_with_ops(conv: ConversationRow) -> bool: ...              # SD-63: the agent never speaks again
-def can_reopen(ctx: TurnContext) -> bool: ...                      # SD-63: after an off-topic close
+def can_reopen(ctx: TurnContext) -> bool: ...                      # SD-63, SD-76: after a polite close
 def classify(obs: Observation) -> Sig: ...
 def map_clock(clock_time: str | None) -> Slot | None: ...
 
@@ -193,7 +202,7 @@ TTL_S = 60
 
 Errors: `ConversationBusy` (409 `CONVERSATION_BUSY`), `ConversationNotFound` (404 `CONVERSATION_NOT_FOUND`), `EvalSessionExpired` (409, 02 §2.1), `NotAssigned` (403 `NOT_ASSIGNED`), `InvalidAction` (422 `VALIDATION_FAILED`), `WriteNotAllowed` (409 `LEDGER_REFUSED`), `NoTransition` (a bug, §4). There is one lease error: a busy lease and a lost fence both become `ConversationBusy`.
 
-Turn budgets inside a turn: the LLM call at most 12 s, the pincode check at most 8 s, each write at most 20 s, all capped by the caller's deadline.
+Turn budgets inside a turn: the LLM call at most 12 s, the pincode check and each write at most 35 s, all capped by the caller's deadline. 35 s lets one `Retry-After` wait of up to 33 s [Obs] finish.
 
 ## 3. Algorithms
 
@@ -235,7 +244,7 @@ with lease (no wait; first_contact job: ConversationBusy → Requeue(1)):
       (opened_at stays null, so this NDR does not count as attempted)
       return
   if not gate.capabilities(channel).can_initiate: return     # a provider that needs the customer first (09 §3.6)
-  if reading == NOT_FIXABLE:                                        # SD-60
+  if reading == NOT_FIXABLE or parcel_is_gone(ndr.courier_remark):  # SD-60, SD-74 (07 §3.5)
       apply not_fixable_decision: HANDED_OVER, outcome handed_over, outcome_reason and needs_ops_reason
               'not_fixable', timeline HANDED_OVER; no message, no reminder job; opened_at stays null
       return
@@ -274,7 +283,7 @@ handle_inbound(cid, mid, deadline, wait):
        # STOP is handled the same way during a takeover (SD-32)
   5    d = decide(ctx, obs)
   6    apply d (§3.5), marking msg processed and storing the detected language   → write handles
-  7    for each handle: result = writeback.execute(handle, deadline = min(deadline, 20 s), P0)
+  7    for each handle: result = writeback.execute(handle, deadline = min(deadline, 35 s), P0)
        if any: d2 = decide_after_write(load(cid), results, live = channel != 'eval'); apply d2
   8    advance the STOP plan if the conversation is now STOPPING (§3.6)
   return TurnResult
@@ -291,7 +300,7 @@ observe(ctx, msg, deadline):
   llm_allowed = flow != ADDRESS                                       # address text never reaches the LLM (SD-05, SD-64)
                 and state not in (NEW, STOPPING)
                 and (state != CLOSED or outcome in rescued_*          # D11: only to spot a change request
-                     or can_reopen(ctx))                              # SD-63
+                     or can_reopen(ctx))                              # SD-63, SD-76
   if rule is NeedsLLM and llm_allowed:
       known = contact name and phone, NDR address and its hint, draft landmark and line1 (06 §3.4)
       masked = masker.mask(text, known)
@@ -301,23 +310,26 @@ observe(ctx, msg, deadline):
   if rule is AddressText:
       addr = parse_address(text, draft.address)                       # 07 §3.2
       if addr has a well-formed pincode and mode == agent and state not in (CLOSED, STOPPING):
-          pin = check_pincode(candidate, own or eval TMS client, ≤ 8 s)    # 07 §3.3
-  language = derive_language(detect_script(text), u, text, conv.language, rules)   # 06 §3.2
+          pin = check_pincode(candidate, own or eval TMS client, ≤ 35 s)   # 07 §3.3
+  language = the language asked for, when this message asks for one (SD-71)
+             else draft.asked_language, when the text is in Latin letters or has none
+             else derive_language(detect_script(text), u, text, conv.language, rules)   # 06 §3.2
+  yes_word = rules.has_yes(text); holds_address = the masker replaced an address
 ```
 
 **Plain yes or no.** The rules read them only in `CONFIRMING`. They get that state also while the current question is `ORDER`, so the usual answer to the general opener needs no LLM (SD-59), and while a prepaid switch is offered after a booking (SD-54).
 
-`UnderstandInput` (06 §1.4): `flow` is `reschedule`, `prepaid`, `refusal`, `cancel`, or `generic` for the others. `state` is the conversation state if it is one the LLM knows (`OPENED`, `REMINDED`, `COLLECTING`, `CONFIRMING`, `CLOSED`), else `COLLECTING`. It is also `COLLECTING` after an off-topic close, because `CLOSED` tells the model that a booking is done. `expecting` follows the current question (`CONFIRM` while there is a proposal): `DAY` → day and slot, `SLOT` → slot, `ACCEPTANCE` → acceptance, `REASON`, `OPTIONS` and `WHAT_WRONG` → reason, `CONFIRM` and `ORDER` → yes or no, `WHOSE` → whose order it is.
+`UnderstandInput` (06 §1.4): `flow` is `reschedule`, `prepaid`, `refusal`, `cancel`, or `generic` for the others. `state` is the conversation state if it is one the LLM knows (`OPENED`, `REMINDED`, `COLLECTING`, `CONFIRMING`, `CLOSED`), else `COLLECTING`. It is also `COLLECTING` after an off-topic or abuse close, because `CLOSED` tells the model that a booking is done. `expecting` follows the current question (`CONFIRM` while there is a proposal): `DAY` → day and slot, `SLOT` → slot, `ACCEPTANCE` → acceptance, `REASON`, `OPTIONS` and `WHAT_WRONG` → reason, `CONFIRM` and `ORDER` → yes or no, `WHOSE` → whose order it is.
 
 ### 3.5 Commit, then send (D1)
 
 `_apply(decision)`, one transaction:
 1. For each requested write: `writeback.request(tx, conv, action, payload, source='agent')` (08 §2). If the ledger **refuses** it, the decision is replaced by `decide_refused(ctx, reason, action)` (§4) in the same transaction, so the `WRITE_REFUSED` timeline entry is kept.
 2. The fenced commit of the changes (01 §3.1), with the sealed draft if it changed, the detected language if none was set, and `last_message_at` when a reply is queued.
-   When the state becomes `CLOSED` with any outcome but `closed_in_tms`, the NDR gets `handled_by_us = true` (SD-55). When an off-topic close is reopened, it goes back to `false`.
+   When the state becomes `CLOSED` with any outcome but `closed_in_tms`, the NDR gets `handled_by_us = true` (SD-55). When a polite close is reopened, it goes back to `false`.
 3. `suppress_contact`: `contacts.set_opted_out`.
 4. One `message` row per `ReplySpec`, composed now with `delivery = queued` (09 §3.1). A guardrail block is recorded (09 §3.2).
-5. Timeline events, then jobs. When the state becomes `STOPPING` on a non-eval conversation, a `stop_plan` job is added (04 §1.1).
+5. Timeline events, then jobs. A reply that leaves a question open (`COLLECTING` or `CONFIRMING`, mode agent) to a customer who has written adds a silence timer for their last message: `reminder`, or `handover` if the chat has had its reminder (SD-78, 04 §3.3). When the state becomes `STOPPING` on a non-eval conversation, a `stop_plan` job is added (04 §1.1).
 6. Alerts named by the decision, each with the conversation id.
 7. The inbound message is marked processed; `conversation.updated` is notified if anything changed.
 
@@ -363,11 +375,17 @@ STOP never writes an RTO (SD-41). The customer gets exactly one message, the STO
 ```text
 decide(ctx, obs):
   sig = classify(obs)                                # §3.7.1
+  if sig is Yes, not obs.yes_word and there is a proposal:          # no write on a doubtful yes
+      a re-attempt proposal and the reading has a day or slot: sig = Schedule
+      else if obs.holds_address: sig = Unclear
+  if the reading also wants prepaid, sig is PrepaidAccept and it has a day or slot: sig = Schedule   # SD-70
   if sig is Stop:             return stop_decision(ctx)
   if state == NEW:            return no change       # nothing has been said to the customer yet
-  if left_with_ops(conv):     return only the abuse flag if sig is Abuse, else no change     # SD-63
+  if left_with_ops(conv) or draft.deceased:
+                              return only the abuse flag if sig is Abuse, else no change     # SD-63, SD-67
   if sig is Abuse:            return abuse(ctx)
   if sig is CallbackRequest:  return callback(ctx)
+  if sig is Bereaved:         return bereaved(ctx)             # SD-67
   if state == CLOSED:         return closed(ctx, obs, sig)     # D11
   if state == STOPPING:       return no change                 # STOP already in progress
   if sig is not OffTopic:     remove tries[off_topic]
@@ -379,9 +397,21 @@ decide(ctx, obs):
   handle(sig, obs)
 
 handle(sig, obs):
+  if the reading says somebody else is writing: draft.by_other = true           # SD-66, kept for the chat
+  if draft.by_other and the message is not theirs to send:                      # below
+      drop the proposal; handover(other_request); return
+  if the reading also gives a new address, and sig is Schedule, Reason, Redeliver or ChangeBooking:   # SD-70
+      address not allowed: handover(other_request)
+      else say day_not_chosen; switch to ADDRESS; ask_address; return
+  if sig is Schedule:
+      also prepaid: draft.wants_prepaid = true (somebody else: needs_ops(other_request) instead)   # SD-70
+      also another parcel: say other_parcel_notice                             # SD-75
   match sig:
     WrongNumber:   handover(wrong_number)                           # SD-62; never a TMS write
     OtherRequest:  handover(other_request)                          # SD-60
+    AlreadyReceived: drop the proposal; handover(other_request) with received_notice      # SD-73
+    LanguageRequest: draft.asked_language = the wanted one; ask the current question again, no try.
+                     The same language asked for twice is ask_again()                    # SD-71
     AskWhy:        ask_why(obs)                                     # below
     Cancel(n):     if already confirming a cancel: ask_again()     # a second "cancel" counts a try
                    if n: not_ordered()                              # below
@@ -401,9 +431,13 @@ ask_again(prefix…): q = current question (CONFIRM while confirming a proposal)
                     else ask q again (or repeat the confirmation)
 ```
 
+**Somebody else** (SD-66) may book a new delivery day and nothing more. Not theirs: `Cancel`, `PrepaidAccept`, `AddressGiven`, `Reason(address_wrong | not_ordered | no_cash)`, a new address with a day, and a `Yes` that confirms a proposal other than a re-attempt.
+
+**Bereaved** (SD-67): one `condolence(ops_contact)`, proposal cleared, `draft.deceased` set, then ops with `other_request` and no write. After it the agent says nothing. In `CLOSED` after a rescue, `WRITING` and `HANDED_OVER` it sets `needs_ops` and says the same; a polite close is reopened first; `STOPPING` and other closed chats stay silent.
+
 **Abuse** (SD-33, SD-42): sets `abuse_flag` and records `ABUSE_FLAGGED` in every state. In `CLOSED` and `STOPPING` nothing else happens: a rescued outcome stays (SD-13) and STOP must finish. In `WRITING` the reply is `write_pending_notice`, so the confirmed write is still applied. Otherwise: reply `abuse_close(ops_contact)`, proposal cleared, `needs_ops` cleared, `CLOSED` with outcome `abuse_closed`. No write.
 
-**Callback request** (SD-34, never an opt-out): in `STOPPING` nothing; in `CLOSED` after a rescue only `needs_ops(callback_request)`; in `WRITING` `needs_ops(callback_request)` with `write_pending_notice`; in `HANDED_OVER` `needs_ops(callback_request)` with `handover_notice`; after an off-topic close, reopen, then `handover(callback_request)`; in any other state `handover(callback_request)`.
+**Callback request** (SD-34, never an opt-out): in `STOPPING` nothing; in `CLOSED` after a rescue only `needs_ops(callback_request)`; in `WRITING` `needs_ops(callback_request)` with `write_pending_notice`; in `HANDED_OVER` `needs_ops(callback_request)` with `handover_notice`; after a polite close, reopen, then `handover(callback_request)`; in any other state `handover(callback_request)`.
 
 **Off-topic** (SD-61): `tries[off_topic] += 1`. The first two in a row: `steer_back` and the current question again, or the confirmation again with its proposal kept. The third: reply `off_topic_close(ops_contact)`, proposal cleared, `needs_ops` cleared, `CLOSED` with outcome `off_topic_closed`.
 
@@ -417,13 +451,13 @@ ask_again(prefix…): q = current question (CONFIRM while confirming a proposal)
 
 **Left with ops** (`left_with_ops`, SD-63): `outcome_reason` is `wrong_number`, or it is `not_fixable` and the conversation is not `CLOSED`. The agent never resumes and says nothing. STOP still works. Abuse sets only the flag and the timeline event. `outcome_reason` survives a desk write that fails, so that write does not bring the agent back.
 
-**After an off-topic close** (SD-63, `_after_off_topic`): a message about the delivery reopens the conversation. `tries`, the outcome and `resolved_at` are cleared, the state is `COLLECTING`, `CONVERSATION_RESUMED` is recorded, and `handle` takes the message. The proposal went with the close: after CANCEL the question is `OPTIONS`, otherwise a question `CONFIRM` becomes the first question of the flow. There is no answer and no change:
-- for `OffTopic`, `Unclear` and `NonText`, and for `Yes`, `No` and `Discount` without a day or slot;
+**After a polite close** (off-topic SD-63, abuse SD-76; `_after_polite_close`): a message about the delivery reopens the conversation. `tries`, the outcome and `resolved_at` are cleared, the state is `COLLECTING`, `CONVERSATION_RESUMED` is recorded, and `handle` takes the message. The proposal went with the close: after CANCEL the question is `OPTIONS`, otherwise a question `CONFIRM` becomes the first question of the flow. There is no answer and no change:
+- for `OffTopic`, `Unclear`, `NonText` and `LanguageRequest`, and for `Yes`, `No` and `Discount` without a day or slot;
 - when `can_reopen` is false: the NDR is closed in the TMS, or another conversation is active for it (`superseded`).
 
-**Closed** (D11): only after a `rescued_*` outcome, and only for `ChangeBooking`, `Cancel`, `Schedule`, or (after `rescued_address`) an address message that adds a field: reply `booking_stands(ops_contact)` and set `needs_ops(change_request)`. The outcome stays as it is (SD-13). In every other case: no reply, no change. The message is stored and shown in the console.
+**Closed** (D11): only after a `rescued_*` outcome, and only for `ChangeBooking`, `Cancel`, `Schedule`, `OtherRequest`, `Discount`, `AlreadyReceived`, an `Unclear` message that holds an address, or (after `rescued_address`) an address message that adds a field: reply `booking_stands(ops_contact)` (`received_notice` for `AlreadyReceived`) and set `needs_ops(change_request)`. The outcome stays as it is (SD-13). In every other case: no reply, no change. The message is stored and shown in the console.
 
-**After a booked re-attempt** (SD-54, `_after_booking`): the conversation stays `CLOSED` with `rescued_reattempt` throughout. `PrepaidAccept`, when the order is COD, the brand allows prepaid and no payment-mode write is active or applied: the draft gets a `PrepaidProposal`, reply `confirm_prepaid`, timeline `CONFIRM_REQUESTED`. While that proposal is in the draft the rules read the message as in `CONFIRMING`. `Yes` then writes `payment_mode` (state `WRITING`); `No` or `PrepaidDecline` drops the proposal with no reply. Any other request (`ChangeBooking`, `Cancel`, `Schedule`, `AddressGiven`, `Reason`, a `PrepaidAccept` that cannot be done): `booking_stands(ops_contact)` and `needs_ops(change_request)`. Anything else: no reply; an offered proposal is dropped.
+**After a booked re-attempt** (SD-54, `_after_booking`): the conversation stays `CLOSED` with `rescued_reattempt` throughout. `PrepaidAccept`, from the customer (SD-66), when the order is COD, the brand allows prepaid and no payment-mode write is active or applied: the draft gets a `PrepaidProposal`, reply `confirm_prepaid`, timeline `CONFIRM_REQUESTED`. While that proposal is in the draft the rules read the message as in `CONFIRMING`. `Yes` then writes `payment_mode` (state `WRITING`); `No` or `PrepaidDecline` drops the proposal with no reply. Any other request (`ChangeBooking`, `Cancel`, `Schedule`, `OtherRequest`, `Discount`, `AlreadyReceived`, `AddressGiven`, `Reason`, a `PrepaidAccept` that cannot be done, an `Unclear` message that holds an address): `booking_stands(ops_contact)` (`received_notice` for `AlreadyReceived`) and `needs_ops(change_request)`. Anything else: no reply; an offered proposal is dropped.
 
 **Resume** (SD-22c): every `tries` counter is reset, the outcome and `needs_ops` are cleared, the state becomes `CONFIRMING` if the draft has a proposal, otherwise `COLLECTING`, and `CONVERSATION_RESUMED` is recorded.
 
@@ -446,6 +480,8 @@ The code rule wins when there is one; the LLM's reading is used only for `NeedsL
 | `non_text` | `NonText` |
 | no understanding, or `u.confidence < 0.5` | `Unclear` |
 | `u.intent = stop` | `Stop` (LLM backup) |
+| `bereavement` / `already_received` | `Bereaved` / `AlreadyReceived` |
+| `language_request` | `LanguageRequest`; `OtherRequest` for a language that is not one of ours (SD-71) |
 | `u.intent = callback_request` | `CallbackRequest` (LLM backup, SD-34) |
 | `u.intent = abuse` | `Abuse` (LLM backup) |
 | `cancel_order` / `not_ordered` | `Cancel(not_ordered = intent == not_ordered)` |
@@ -499,7 +535,7 @@ Switching flows drops what was being collected for the old fix (day, slot, propo
 | State / signal | Decision |
 |---|---|
 | `Yes` or `PrepaidAccept` | Collecting: proposal, `CONFIRMING`, `confirm_prepaid`. Confirming: `WRITING`, write `payment_mode {mode: prepaid}`. |
-| `No` or `PrepaidDecline` | `fallback(declined = prepaid)`, which offers a re-attempt with COD (SD-22a). |
+| `No` or `PrepaidDecline` | `fallback(declined = prepaid)`, which offers a re-attempt with COD (SD-22a). With a day or slot in the message and re-attempt allowed: prepaid counts as declined, switch to RESCHEDULE and handle the day there. |
 | other | `other` |
 
 **REFUSAL** (SD-04)
@@ -553,6 +589,8 @@ fallback(declined):
 | `no_reply` | None (D3: one reminder only) |
 | `not_fixable` | None (SD-60: the customer never hears from us) |
 
+A hand-over for `AlreadyReceived` or `Bereaved` says `received_notice` or `condolence` instead.
+
 ### 3.9 After a write (`decide_after_write`)
 
 Applied for each settled write in turn:
@@ -569,6 +607,8 @@ Applied for each settled write in turn:
 | Any other `Rejected`, or `Failed` | `handover(write_unresolved)` | Same |
 | A `payment_mode` write after a booked re-attempt (SD-54) | Applied: `prepaid_switched`, back to `CLOSED`, outcome stays `rescued_reattempt`. Pending on a live channel: `WRITING` and `write_pending_notice`. Anything else: `needs_ops(write_unresolved)`, back to `CLOSED`, `handover_notice` (`OPTED_OUT` as above, but the outcome stays) | Same |
 
+**A day and online payment** (SD-70): when the agent's own `reattempt` is applied and `draft.wants_prepaid` is set, prepaid is possible and not yet written, the reply also asks `confirm_prepaid`. The conversation is `CLOSED` with `rescued_reattempt` and the `yes` is read as in SD-54.
+
 **Desk writes** (`source = human`) use the same table with two differences: no agent reply is queued, and a desk write that is rejected (other than `OPTED_OUT`) or fails changes nothing unless the conversation was `WRITING` (the desk already sees the failure). A pending desk write on an eval conversation sets `needs_ops(write_unresolved)` instead of handing over.
 
 ### 3.10 Other entry points
@@ -579,7 +619,7 @@ Applied for each settled write in turn:
 - **`desk_action`**: acquire the lease with a 5 s wait, else 409 `CONVERSATION_BUSY`. The user must be assigned, or be an ops lead (403 `NOT_ASSIGNED`).
   - `opt_out`: run `stop_decision` with no confirmation message (the desk is talking to the customer itself), then advance the STOP plan with `source = human`. If no opt-out write was made, the customer had already opted out: 409 `LEDGER_REFUSED`.
   - The others are checked like a customer's (422 `VALIDATION_FAILED` on failure): `reattempt` needs a date and a slot that pass `validate_concrete` (07 §3.1); `address` needs `line1`, `landmark` and a well-formed pincode that `check_pincode` finds serviceable, and takes `city` from the payload or the NDR; `rto` takes a `reason` that is one of the fixed RTO reasons, or the customer-cancel reason; `prepaid` maps to `payment_mode`. `reattempt`, `address` and `prepaid` must be allowed by the brand.
-  - Then `writeback.request(source = human, user_id)`; a refusal is 409 `LEDGER_REFUSED` with the reason; else `execute(≤ 20 s)` and `decide_after_write`. It returns the write status; the console answers 202.
+  - Then `writeback.request(source = human, user_id)`; a refusal is 409 `LEDGER_REFUSED` with the reason; else `execute(≤ 35 s)` and `decide_after_write`. It returns the write status; the console answers 202.
 - **`ops_resolved`**: under the lease (5 s wait). `needs_ops = false`. If the state is `HANDED_OVER`, it becomes `CLOSED` with `resolved_at` and keeps the outcome `handed_over`. Timeline `OPS_RESOLVED {user_id, note}`, source `human`.
 
 ### 3.11 Eval turns (Arch §4.5)
@@ -629,6 +669,7 @@ Internal: `app.understanding` (rules, masker, gateway, script), `app.domain` (da
 - STOP: opt-out only after every kind of write, and with a write in flight it waits for it (SD-41, SD-46). Abuse and callback in every state (SD-33, SD-34, SD-42).
 - SD-59, SD-62: each row of GENERAL at each question; a prepaid order never hears an offer to pay online; no fix allowed → ops; "not ordered" asks whose order it is first, in every flow while the reason is unknown; the cause is never invented.
 - SD-61: steered back twice, then closed; any other message restarts the count; a proposal survives the first two and not the close.
+- SD-66 to SD-78: what somebody else may do; one message after a death and none later; two fixes in one message; a language request; a parcel already received; an abuse close reopened; the reminder that repeats the question.
 - SD-60, SD-63: `not_fixable` sends nothing; the agent stays silent after `not_fixable` and `wrong_number`, also after a desk write that failed; what reopens an off-topic close, what does not, and when it cannot be reopened.
 
 **Integration** (`tests/integration/test_conversation.py`: PostgreSQL, fake TMS, fake LLM, eval channel)
@@ -639,7 +680,8 @@ Internal: `app.understanding` (rules, masker, gateway, script), `app.domain` (da
 - STOP after a booking opts out only, then silence; STOP that lands mid-turn blocks the composed reply; STOP while a booking is pending sends the booking first; a STOP whose opt-out fails first is finished by the job.
 - A takeover mid-turn blocks the reply and STOP still works.
 - Two messages at once are handled one after the other.
-- Silence gets one reminder, then the desk.
+- Silence gets one reminder, then the desk, also after a reply (SD-78).
+- A day with online payment makes both writes, each with its own yes; a lost parcel in the remark is never written to.
 - A crash before the TMS call books once and confirms once.
 - The desk can book and opt out.
 - An NDR closed elsewhere closes quietly; an opted-out contact is not contacted.

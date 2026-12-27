@@ -70,4 +70,8 @@ templates:
   wrong_number_notice: "Batane ke liye dhanyavaad, aur pareshani ke liye maaf kijiye. Hamari team ko bata diya gaya hai. Aap is chat ko ignore kar sakte hain."
   booking_stands: "Pehle jo confirm hua tha, wahi rahega. Is chat mein use badla nahi ja sakta. Madad ke liye {ops_contact} par contact kijiye."
   rto_override: "Aapka order seller ko wapas bheja ja raha hai; madad ke liye {ops_contact} par contact kijiye."
+  condolence: "Yeh sunkar humein bahut dukh hua. Is order ko hamari team dekh legi. Kuch bhi zaroorat ho to {ops_contact} par contact kijiye."
+  received_notice: "Batane ke liye dhanyavaad. Hamari team record check karegi. Aap {ops_contact} par bhi baat kar sakte hain."
+  other_parcel_notice: "Aapke doosre parcel ki alag chat hai. Uske liye wahin reply kijiye."
+  day_not_chosen: "Naye address ke saath delivery ka din yahan nahi chuna ja sakta."
   fallback_safe: "Maaf kijiye, hamari taraf se kuch gadbad hui. Apna reply dobara bhejiye."
