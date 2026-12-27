@@ -18,7 +18,7 @@ from app.llm.types import ProviderError, ProviderResult
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, Masker
 from app.understanding.schema import GatewayError, UnderstandInput
-from eval_harness.simulated.__main__ import Budget
+from eval_harness.simulated.__main__ import Budget, _parallel_for
 from tests.unit.test_llm_gateway import GOOD, REF, FakeProvider, FakeRecorder
 
 KNOWN = KnownPII(("Asha",), "9876500001", "12 MG Road", "Pune", "411001")
@@ -52,21 +52,18 @@ def test_sarvam_is_limited_to_60_a_minute_and_nothing_is_invented_for_the_others
     assert DEEPSEEK_FLASH.limits.requests_per_minute is None
 
 
-async def test_calls_inside_the_limit_do_not_wait(fake_time):
-    lim = limiter(fake_time, 3)
-    for _ in range(3):
-        await lim.acquire(1.0)
+async def test_the_first_call_does_not_wait(fake_time):
+    await limiter(fake_time, 60).acquire(0.0)
     assert fake_time.sleeps == []
 
 
-async def test_calls_beyond_the_limit_wait_for_the_window(fake_time):
-    lim = limiter(fake_time, 2)
-    for _ in range(2):
+async def test_a_burst_no_longer_passes_calls_start_one_interval_apart(fake_time):
+    lim = limiter(fake_time, 60)  # one start a second
+    starts = []
+    for _ in range(5):
         await lim.acquire(100.0)
-    await lim.acquire(100.0)  # the third, at once: a minute after the first
-    assert fake_time.sleeps == [60.0]
-    await lim.acquire(100.0)  # the fourth: the window already holds the second and the third
-    assert fake_time.sleeps == [60.0]
+        starts.append(fake_time.now)
+    assert starts == [100.0, 101.0, 102.0, 103.0, 104.0]
 
 
 async def test_never_more_than_the_limit_in_any_minute(fake_time):
@@ -76,29 +73,48 @@ async def test_never_more_than_the_limit_in_any_minute(fake_time):
         await lim.acquire(1000.0)
         starts.append(fake_time.now)
     assert all(starts[i + 5] - starts[i] >= 60.0 for i in range(len(starts) - 5))
+    assert all(b - a == pytest.approx(12.0) for a, b in zip(starts, starts[1:], strict=False))
+
+
+async def test_an_idle_limiter_does_not_save_up_a_burst(fake_time):
+    lim = limiter(fake_time, 60)
+    await lim.acquire(0.0)
+    fake_time.now += 600.0
+    await lim.acquire(0.0)
+    await lim.acquire(100.0)  # the second after a long pause still waits an interval
+    assert fake_time.sleeps == [1.0]
 
 
 async def test_a_wait_past_the_deadline_fails_at_once_and_takes_no_slot(fake_time):
-    lim = limiter(fake_time, 1)
+    lim = limiter(fake_time, 6)  # an interval of 10 s
     await lim.acquire(1.0)
     with pytest.raises(RateLimited):
-        await lim.acquire(8.0)  # the slot is 60 s away
+        await lim.acquire(8.0)  # the next start is 10 s away
     assert fake_time.sleeps == []
-    fake_time.now += 60.0
-    await lim.acquire(0.0)  # the refused call left nothing behind
-    assert fake_time.sleeps == []
+    await lim.acquire(10.0)  # the refused call left nothing behind: still one interval, not two
+    assert fake_time.sleeps == [10.0]
 
 
-async def test_concurrent_callers_each_get_their_own_slot():
+async def test_six_queued_callers_at_60_a_minute_wait_at_most_5_seconds():
     waits = []
 
     async def sleep(seconds):
         waits.append(seconds)
 
-    now = 0.0
-    lim = RateLimiter(1, monotonic=lambda: now, sleep=sleep)
+    lim = RateLimiter(60, monotonic=lambda: 0.0, sleep=sleep)
+    await asyncio.gather(*(lim.acquire(8.0) for _ in range(6)))
+    assert sorted(waits) == [1.0, 2.0, 3.0, 4.0, 5.0]  # the first did not wait
+
+
+async def test_concurrent_callers_are_served_in_order():
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    lim = RateLimiter(1, monotonic=lambda: 0.0, sleep=sleep)
     await asyncio.gather(*(lim.acquire(1000.0) for _ in range(3)))
-    assert sorted(waits) == [60.0, 120.0]
+    assert waits == [60.0, 120.0]
 
 
 class FakeCompletion:
@@ -244,3 +260,12 @@ async def test_an_unusable_answer_is_paid_for():
     with pytest.raises(ProviderError):
         await _call(budget)
     assert (budget.paid, budget.refused) == (1, 0)
+
+
+def test_parallel_is_lowered_for_a_rate_limited_model_and_left_for_the_others(capsys):
+    sarvam = Inner()
+    sarvam.spec, sarvam.model = SARVAM_105B, "sarvam"
+    assert _parallel_for(sarvam, 6) == 6  # 8 s call timeout at 60 a minute: 6 queue for at most 5 s
+    assert _parallel_for(sarvam, 20) == 6
+    assert "lowered to 6" in capsys.readouterr().out
+    assert _parallel_for(Inner(), 20) == 20  # DeepSeek: no limit known
