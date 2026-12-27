@@ -1360,13 +1360,16 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Built `eval_harness/simulated/`: a simulated TMS with the client's 2,000 NDRs and 2,000 new ones, times that move with the day of the run, a feed test, scripted chats with scoring by code, and a report page
 - Six subagents wrote 150 cases (75 on existing and 75 on new NDRs) and the pools of reasons, from the requirements and decisions only; the main session reviewed every case and corrected or replaced those that were unclear in themselves
 - Live runs with DeepSeek on synthetic data, for about 0.3 US dollars at most: 140 of 150 chats passed, and 3,984 of 4,000 NDRs were read and opened as expected. The same chats started twelve weeks later gave the same results, apart from two that vary from run to run
-- Fifteen subagents wrote the other 1,350 cases, 675 on existing and 675 on new NDRs. They were checked by code (format, numbers used once, no prompt examples, invented phone numbers, bookable days, order of the writes), and the main session read about 100 of them. **None of the 1,350 has been played yet**
-- One critical finding: a customer who sends the same day twice gets a booking without having said yes. The target of 100% for this rule is missed. No product code was changed
+- Fifteen subagents wrote the other 1,350 cases, 675 on existing and 675 on new NDRs. They were checked by code (format, numbers used once, no prompt examples, invented phone numbers, bookable days, order of the writes), and the main session read about 100 of them
+- One critical finding of the pilot: a customer who sends the same day twice gets a booking without having said yes. No product code was changed
+- Live run of all 1,500 chats: 1,353 passed (90.2%), 17 critical findings, 6 min 28 s, 0.21 US dollars on the provider's dashboard. The main session read the failed chats: six critical findings are real
+- Corrected the eleven faults on the test side after that run: six cases with a missing or wrong value, one that expected a reminder the design does not send, and the consent check, which was too strict for four chats. Checked with unit tests and the stand-in model, not with a new live run
+- Wrote `docs/EVAL_REPORT.md`: outcome accuracy 94.4%, cost per rescued shipment 0.00022 to 0.00045 US dollars, causes of the failures and recommended fixes, none of them built
 - Artifacts: `eval_harness/`, `scripts/eval-harness.sh`, `tests/integration/fake_tms.py`, `tests/unit/test_eval_simulated.py`, `docs/lld/10-http-api.md`, `docs/lld/README.md`, `ARCHITECTURE.md`, `README.md`, `STAKEHOLDERS_SIMULATION.md`, `PROJECT_REQUIREMENTS.md`, `docs/deviations.md`, `docs/development/CURRENT_STATE.md`, `AI_USAGE_LOG.md`
 
 ### AI Decisions / Recommendations
 
-- Proposed SD-66 to SD-73 for situations that no decision covers, and later SD-74 to SD-76
+- Proposed SD-66 to SD-73 for situations that no decision covers, later SD-74 to SD-76, and SD-78 after the full run
 - Counts a write before the customer's yes as critical, also when the agent had asked for a yes
 
 ### Human Decisions
@@ -1374,6 +1377,7 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - Checked the pilot. Decided SD-66 to SD-73: the recommendations, except that items are always named (SD-69) and that messages about danger are out of scope and steered back to the delivery (SD-68)
 - Accepted all three recommendations of SD-74 to SD-76
 - The problems found are not to be fixed now
+- Asked for the live run of all 1,500, then for the eleven corrections and the new question, and for a report with outcome accuracy, cost per rescued shipment and recommended fixes
 
 ### Human Review
 
