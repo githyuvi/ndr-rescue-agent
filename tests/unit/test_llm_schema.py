@@ -29,7 +29,7 @@ def wire(**changes) -> dict:
     base = {
         "language": "en", "intent": "schedule", "day_kind": "none", "offset_days": None, "weekday": None,
         "cal_day": None, "cal_month": None, "slot": None, "clock_time": None, "refusal_reason": None,
-        "confidence": 0.9,
+        "confidence": 0.9, "speaker": "customer", "also": None, "wanted_language": None,
     }  # fmt: skip
     return base | changes
 
@@ -178,6 +178,12 @@ def test_every_reading_is_accepted(value):
 def test_an_invalid_reading_is_refused(data):
     with pytest.raises(ValueError):
         ReasonAnswer.from_wire(data)
+
+
+def test_who_writes_and_a_second_wish_are_read():
+    u = Understanding.from_wire(wire(speaker="other", also="prepaid", wanted_language="ta"))
+    assert (u.by_other, u.also, u.wanted_language) == (True, "prepaid", "ta")
+    assert Understanding.from_wire(wire()).by_other is False
 
 
 def test_wire_schema_matches_the_validator():

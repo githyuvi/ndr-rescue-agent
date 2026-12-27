@@ -116,6 +116,7 @@ The STOP confirmation is a `system` message, so that the gate also lets it throu
 | Results | `booking_confirmed`, `address_updated`, `prepaid_switched`, `rto_confirmed`, `write_pending_notice` | `date`, `slot` |
 | Interrupt prefixes | `decline_discount`, `steer_back`, `no_clear_reason`, `clarify`, `ask_text_only` | — |
 | Closings | `stop_confirm`, `abuse_close`, `off_topic_close` (SD-61), `handover_notice`, `wrong_number_notice` (SD-62), `booking_stands`, `rto_override` (SD-53) | `ops_contact` (not `stop_confirm` and `wrong_number_notice`) |
+| Special cases | `condolence` (SD-67), `received_notice` (SD-73), `other_parcel_notice` (SD-75), `day_not_chosen` (SD-70) | `ops_contact` (the first two) |
 | System | `fallback_safe` | — |
 
 `opener.reschedule` is used when the brand does not allow the reason's own fix (05 §3.1). `opener.general` is used when nobody could tell why the delivery failed (SD-59): it states no cause, and shows the order number, items, address and payment on separate lines. It may reach a stranger, so the caller passes the address without the house number (`address_hint`, 07 §3.2). `wrong_number_notice` goes to a stranger too: it thanks them and promises no contact.

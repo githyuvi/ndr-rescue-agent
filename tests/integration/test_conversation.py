@@ -16,7 +16,17 @@ from app.config import Settings
 from app.core.clock import IST
 from app.core.crypto import Crypto
 from app.core.deadline import Deadline
-from app.core.enums import ChannelName, Flow, JobKind, Mode, Outcome, ReasonReading, State, WriteStatus
+from app.core.enums import (
+    Action,
+    ChannelName,
+    Flow,
+    JobKind,
+    Mode,
+    Outcome,
+    ReasonReading,
+    State,
+    WriteStatus,
+)
 from app.core.ids import new_ulid, tenant_ref_for
 from app.core.records import NewConversation, NewNdr, Sealed
 from app.db.repos.contacts import ContactRepo
@@ -62,6 +72,9 @@ def wire(intent: str, **over) -> dict:
 
 
 ANSWERS = {
+    "and i will pay online": wire(
+        "schedule", day_kind="relative", offset_days=1, slot="evening", also="prepaid"
+    ),
     "day after tomorrow morning": wire("schedule", day_kind="relative", offset_days=2, slot="morning"),
     "tomorrow morning": wire("schedule", day_kind="relative", offset_days=1, slot="morning"),
     "tomorrow evening": wire("schedule", day_kind="relative", offset_days=1, slot="evening"),
@@ -942,6 +955,42 @@ async def test_silence_and_a_late_answer_in_the_general_flow(world) -> None:
     assert (conv.state, conv.needs_ops, conv.outcome) == (State.COLLECTING, False, None)
 
 
+async def test_silence_after_a_reply_gets_one_reminder_and_then_goes_to_ops(world) -> None:
+    cid = await world.webchat("AWB1")
+    await deliver(world, cid)
+    [confirm] = await world.tell(cid, "tomorrow evening please")
+    await world.clock.sleep(12 * 3600)
+    await world.drain()
+    conv = await world.conversation(cid)
+    assert conv.state is State.CONFIRMING and conv.reminder_sent_at is not None
+    reminder = (await world.sent(cid))[-1]  # it repeats the open question
+    assert "not heard from you" in reminder and confirm in reminder
+    await world.clock.sleep(12 * 3600)
+    await world.drain()
+    conv = await world.conversation(cid)
+    assert (conv.state, conv.needs_ops_reason) == (State.HANDED_OVER, "no_reply")
+    assert not await world.writes(cid)
+
+
+async def test_a_day_with_online_payment_makes_both_fixes_each_with_its_own_yes(world) -> None:
+    cid = await world.webchat("AWB1")
+    await world.tell(cid, "tomorrow evening, and I will pay online")
+    [booked] = await world.tell(cid, "yes")
+    assert "online" in booked.lower()  # the second question comes with the booking
+    await world.tell(cid, "yes")
+    assert [(w.action, w.status) for w in await world.writes(cid)] == [
+        (Action.REATTEMPT, WriteStatus.CONFIRMED),
+        (Action.PAYMENT_MODE, WriteStatus.CONFIRMED),
+    ]
+
+
+async def test_a_lost_parcel_goes_to_ops_even_with_a_fixable_reason(world) -> None:
+    cid = await world.webchat("AWB1", courier_remark="parcel lost")
+    conv = await world.conversation(cid)
+    assert (conv.state, conv.outcome_reason) == (State.HANDED_OVER, "not_fixable")
+    assert not await world.messages(cid)
+
+
 async def deliver(world, cid: str) -> None:
     """What the outbox and the browser do."""
     async with world.db.tx() as tx:
@@ -966,8 +1015,10 @@ async def test_the_interrupts_work_in_the_general_flow(world, text, outcome, rea
     assert len(await world.tell(cid, text)) == 1
     conv = await world.conversation(cid)
     assert (conv.outcome, conv.outcome_reason, conv.needs_ops) == (outcome, reason, reason is not None)
-    if text == "you idiot":
-        assert await world.tell(cid, "tomorrow evening") == []
+    if text == "you idiot":  # SD-76: more of the same gets no answer, the delivery carries on
+        assert await world.tell(cid, "cricket") == []
+        [confirm] = await world.tell(cid, "tomorrow evening")
+        assert "Please confirm" in confirm
 
 
 async def test_a_takeover_in_the_general_flow_silences_the_agent(world) -> None:

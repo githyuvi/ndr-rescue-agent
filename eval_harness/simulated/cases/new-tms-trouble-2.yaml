@@ -227,7 +227,7 @@ cases:
     why: "LLD 05 section 4: CheckUnavailable drops the pincode, asks again and is not a try; the address is never confirmed unchecked"
 
   - id: N-TMS-019
-    about: A 30 s rate limit on the pincode check is longer than the check may take
+    about: A 30 s rate limit on the pincode check is waited out
     level: 3
     lang: hinglish
     event: {code: PINCODE_MISMATCH, remark: "address pe pincode galat likha tha"}
@@ -235,15 +235,14 @@ cases:
     chat:
       - {tms: ["429:30"]}
       - "House no 56, Gandhi Chowk, Ramesh medical ke paas, pincode 560037"
-      - "pincode 560037"
       - "haan"
     private: ["House no 56, Gandhi Chowk", "Ramesh medical", "560037"]
     expect:
       opener: ADDRESS_ISSUE
       end: address
       address: {line1: "House no 56, Gandhi Chowk", landmark: "Ramesh medical", pincode: "560037"}
-      says: {1: pincode_check_retry, 2: confirm_address}
-    why: "LLD 05 section 3.7: the pincode check takes 8 s at most, so a 30 s wait ends it as unavailable and the customer is asked again"
+      says: {1: confirm_address}
+    why: "LLD 05 section 3.7: the pincode check may take 35 s, so one Retry-After wait fits in the turn"
 
   - id: N-TMS-020
     about: The answer of the pincode check is lost; the check is repeated

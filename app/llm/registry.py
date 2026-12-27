@@ -23,8 +23,8 @@ from app.llm.pricing.claude_sonnet_5_6 import CLAUDE_SONNET_5_6_PRICING
 from app.llm.pricing.deepseek_flash import DEEPSEEK_FLASH_PRICING
 from app.llm.pricing.gpt_6_luna import GPT_6_LUNA_PRICING
 from app.llm.pricing.sarvam_105b import SARVAM_105B_PRICING
-from app.llm.prompts.read_reason_v1 import ReadReasonV1
-from app.llm.prompts.understand_v2 import UnderstandV2
+from app.llm.prompts.read_reason_v2 import ReadReasonV2
+from app.llm.prompts.understand_v3 import UnderstandV3
 from app.llm.retry.one_retry import OneRetry
 from app.llm.usage.claude import ClaudeUsage
 from app.llm.usage.deepseek import DeepSeekUsage
@@ -39,8 +39,8 @@ DEEPSEEK_FLASH = ModelSpec(
     usage=DeepSeekUsage(),
     errors=DeepSeekErrors(),
     retry=OneRetry(call_timeout_s=8.0),
-    prompt=UnderstandV2(),
-    reason_prompt=ReadReasonV1(),
+    prompt=UnderstandV3(),
+    reason_prompt=ReadReasonV2(),
     limits=DEEPSEEK_FLASH_LIMITS,
     pricing=DEEPSEEK_FLASH_PRICING,
 )
@@ -56,8 +56,8 @@ def _claude(id: str, api_model: str, completion: ClaudeMessages, limits, pricing
         usage=ClaudeUsage(),
         errors=ClaudeErrors(),
         retry=OneRetry(call_timeout_s=8.0),
-        prompt=UnderstandV2(),
-        reason_prompt=ReadReasonV1(),
+        prompt=UnderstandV3(),
+        reason_prompt=ReadReasonV2(),
         limits=limits,
         pricing=pricing,
     )
@@ -95,8 +95,8 @@ GPT_6_LUNA = ModelSpec(
     usage=OpenAICompatibleUsage(),
     errors=OpenAICompatibleErrors(),
     retry=OneRetry(call_timeout_s=8.0),
-    prompt=UnderstandV2(),
-    reason_prompt=ReadReasonV1(),
+    prompt=UnderstandV3(),
+    reason_prompt=ReadReasonV2(),
     limits=GPT_6_LUNA_LIMITS,
     pricing=GPT_6_LUNA_PRICING,
 )
@@ -115,8 +115,8 @@ SARVAM_105B = ModelSpec(
     usage=OpenAICompatibleUsage(),
     errors=OpenAICompatibleErrors(),
     retry=OneRetry(call_timeout_s=8.0),
-    prompt=UnderstandV2(),
-    reason_prompt=ReadReasonV1(),
+    prompt=UnderstandV3(),
+    reason_prompt=ReadReasonV2(),
     limits=SARVAM_105B_LIMITS,
     pricing=SARVAM_105B_PRICING,
 )
