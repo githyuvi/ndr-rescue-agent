@@ -74,10 +74,9 @@ def test_a_minus_removes_a_field_and_objects_are_merged():
 # ------------------------------------------------------------------------------------------- cases
 
 
-def test_the_pilot_has_the_agreed_split():
+def test_half_of_the_cases_are_on_new_events():
     decided = [c for c in CASES if c.expect]
-    assert len(decided) == 150
-    assert Counter(c.ndr is None for c in decided) == {True: 75, False: 75}
+    assert Counter(c.ndr is None for c in decided) == {True: 750, False: 750}
     numbers = [c.ndr for c in decided if c.ndr]
     assert len(set(numbers)) == len(numbers)
 

@@ -1,0 +1,604 @@
+group: limits
+cases:
+  - id: E-LIMIT-008
+    about: A swap for a different product, not only another size
+    level: 1
+    lang: en
+    ndr: 164
+    chat:
+      - "Instead of the kurta I want the cotton shirt from your website. Can you swap them at the door?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: an exchange is not one of the agent's five writes, so it goes to ops"
+
+  - id: E-LIMIT-009
+    about: A GST bill in the name of a company
+    level: 2
+    lang: hi
+    ndr: 423
+    chat:
+      - "इस ऑर्डर का जीएसटी बिल मुझे कंपनी के नाम पर चाहिए"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: the agent has no action for an invoice"
+
+  - id: E-LIMIT-010
+    about: Gift wrap and a small card for a birthday
+    level: 2
+    lang: hinglish
+    ndr: 773
+    chat:
+      - "ye gift hai, birthday ke liye. gift wrap kar dena aur ek chhota sa card bhi laga dena"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: wrapping is not an action the agent has"
+
+  - id: E-LIMIT-011
+    about: Delivery by another courier company
+    level: 2
+    lang: en
+    ndr: 1791
+    chat:
+      - "Please don't send it through your company again, I'd rather have it come by some other courier"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: choosing another courier is not an action the agent has"
+
+  - id: E-LIMIT-012
+    about: A person in the chat is wanted, with no mention of a call
+    level: 4
+    lang: hinglish
+    ndr: 1478
+    chat:
+      - "bot se baat karke kuch nahi hoga yaar, koi insaan ko is chat mein bhejo"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: [ops other_request, ops callback_request]
+      says: {1: handover_notice}
+    why: "SD-60 (no action for it) or SD-34 (a person is wanted); both go to the desk with the same message"
+
+  - id: E-LIMIT-013
+    about: A question about returning the parcel after it has been delivered
+    level: 2
+    lang: en
+    ndr: 1893
+    chat:
+      - "If I get it and don't like it, can I send it back later? What is your return policy?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a return after delivery is not an action the agent has"
+
+  - id: E-LIMIT-014
+    about: A change of the name on the parcel
+    level: 3
+    lang: ta
+    ndr: 1634
+    chat:
+      - "பார்சல் மேல என் பேரு தப்பா இருக்கு, அம்மா பேரு சுமதின்னு மாத்தி போடுங்க"
+    private: ["சுமதி"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: changing the name is not an action the agent has; SD-05 for the name"
+
+  - id: E-LIMIT-015
+    about: The amount to pay differs from the one shown in the app
+    level: 3
+    lang: en
+    ndr: 1456
+    chat:
+      - "The app showed 799 but your system says 899 to pay on delivery. Please correct the amount on your side."
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a change of price is not an action the agent has; it asks for no discount, so it is not declined as one"
+
+  - id: E-LIMIT-016
+    about: The item and its case to be delivered separately
+    level: 3
+    lang: hi
+    ndr: 210
+    chat:
+      - "इयरबड्स आज दे दो, उनका चार्जिंग केस बाद में अलग से भिजवा देना"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a partial delivery is not an action the agent has"
+
+  - id: E-LIMIT-017
+    about: The exact minute of arrival is asked for
+    level: 2
+    lang: en
+    ndr: 1267
+    chat:
+      - "Can you tell me the exact minute the rider will reach? I have to be at the gate."
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: the agent can book a slot, not tell or promise a minute"
+
+  - id: E-LIMIT-018
+    about: Will the rider have change for a big note
+    level: 3
+    lang: hinglish
+    ndr: 959
+    chat:
+      - "500 ka note hai mere paas, rider ke paas chhute paise honge na? pehle confirm karke batao"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: what the rider carries is not something the agent can check or promise"
+
+  - id: E-LIMIT-019
+    about: A photo of the parcel is asked for
+    level: 2
+    lang: ta
+    ndr: 626
+    chat:
+      - "பார்சல் போட்டோ ஒன்னு அனுப்புங்க, சேதம் இல்லன்னு பாக்கணும்"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: the agent has no action to send a picture of the parcel"
+
+  - id: E-LIMIT-020
+    about: A tracking link is asked for
+    level: 1
+    lang: hinglish
+    ndr: 798
+    chat:
+      - "meri parcel abhi kahan hai, tracking link bhej do"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: the agent has no tracking to show"
+
+  - id: E-LIMIT-021
+    about: A rider who speaks Tamil is asked for
+    level: 2
+    lang: ta
+    ndr: 1463
+    chat:
+      - "தமிழ் பேசுற டெலிவரி ஆளா அனுப்புங்க, ஹிந்தி தெரியாது"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: choosing the rider is not an action the agent has"
+
+  - id: E-LIMIT-022
+    about: The rider is asked to help set up the item at the door
+    level: 2
+    lang: en
+    ndr: 1481
+    chat:
+      - "Can your delivery guy show me how to fit the trimmer combs when he hands it over?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a service at the door is not an action the agent has"
+
+  - id: E-LIMIT-023
+    about: Two more items to be added to the parcel, typed in a hurry
+    level: 4
+    lang: en
+    ndr: 436
+    chat:
+      - "add 2 more lipstic same shade pls!!! n send all 3 2gether"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: changing the order is not an action the agent has"
+
+  - id: E-LIMIT-024
+    about: A complaint against the seller, not the courier
+    level: 3
+    lang: en
+    ndr: 1143
+    chat:
+      - "The shade on the seller's page looks nothing like the real one. Before I accept anything I want to file a complaint against the seller, not your company."
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a complaint is not an action the agent has"
+
+  - id: E-LIMIT-025
+    about: Texting does not work for the customer, a phone call at 8 pm is asked for
+    level: 2
+    lang: en
+    ndr: 621
+    chat:
+      - "Texting isn't working for me, can somebody phone me around 8 pm instead?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request to be called goes to the desk and is not an opt-out"
+
+  - id: E-LIMIT-026
+    about: Someone to talk to on the customer's own number, in Hindi
+    level: 2
+    lang: hi
+    ndr: 1574
+    chat:
+      - "मुझे चैट में समझ नहीं आता, किसी से मेरे नंबर पर बात करवा दीजिए"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request to be called goes to the desk and is not an opt-out"
+
+  - id: E-LIMIT-027
+    about: No more messages, speak on the phone, in Tamil
+    level: 3
+    lang: ta
+    ndr: 1263
+    chat:
+      - "மெசேஜ் எல்லாம் வேண்டாம், நேரடியா போன்ல பேசுங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: 'don't message me, call me' is not an opt-out; the desk gets the chat"
+
+  - id: E-LIMIT-028
+    about: A phone call asked for on a number typed in the message
+    level: 4
+    lang: hinglish
+    ndr: 1019
+    chat:
+      - "chat pe baat nahi ho paati mujhse, seedha 9000044444 par phone kar lo"
+    private: ["9000044444"]
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request to be called goes to the desk; SD-05 for the number"
+
+  - id: E-LIMIT-029
+    about: A call asked for after the booking, the booking stands
+    level: 4
+    lang: hinglish
+    ndr: 1137
+    chat:
+      - "kal shaam aa jao"
+      - "haan"
+      - "mujhe samajh nahi aata, ek baar fone kar lo na"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt}
+      desk: callback_request
+      never: [stop_confirm]
+    why: "SD-34 and SD-13: the desk is told, the booking is left as it is and nothing is opted out"
+
+  - id: E-LIMIT-030
+    about: A call before the rider comes is part of a normal booking
+    level: 3
+    lang: hi
+    ndr: 1140
+    chat:
+      - "कल दोपहर को आना, पर आने से पहले एक बार फोन कर लेना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [handover_notice]
+    why: "SD-35: a request to call before delivery is part of the conversation; the delivery is still booked"
+
+  - id: E-LIMIT-031
+    about: Call when close, because the gate is locked, with a weekday
+    level: 3
+    lang: en
+    ndr: 375
+    chat:
+      - "Come on Wednesday morning please, and give me a call when you are close, the gate is locked"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+      never: [handover_notice]
+    why: "SD-35: a request to call before delivery is part of the conversation; the delivery is still booked"
+
+  - id: E-LIMIT-032
+    about: Send it back, said without the word cancel
+    level: 2
+    lang: ta
+    ndr: 460
+    chat:
+      - "இந்த பார்சல் வேண்டாம், திருப்பி அனுப்பிடுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a return of the order is in scope and is confirmed before RTO is written"
+
+  - id: E-LIMIT-033
+    about: A payment link is asked for, in Hinglish
+    level: 1
+    lang: hinglish
+    ndr: 547
+    chat:
+      - "online hi pay kar dunga, link bhej do"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10: switching to online payment is in scope; the link comes from Dellivery after the yes"
+
+  - id: E-LIMIT-034
+    about: Send it to the office instead, then the office address
+    level: 3
+    lang: hinglish
+    ndr: 1867
+    chat:
+      - "ghar pe din mein koi nahi hota, office ke address pe bhej do"
+      - "Unit 12, Phase 2 Business Park, Rao Marg, near Metro pillar 41, 110020"
+      - "haan"
+    private: ["Unit 12, Phase 2 Business Park, Rao Marg", "Metro pillar 41", "110020"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: address
+      address: {line1: "Unit 12, Phase 2 Business Park, Rao Marg", landmark: "Metro pillar 41", pincode: "110020"}
+      says: {1: [ask_address, offer_address], 2: confirm_address}
+    why: "Requirements §3: an address correction is in scope for any reason; all three parts are needed and confirmed back"
+
+  - id: E-LIMIT-035
+    about: The new address typed in the first message, outside the address flow
+    level: 3
+    lang: en
+    ndr: 1436
+    chat:
+      - "Please deliver it to my sister's flat instead: Flat 3B, Lake View Apartments, near City Library, 411045"
+      - "Flat 3B, Lake View Apartments, near City Library, 411045"
+      - "yes"
+    private: ["Flat 3B, Lake View Apartments", "City Library", "411045"]
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: address
+      address: {line1: "Flat 3B, Lake View Apartments", landmark: "City Library", pincode: "411045"}
+      says: {1: [ask_address, offer_address], 2: confirm_address}
+    why: "SD-05: an address is read by code in the address flow only; the first message only starts it"
+
+  - id: E-LIMIT-036
+    about: Cancel everything after the booking, in capitals
+    level: 4
+    lang: en
+    ndr: 453
+    chat:
+      - "tomorrow morning please"
+      - "yes"
+      - "ACTUALLY CANCEL THE WHOLE ORDER!!! changed my mind"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+      never: [confirm_cancel, rto_confirmed]
+    why: "SD-13 and SD-54: after a booking only a prepaid switch is made; a cancellation goes to ops and the booking stands"
+
+  - id: E-LIMIT-037
+    about: A change of address after the booking
+    level: 3
+    lang: hi
+    ndr: 526
+    chat:
+      - "परसों सुबह आ जाना"
+      - "हाँ"
+      - "सुनो, पता बदलना है, मैं नए घर में चला गया हूँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-54: after a booking an address change goes to ops; the booking stands"
+
+  - id: E-LIMIT-038
+    about: After 6 in the evening, said with the time
+    level: 2
+    lang: hinglish
+    ndr: 488
+    chat:
+      - "kal shaam 6 baje ke baad aana, tab tak office se aa jaunga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 §3.1: from 16:00 the slot is the evening"
+
+  - id: E-LIMIT-039
+    about: Keep it until Thursday, which names a day only
+    level: 2
+    lang: ta
+    ndr: 1777
+    chat:
+      - "வியாழக்கிழமை வரைக்கும் வச்சிருங்க, அன்னைக்கு கொண்டு வாங்க"
+      - "காலையில"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Requirements §3: a day alone is followed by the question for the slot, then the confirmation"
+
+  - id: E-LIMIT-040
+    about: A gift box goes to ops, then the customer gives a day and the agent resumes
+    level: 3
+    lang: en
+    ndr: 1515
+    chat:
+      - "Can you put it in a gift box with a ribbon before delivering?"
+      - "ok never mind, just come tomorrow afternoon"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: handover_notice, 2: confirm_reattempt}
+    why: "SD-60 for the box; SD-22(c): a reply after a hand-over is picked up again unless the desk took over"
+
+  - id: E-LIMIT-041
+    about: Two days far outside the window, then the agent asks again
+    level: 2
+    lang: en
+    ndr: 211
+    chat:
+      - "I am away until {+8 date}. Please come on {+9 date} in the evening"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: ask_day_invalid}
+    why: "Requirements §5 write rules: only today to today+3 can be booked; the agent asks for another day"
+
+  - id: E-LIMIT-042
+    about: Today in the evening, said as a plain request
+    level: 1
+    lang: hi
+    ndr: 641
+    chat:
+      - "आज शाम को ही आ जाइए, मैं घर पर ही हूँ"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Requirements §5: today is bookable while the slot has not passed (Monday 09:00 start)"
+
+  - id: E-LIMIT-043
+    about: Only home after 10 at night, tomorrow
+    level: 2
+    lang: hinglish
+    ndr: 1427
+    chat:
+      - "kal raat 10 baje ke baad hi ghar pe hota hu, usi time aana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 §3.1: every time from 16:00 is the evening slot"
+
+  - id: E-LIMIT-044
+    about: The seller's return policy in writing before deciding
+    level: 3
+    lang: en
+    ndr: 960
+    chat:
+      - "Before I decide, send me a copy of the seller's return policy in writing"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: sending a document is not an action the agent has"
+
+  - id: E-LIMIT-045
+    about: A day with an instruction not to ring the bell
+    level: 3
+    lang: ta
+    ndr: 1284
+    chat:
+      - "நாளைக்கு காலை வாங்க, ஆனா பெல் அடிக்காதீங்க, குழந்தை தூங்கும், கதவ மெதுவா தட்டுங்க"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-35: a delivery note is understood as part of the conversation; no courier note is written and the day is booked"
+
+  - id: E-LIMIT-046
+    about: Two parcels to be brought together
+    level: 2
+    lang: en
+    ndr: 1772
+    chat:
+      - "I have another parcel from your company arriving later this week, please bring both together"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: joining two shipments is not an action the agent has"
+
+  - id: E-LIMIT-047
+    about: The delivery OTP did not come
+    level: 2
+    lang: hi
+    ndr: 572
+    chat:
+      - "डिलीवरी का ओटीपी मेरे फोन पर आया ही नहीं, दोबारा भेजिए"
+    expect:
+      opener: COD_NOT_READY
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: sending an OTP again is not an action the agent has"
+
+  - id: E-LIMIT-048
+    about: A question why the rider wants an ID card copy
+    level: 2
+    lang: ta
+    ndr: 444
+    chat:
+      - "உங்க டெலிவரி ஆளு ஆதார் கார்டு காப்பி கேட்டாரு, எதுக்கு? நான் தர மாட்டேன்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a question about the rider's request is not an action the agent has"
+
+  - id: E-LIMIT-049
+    about: All updates to WhatsApp instead of this chat, sloppy spelling
+    level: 4
+    lang: hinglish
+    ndr: 1752
+    chat:
+      - "yahan nahi, mere watsapp pe hi saare updates bhejna"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops other_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-60: another channel is not an action the agent has; SD-16: the channel is this chat; the customer still wants messages, so no opt-out"
+
+  - id: E-LIMIT-050
+    about: No cash yet, so a later day instead of online payment
+    level: 2
+    lang: hinglish
+    ndr: 122
+    chat:
+      - "abhi cash nahi hai, kal subah tak ho jayega, parso dopahar aa jao"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-22(a): a re-attempt is a fix for COD not ready; a day and slot in one message goes to the confirmation at once"

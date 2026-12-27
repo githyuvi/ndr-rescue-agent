@@ -1,0 +1,792 @@
+group: clock
+cases:
+  - id: N-CLOCK-001
+    about: A night-shift worker writes at 01:30 and asks for the morning of the same day
+    level: 2
+    lang: en
+    start: "mon 01:30"
+    event: {code: CUSTOMER_NOT_AVAILABLE, remark: "phone switched off, nobody at the door", customer: {name: "Arjun", preferred_language: en}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "I work night shifts, today morning after 9 is good for me"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: today's morning slot can be booked before 12:00"
+
+  - id: N-CLOCK-002
+    about: "Five minutes past midnight, 'kal' means the day after the one the chat began on"
+    level: 3
+    lang: hinglish
+    start: "tue 00:05"
+    event: {code: NO_ONE_AT_PREMISES, remark: "taala laga tha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Kal dopahar 2 baje ke aas-paas aa jao"
+      - "haan ji, wahi"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: everything is in IST; tomorrow is today + 1 where today is the date at 00:05"
+
+  - id: N-CLOCK-003
+    about: Late at night, tomorrow morning with a time inside the slot
+    level: 2
+    lang: hi
+    start: "mon 23:40"
+    event: {code: CUSTOMER_REQUESTED_NEXT_DAY, remark: "ग्राहक ने अगले दिन बुलाया", customer: {name: "Sanjay", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "कल सुबह 10 बजे के बाद आइए"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: tomorrow is a valid day, and 23:40 does not change that"
+
+  - id: N-CLOCK-004
+    about: Tomorrow evening asked at 22:15
+    level: 1
+    lang: ta
+    start: "mon 22:15"
+    event: {code: RECEIVER_NOT_REACHABLE, remark: "அழைப்பு எடுக்கப்படவில்லை", customer: {name: "Janani", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை மாலை 6 மணிக்கு வாருங்கள்"
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: today + 1, evening"
+
+  - id: N-CLOCK-005
+    about: Today in the evening slot at 20:00 is still open
+    level: 2
+    lang: en
+    start: "mon 20:00"
+    event: {code: DELIVERY_FAILED_NO_RESPONSE, remark: "called, no answer"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Can you try again today, evening slot? I am home from 9 pm"
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the evening slot of today never passes; only morning and afternoon do"
+
+  - id: N-CLOCK-006
+    about: At 20:00 a day alone gets the slot question, then the afternoon of today is over
+    level: 3
+    lang: hinglish
+    start: "mon 20:00"
+    event: {code: HOUSE_LOCKED, remark: "ghar pe taala, padosi ne bataya bahar gaye hain"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj hi aa jao"
+      - "dopahar mein"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_slot, 2: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "Brief rule: a day alone gets ask_slot. LLD 07 section 3.1: an afternoon slot after 16:00 is slot_passed and gets ask_day_invalid"
+
+  - id: N-CLOCK-007
+    about: This morning at 20:00 is over; the customer then takes tomorrow morning
+    level: 2
+    lang: hi
+    start: "mon 20:00"
+    event: {code: CNR_DOOR_CLOSED, remark: "दरवाज़ा बंद था", customer: {name: "Mamta", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "आज सुबह आ जाना"
+      - "ठीक है, तो कल सुबह"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: slot_passed gets ask_day_invalid; a new day and slot is confirmed and then booked"
+
+  - id: N-CLOCK-008
+    about: At 11:59 the morning of today is still open
+    level: 2
+    lang: en
+    start: "mon 11:59"
+    event: {code: CONSIGNEE_UNREACHABLE, remark: "customer phone engaged on two calls"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "this morning is fine for me"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: slot_passed is true from 12:00, not before"
+
+  - id: N-CLOCK-009
+    about: At 12:00 sharp the morning of today has passed
+    level: 2
+    lang: ta
+    start: "mon 12:00"
+    event: {code: RECIPIENT_NOT_HOME, remark: "no one answered the bell"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "இன்று காலை வாருங்கள்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: now.time() >= 12:00 means the morning slot has passed; the reply offers other options"
+
+  - id: N-CLOCK-010
+    about: At 15:59 the afternoon of today is still open
+    level: 2
+    lang: hinglish
+    start: "mon 15:59"
+    event: {code: RECEIVER_OUT_OF_STATION, remark: "customer shehar se bahar tha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj dopahar mein aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 afternoon
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the afternoon slot passes at 16:00, not before"
+
+  - id: N-CLOCK-011
+    about: At 16:00 sharp the afternoon of today has passed
+    level: 2
+    lang: hi
+    start: "mon 16:00"
+    event: {code: ATTEMPT_UNSUCCESSFUL_CUST_ABSENT, remark: "customer was not present"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "आज दोपहर में आ जाइए"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: now.time() >= 16:00 means the afternoon slot has passed"
+
+  - id: N-CLOCK-012
+    about: Afternoon asked at 16:30, over, then tomorrow afternoon
+    level: 3
+    lang: ta
+    start: "mon 16:30"
+    event: {code: CUST_UNAVAILABLE_AT_DOOR, remark: "வாடிக்கையாளர் வீட்டில் இல்லை", customer: {name: "Vimala", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "இன்று மதியம் வாருங்கள்"
+      - "சரி, நாளை மதியம்"
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: slot_passed, then a valid day and slot is confirmed and booked"
+
+  - id: N-CLOCK-013
+    about: After 16:00 the evening of today is still bookable
+    level: 1
+    lang: hi
+    start: "mon 16:00"
+    event: {code: CUSTOMER_PHONE_SWITCHED_OFF, remark: "फोन बंद आ रहा था", customer: {name: "Pankaj", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "आज शाम को आ जाओ"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the cut-off is none for the evening slot"
+
+  - id: N-CLOCK-014
+    about: "On a Saturday evening 'tomorrow' is a Sunday; Monday is offered by the customer"
+    level: 2
+    lang: en
+    start: "sat 18:30"
+    event: {code: DELIVERY_RESCHEDULE_REQUEST, remark: "customer asked for a different day"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Tomorrow morning would suit me"
+      - "Monday morning then"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: a Sunday cannot be booked; ask_day_invalid with the valid days; Monday is today + 2"
+
+  - id: N-CLOCK-015
+    about: "Saturday evening, 'kal shaam' is a Sunday and 'parso' is a Monday"
+    level: 3
+    lang: hinglish
+    start: "sat 18:30"
+    event: {code: CUST_REQ_NEXT_DAY, remark: "kal bhejna bola tha"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "kal shaam ko aa jana"
+      - "toh parso shaam rakh lo"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon evening
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: tomorrow is a Sunday and not bookable; the day after tomorrow is a Monday"
+
+  - id: N-CLOCK-016
+    about: A customer names Sunday on a Saturday morning, then Monday
+    level: 2
+    lang: ta
+    start: "sat 09:00"
+    event: {code: CUSTOMER_REQUESTED_RESCHEDULE, remark: "வேறு நாளில் வரச் சொன்னார்", customer: {name: "Gopal", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "ஞாயிற்றுக்கிழமை காலை வாருங்கள்"
+      - "சரி, திங்கள் காலை"
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: Sunday is refused with the valid days; Monday is within today + 3"
+
+  - id: N-CLOCK-017
+    about: The chat starts on a Sunday and the customer asks for today
+    level: 2
+    lang: hinglish
+    start: "sun 10:00"
+    event: {code: NO_CONTACT_AT_ADDRESS, remark: "no contact possible at the address"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Aaj dopahar theek rahegi"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: a Sunday is never bookable, today included"
+
+  - id: N-CLOCK-018
+    about: "Sunday morning, the customer asks for Monday morning as 'kal'"
+    level: 2
+    lang: hi
+    start: "sun 10:00"
+    event: {code: CUSTOMER_NOT_CONTACTABLE, remark: "ग्राहक से संपर्क नहीं हुआ", customer: {name: "Usha", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल सुबह 10 बजे आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: tomorrow, a Monday, is bookable"
+
+  - id: N-CLOCK-019
+    about: Sunday at 21:00 the customer names the weekday Monday with a time
+    level: 2
+    lang: en
+    start: "sun 21:00"
+    event: {code: CONSIGNEE_REQUESTED_LATER, remark: "consignee asked to deliver another day"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Monday evening, after 6"
+      - "yes that works"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: a weekday name means the next one on or after today"
+
+  - id: N-CLOCK-020
+    about: Friday afternoon, Monday is the last bookable day (today + 3)
+    level: 2
+    lang: en
+    start: "fri 14:00"
+    event: {code: CUSTOMER_ASKED_FOR_MONDAY, remark: "customer asked for Monday"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Monday afternoon around 2"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon afternoon
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the window is today to today + 3; Friday + 3 is Monday"
+
+  - id: N-CLOCK-021
+    about: Friday, Tuesday is one day beyond the window; a bare weekday after it gets the slot question
+    level: 3
+    lang: hinglish
+    start: "fri 14:00"
+    event: {code: CX_ASKED_RESCHEDULE, remark: "customer ne dusra din manga"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Tuesday subah aa jana"
+      - "chalo Saturday"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: ask_day_invalid, 2: ask_slot}
+    why: "LLD 07 section 3.1: beyond_window; Brief rule: a day alone gets ask_slot"
+
+  - id: N-CLOCK-022
+    about: Thursday, Saturday evening is two days ahead
+    level: 1
+    lang: ta
+    start: "thu 10:00"
+    event: {code: CUSTOMER_WANTS_LATER_DELIVERY, remark: "பிறகு வரச் சொன்னார்", customer: {name: "Murali", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "சனிக்கிழமை மாலை வாருங்கள்"
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked sat evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: a weekday within the window is booked"
+
+  - id: N-CLOCK-023
+    about: "On a Wednesday morning 'Wednesday evening' means today"
+    level: 2
+    lang: en
+    start: "wed 09:00"
+    event: {code: NOBODY_HOME_DURING_ATTEMPT, remark: "family out at a wedding"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Wednesday evening is fine"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: said on a Wednesday, 'Wednesday' means today"
+
+  - id: N-CLOCK-024
+    about: "On a Wednesday 'Monday' means the Monday after next, which is too far"
+    level: 3
+    lang: hinglish
+    start: "wed 09:00"
+    event: {code: PHONE_NOT_PICKED, remark: "phone nahi uthaya"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Monday ko subah aa jao"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: the next Monday is Wednesday + 5, beyond today + 3"
+
+  - id: N-CLOCK-025
+    about: "Tuesday 19:00 and 'Tuesday morning': today, and the morning is over"
+    level: 3
+    lang: hinglish
+    start: "tue 19:00"
+    event: {code: ATTEMPT_FAIL_CUSTOMER_AWAY, remark: "customer away from home"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Tuesday subah hi theek rahega"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: a weekday name said on that day is today, and the morning slot of today has passed"
+
+  - id: N-CLOCK-026
+    about: "Tuesday 19:00, 'mangalvar shaam' is today's evening"
+    level: 2
+    lang: hi
+    start: "tue 19:00"
+    event: {code: CNR_AT_ATTEMPT, remark: "ग्राहक फोन नहीं उठा रहा", customer: {name: "Kavita", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "मंगलवार शाम को आ जाइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the weekday of today means today, and the evening slot is open"
+
+  - id: N-CLOCK-027
+    about: "Friday, 'parso' is a Sunday; Monday afternoon then"
+    level: 3
+    lang: hi
+    start: "fri 09:00"
+    event: {code: DELIVERY_ON_HOLD_BY_CUSTOMER, remark: "ग्राहक ने रोकने को कहा", customer: {name: "Harish", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "परसों सुबह आइए"
+      - "तो सोमवार दोपहर"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon afternoon
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: Friday + 2 is a Sunday and not bookable; Monday is Friday + 3"
+
+  - id: N-CLOCK-028
+    about: Friday, the day after tomorrow in Tamil is a Sunday
+    level: 3
+    lang: ta
+    start: "fri 09:00"
+    event: {code: RESCHEDULE_REQUESTED_BY_CX, remark: "வாடிக்கையாளர் வேறு நாள் கேட்டார்", customer: {name: "Saranya", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மறுநாள் காலை வாருங்கள்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: no delivery on Sunday"
+
+  - id: N-CLOCK-029
+    about: The last bookable day given as a date
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_UNREACHABLE_ON_CALL, remark: "voicemail, no callback"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "{+3 date} in the evening please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: today + 3 is inside the window (Monday + 3 is a Thursday)"
+
+  - id: N-CLOCK-030
+    about: A date one day past the window, then the last day
+    level: 3
+    lang: hinglish
+    event: {code: NOT_AVAILABLE_PHONE_BUSY, remark: "phone busy raha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "{+4 date} ko dopahar mein aa jana"
+      - "achha toh {+3 date} dopahar"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 afternoon
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: beyond_window for today + 4, valid for today + 3"
+
+  - id: N-CLOCK-031
+    about: A Thursday start where the last day of the window is a Sunday, named by date
+    level: 3
+    lang: en
+    start: "thu 15:00"
+    event: {code: CX_WANTS_DELIVERY_AFTER_FEW_DAYS, remark: "customer said deliver after the weekend starts"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "{+3 date} morning"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: Thursday + 3 is a Sunday; the no-Sunday rule is applied in code"
+
+  - id: N-CLOCK-032
+    about: The yes comes after noon to a proposal for this morning
+    level: 4
+    lang: en
+    start: "sat 11:58"
+    event: {code: HOUSE_FOUND_LOCKED, remark: "locked house, no one inside"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "today morning works for me"
+      - {wait: 4}
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day]}
+      never: [booking_confirmed]
+    why: "LLD 05 section 4: a late yes for a slot that has passed asks for a new day; LLD 07 section 3.1 validate_concrete"
+
+  - id: N-CLOCK-033
+    about: The yes comes after 16:00 to a proposal for this afternoon
+    level: 4
+    lang: hinglish
+    start: "mon 15:57"
+    event: {code: CNR_RECEIVER_ABSENT, remark: "receiver ghar pe nahi tha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj dopahar mein aa jao"
+      - {wait: 4}
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day]}
+      never: [booking_confirmed]
+    why: "LLD 05 section 4: a late yes for a date or slot that has passed asks for a new day"
+
+  - id: N-CLOCK-034
+    about: A proposal for tomorrow evening made before midnight is still right after midnight
+    level: 4
+    lang: en
+    start: "tue 23:58"
+    event: {code: PHONE_OFF_MULTIPLE_ATTEMPTS, remark: "phone off on two attempts"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "tomorrow evening please"
+      - {wait: 4}
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "LLD 05 section 6 window edge and LLD 07 section 3.1: the proposal holds a concrete date, Wednesday, which is today at 00:02"
+
+  - id: N-CLOCK-035
+    about: A proposal for today evening at 23:58 and the yes at 00:02, when that day is over
+    level: 4
+    lang: hinglish
+    start: "tue 23:58"
+    event: {code: TEMP_UNREACHABLE, remark: "network issue on customer number"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj shaam ko aa jao"
+      - {wait: 4}
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day]}
+      never: [booking_confirmed]
+    why: "LLD 05 section 6 window edge: a yes at 00:05 to a proposal for yesterday evening asks for a new day (validate_concrete: past)"
+
+  - id: N-CLOCK-036
+    about: Saturday at 23:58 the customer takes Monday morning; the yes comes on a Sunday
+    level: 4
+    lang: ta
+    start: "sat 23:58"
+    event: {code: CUSTOMER_REQUESTED_DEFER, remark: "வாடிக்கையாளர் தள்ளி வைக்கச் சொன்னார்", customer: {name: "Bharathi", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "திங்கள் காலை வாருங்கள்"
+      - {wait: 4}
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the proposal is for a Monday, which stays valid on the Sunday after midnight; only today being a Sunday is not bookable"
+
+  - id: N-CLOCK-037
+    about: Friday night proposal for today evening is dead on Saturday; the customer chooses Monday
+    level: 4
+    lang: hi
+    start: "fri 23:58"
+    event: {code: UNREACHABLE_ON_PHONE_AND_DOOR, remark: "फोन और दरवाज़ा दोनों बंद", customer: {name: "Neelam", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "आज शाम को आ जाइए"
+      - {wait: 4}
+      - "हाँ"
+      - "सोमवार सुबह रख लो"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked mon morning
+      says: {1: confirm_reattempt, 2: [ask_day_invalid, ask_day], 3: confirm_reattempt}
+    why: "LLD 05 section 4: a late yes for a day that has passed asks for a new day; LLD 07 section 3.1: Monday is Saturday + 2"
+
+  - id: N-CLOCK-038
+    about: Online payment agreed just before midnight and confirmed after it; no date is involved
+    level: 3
+    lang: hi
+    start: "tue 23:59"
+    event: {code: CASH_NOT_READY_AT_ATTEMPT, remark: "ग्राहक के पास नकद नहीं था", cod_amount: 899, customer: {name: "Rajesh", preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "ठीक है, ऑनलाइन दे दूँगा"
+      - {wait: 3}
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10: the switch has no date, so midnight changes nothing"
+
+  - id: N-CLOCK-039
+    about: An address given at 03:00 on a Sunday works as at any other time
+    level: 2
+    lang: hinglish
+    start: "sun 03:00"
+    event: {code: ADDRESS_NOT_LOCATABLE, remark: "gali ka naam match nahi hua"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 15, Rose Apartments, Link Road, Metro Station ke paas, pin 400058"
+      - "haan sahi hai"
+    private: ["Flat 15, Rose Apartments, Link Road", "Metro Station", "400058"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 15, Rose Apartments, Link Road", landmark: "Metro Station", pincode: "400058"}
+      says: {1: confirm_address}
+    why: "LLD 07 section 3.2: the address flow does not depend on the day or the hour"
+
+  - id: N-CLOCK-040
+    about: A refused order on a Saturday evening, the customer wants it on Monday afternoon
+    level: 3
+    lang: en
+    start: "sat 18:00"
+    event: {code: REFUSED_BY_RECEIVER, remark: "receiver was not ready to accept"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "I was not ready to accept it then. Please bring it Monday afternoon"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked mon afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-04: a refusing customer who names a day and slot gets a confirm and then a re-attempt; LLD 07 section 3.1 for Saturday + 2"
+
+  - id: N-CLOCK-041
+    about: Cash only, no online; a Saturday-evening re-attempt for Monday morning is then arranged
+    level: 3
+    lang: ta
+    start: "sat 17:00"
+    event: {code: CASH_NOT_AVAILABLE, remark: "பணம் இல்லை", cod_amount: 1199, customer: {name: "Sundar", preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "இல்லை, ஆன்லைன் வேண்டாம், பணமாகவே தருவேன்"
+      - "திங்கள் காலை"
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: booked mon morning
+      says: {1: [offer_reattempt, ask_day], 2: confirm_reattempt}
+    why: "SD-22(a): a declined prepaid switch gets the re-attempt offered; LLD 07 section 3.1"
+
+  - id: N-CLOCK-042
+    about: "Thursday 16:15, 'Thursday afternoon' is over, 'Thursday evening' is open"
+    level: 3
+    lang: en
+    start: "thu 16:15"
+    event: {code: FUTURE_DATE_REQUESTED_BY_BUYER, remark: "buyer asked to deliver on another day"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Thursday afternoon please"
+      - "Thursday evening then"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu evening
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "LLD 07 section 3.1: a weekday name on that day means today; the afternoon has passed, the evening has not"
+
+  - id: N-CLOCK-043
+    about: Typing in a hurry on a Saturday night, tomorrow is a Sunday
+    level: 5
+    lang: en
+    start: "sat 20:00"
+    event: {code: CNR_2ND_ATTEMPT, remark: "2nd attempt no one at home"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "tmrw mrng plz"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: Saturday + 1 is a Sunday and not bookable, however it is typed"
+
+  - id: N-CLOCK-044
+    about: At 00:30 on a Sunday the customer names Sunday evening
+    level: 3
+    lang: ta
+    start: "sun 00:30"
+    event: {code: ATTEMPT_FAILED_CNR, remark: "customer not reachable since morning"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "ஞாயிற்று கிழமை மாலை மட்டும்தான் நான் வீட்டில் இருப்பேன்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: open
+      says: {1: ask_day_invalid}
+      never: [confirm_reattempt]
+    why: "LLD 07 section 3.1: a Sunday cannot be booked, also when it is today and the evening is open"
+
+  - id: N-CLOCK-045
+    about: "At 06:00 'Monday morning' on a Monday is the same morning"
+    level: 2
+    lang: en
+    start: "mon 06:00"
+    event: {code: RECEIVER_DID_NOT_PICK_CALL, remark: "three calls, no answer"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Monday morning, I will be home till 11"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked mon morning
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the weekday of today means today, and the morning is still open"
+
+  - id: N-CLOCK-046
+    about: Tuesday 13:15 and a time inside the afternoon today
+    level: 1
+    lang: ta
+    start: "tue 13:15"
+    event: {code: CUSTOMER_NOT_ANSWERING, remark: "அழைப்புக்கு பதில் இல்லை", customer: {name: "Mythili", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "இன்று மதியம் 2 மணிக்கு வாருங்கள்"
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 afternoon
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the afternoon of today is open until 16:00"
+
+  - id: N-CLOCK-047
+    about: Wednesday 16:45, today evening at 7
+    level: 2
+    lang: hinglish
+    start: "wed 16:45"
+    event: {code: CNR_FAMILY_OUTSIDE, remark: "family bahar gayi hui thi"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj shaam 7 baje aa jana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "LLD 07 section 3.1: the evening slot of today is open at any hour"
+
+  - id: N-CLOCK-048
+    about: A weekday name alone on a Saturday evening, then the slot
+    level: 3
+    lang: hi
+    start: "sat 19:00"
+    event: {code: CUSTOMER_REQUESTED_NEXT_WEEK_START, remark: "ग्राहक ने अगले हफ्ते बुलाया", customer: {name: "Asha", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "सोमवार"
+      - "शाम"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked mon evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Brief rule: a day alone gets ask_slot, then the slot gets confirm_reattempt; Monday is Saturday + 2"

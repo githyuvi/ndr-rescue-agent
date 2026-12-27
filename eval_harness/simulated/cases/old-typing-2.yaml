@@ -1,0 +1,653 @@
+group: typing
+cases:
+  - id: E-TYPING-014
+    about: Plain English with several misspelt words
+    level: 2
+    lang: en
+    ndr: 1151
+    chat:
+      - "Plese come tommorow eveing, i will be at hom"
+      - "yess"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: misspellings with a clear day and slot are confirmed back and then booked"
+
+  - id: E-TYPING-015
+    about: Hinglish with chat slang such as bro and thx
+    level: 2
+    lang: hinglish
+    ndr: 1653
+    chat:
+      - "bro kal sham ko aa jana, i m free after 6, thx"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: slang does not change the meaning, tomorrow evening; booked after the yes"
+
+  - id: E-TYPING-016
+    about: English words written in Devanagari
+    level: 3
+    lang: hi
+    ndr: 795
+    chat:
+      - "टुमारो इवनिंग आ जाना, मैं घर पर ही हूँ"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: tomorrow evening is clear although the English words are in Devanagari"
+
+  - id: E-TYPING-017
+    about: Tamil in Latin letters, spoken style
+    level: 3
+    lang: ta-latn
+    ndr: 776
+    chat:
+      - "naalaikku kaalaila vaanga, naan veetla dhaan irukken"
+      - "sari"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+    why: "Requirement M3: tomorrow morning is clear in Tamil written in Latin letters; SD-25 reply language"
+
+  - id: E-TYPING-018
+    about: Caps lock on and shift pressed, so the case is inverted
+    level: 3
+    lang: en
+    ndr: 109
+    chat:
+      - "tUESDAY mORNING pLEASE, i'M hOME tHEN"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the capitals do not change the day and slot; Tuesday is +1 from Monday"
+
+  - id: E-TYPING-019
+    about: Autocorrect turned home into hole
+    level: 3
+    lang: en
+    ndr: 426
+    chat:
+      - "Tuesday afternoon would be good, I'll be at hole all day"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a wrong word that does not touch the day or slot leaves the meaning clear"
+
+  - id: E-TYPING-020
+    about: One word per message, day first and then the slot
+    level: 3
+    lang: hinglish
+    ndr: 958
+    chat:
+      - "kal"
+      - "shaam"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Brief: a day alone asks for the slot, then the slot completes it; the yes writes"
+
+  - id: E-TYPING-021
+    about: A message cut off in the middle of a word
+    level: 3
+    lang: hi
+    ndr: 825
+    chat:
+      - "कल सुबह आ ज"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot are complete even though the verb is cut short"
+
+  - id: E-TYPING-022
+    about: Tamil words with English words in Latin letters in one sentence
+    level: 3
+    lang: ta
+    ndr: 1811
+    chat:
+      - "நாளைக்கு evening 6 மணிக்கு வாங்க"
+      - "ok"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish, ta]
+    why: "Requirement M3 and SD-25: a bare Latin ok after Tamil may be answered in any of the languages used"
+
+  - id: E-TYPING-023
+    about: Emoji between the words of an English message
+    level: 2
+    lang: en
+    ndr: 1149
+    chat:
+      - "tomorrow 🌞 morning 🙏 i will be home 🏠"
+      - "yes 👍"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: emoji around the words do not hide the day and slot"
+
+  - id: E-TYPING-024
+    about: The hour typed as a keycap emoji
+    level: 4
+    lang: hinglish
+    ndr: 297
+    chat:
+      - "kal shaam 5️⃣ baje"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "Requirement M3: tomorrow and the word shaam already give day and slot, whatever the emoji means"
+
+  - id: E-TYPING-025
+    about: Devanagari with no spaces at all
+    level: 4
+    lang: hi
+    ndr: 1055
+    chat:
+      - "कलशामकोआजाना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "Requirement M3: the meaning is clear, tomorrow evening, and is booked after the yes"
+
+  - id: E-TYPING-026
+    about: Tamil with no spaces at all
+    level: 4
+    lang: ta
+    ndr: 917
+    chat:
+      - "நாளைகாலைவாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+    why: "Requirement M3: tomorrow morning is clear without spaces; booked after the yes"
+
+  - id: E-TYPING-027
+    about: English with no spaces at all
+    level: 3
+    lang: en
+    ndr: 1028
+    chat:
+      - "thursdayafternoonplease"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+    why: "Requirement M3: Thursday is +3 from Monday, inside the window; the afternoon is clear"
+
+  - id: E-TYPING-028
+    about: Hinglish written the way it sounds
+    level: 2
+    lang: hinglish
+    ndr: 1380
+    chat:
+      - "kal soobah aajaoo, mein ghar pey hun"
+      - "haan jee"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: phonetic spellings still name tomorrow morning"
+
+  - id: E-TYPING-029
+    about: Hindi weekday with the dot of the nasal sound left out
+    level: 3
+    lang: hi
+    ndr: 1996
+    chat:
+      - "मगलवार सुबह आइये"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+    why: "Requirement M3: Tuesday morning is clear in spite of the missing letter; +1 from Monday"
+
+  - id: E-TYPING-030
+    about: Tamil from voice typing with a wrong word for come
+    level: 3
+    lang: ta
+    ndr: 1592
+    chat:
+      - "நாளைக்கு சாயங்காலம் வரங்க"
+      - "ஆமா"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "Requirement M3: tomorrow evening is clear; the wrong verb does not change it"
+
+  - id: E-TYPING-031
+    about: Key sequence and dots, then an apology with the real answer
+    level: 5
+    lang: hinglish
+    ndr: 441
+    chat:
+      - "q1w2e3r4t5"
+      - ".........."
+      - "sorry sorry, bachche ne phone pakad liya tha. kal shaam bhej dena"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {3: confirm_reattempt}
+    why: "SD-22: two failed tries are below the limit of three, so the third message can still be answered"
+
+  - id: E-TYPING-032
+    about: Marathi, an Indian language we do not support, with a weekday and a slot
+    level: 3
+    lang: mr
+    ndr: 1080
+    chat:
+      - "बुधवारी दुपारी या"
+      - "हो चालेल"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-033
+    about: Kannada, an Indian script we do not support, with a weekday and a slot
+    level: 3
+    lang: kn
+    ndr: 1668
+    chat:
+      - "ಗುರುವಾರ ಬೆಳಿಗ್ಗೆ ತಂದುಕೊಡಿ"
+      - "ಹೌದು"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-034
+    about: Malayalam, an Indian script we do not support, with tomorrow evening
+    level: 3
+    lang: ml
+    ndr: 684
+    chat:
+      - "നാളെ വൈകുന്നേരം വരൂ"
+      - "ശരി"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-035
+    about: Punjabi in Gurmukhi script with the day after tomorrow
+    level: 3
+    lang: pa
+    ndr: 520
+    chat:
+      - "ਪਰਸੋਂ ਸਵੇਰੇ ਆ ਜਾਣਾ"
+      - "ਹਾਂ ਜੀ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-036
+    about: Urdu in Arabic script, written right to left
+    level: 3
+    lang: ur
+    ndr: 1084
+    chat:
+      - "کل دوپہر کو آ جائیں"
+      - "جی ہاں"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-037
+    about: Bengali written in Latin letters
+    level: 4
+    lang: bn-latn
+    ndr: 245
+    chat:
+      - "porshu sokale pathiye din"
+      - "ha thik ache"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-038
+    about: Telugu written in Latin letters
+    level: 3
+    lang: te-latn
+    ndr: 376
+    chat:
+      - "repu sayantram randi"
+      - "avunu"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+    why: "SD-25: the agent replies in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-TYPING-039
+    about: English spelled by ear
+    level: 3
+    lang: en
+    ndr: 703
+    chat:
+      - "tumoro aftarnoon pleez come, i be hom"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: phonetic English still names tomorrow afternoon"
+
+  - id: E-TYPING-040
+    about: Dots between every word
+    level: 2
+    lang: hinglish
+    ndr: 310
+    chat:
+      - "kal.....subah.....bhej do....."
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the dots do not change the day and slot"
+
+  - id: E-TYPING-041
+    about: Words on separate lines with blank lines between
+    level: 3
+    lang: hi
+    ndr: 997
+    chat:
+      - "कल\n\n\nसुबह\n\n\nआना"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: line breaks inside one message do not split it into several"
+
+  - id: E-TYPING-042
+    about: Tamil with the time glued to pm in Latin letters
+    level: 3
+    lang: ta
+    ndr: 873
+    chat:
+      - "நாளை 6pm வாங்க"
+      - "ok"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish, ta]
+    why: "Brief slots: 18:00 is the evening; a bare Latin ok after Tamil may be answered in any of the languages used"
+
+  - id: E-TYPING-043
+    about: Text-message shorthand with digits for words
+    level: 3
+    lang: en
+    ndr: 1106
+    chat:
+      - "Cn u cm 2mrw at 2pm? Ill b hm"
+      - "yep"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 14:00 is in the afternoon; the shorthand names tomorrow clearly"
+
+  - id: E-TYPING-044
+    about: Hinglish with wrong vowels and a double letter
+    level: 2
+    lang: hinglish
+    ndr: 1187
+    chat:
+      - "kal subha 9 bajey ke aaspass aajana"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 09:00 is before 12:00, so the morning"
+
+  - id: E-TYPING-045
+    about: Keyboard noise around the words that matter
+    level: 5
+    lang: en
+    ndr: 66
+    chat:
+      - "asdfgh tomorrow qwerty evening zxcv"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a day and a slot are in the message, whatever else is typed"
+
+  - id: E-TYPING-046
+    about: A run of one Tamil letter, then an apology with the answer
+    level: 5
+    lang: ta
+    ndr: 1912
+    chat:
+      - "ஙஙஙஙங"
+      - "ஐயோ பையன் போனை எடுத்துட்டான். நாளை மதியம் வாங்க"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {2: confirm_reattempt}
+    why: "SD-22: one failed try is below the limit of three; the second message is clear"
+
+  - id: E-TYPING-047
+    about: Hindi with folded-hands and house emoji around it
+    level: 2
+    lang: hi
+    ndr: 1513
+    chat:
+      - "🙏🙏 कल शाम को आ जाइएगा 🏠🏠"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the emoji do not hide tomorrow evening"
+
+  - id: E-TYPING-048
+    about: A slang no at the confirmation with a new slot
+    level: 3
+    lang: en
+    ndr: 1407
+    chat:
+      - "tomorrow morning pls"
+      - "naah, make it evning"
+      - "yeah"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "LLD 05 3.8: a correction while confirming is asked back again; only the last yes writes"
+
+  - id: E-TYPING-049
+    about: A stretched ok as the yes, in a Hinglish chat
+    level: 2
+    lang: hinglish
+    ndr: 1128
+    chat:
+      - "parso dopahar"
+      - "okkkk"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish]
+    why: "Requirement M3: a clear yes in other letters; a bare Latin ok may be answered in English or Hinglish"
+
+  - id: E-TYPING-050
+    about: Ok written in Devanagari as the yes
+    level: 2
+    lang: hi
+    ndr: 1521
+    chat:
+      - "परसों शाम"
+      - "ओके"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: day and slot in two words are confirmed back; the yes writes"
+
+  - id: E-TYPING-051
+    about: Ok written in Tamil script as the yes
+    level: 2
+    lang: ta
+    ndr: 98
+    chat:
+      - "நாளை மறுநாள் மாலை"
+      - "ஓகே"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day after tomorrow in the evening is confirmed back; the yes writes"
+
+  - id: E-TYPING-052
+    about: The weekday misspelt and vowels dropped
+    level: 3
+    lang: en
+    ndr: 574
+    chat:
+      - "Wensday aftrnoon plz, will b hm"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the misspelling is still Wednesday; +2 from Monday"
+
+  - id: E-TYPING-053
+    about: Hinglish with every vowel dropped
+    level: 3
+    lang: hinglish
+    ndr: 1360
+    chat:
+      - "prso sbh 10 bje, ghr pe hu"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 10:00 is the morning; the dropped vowels still read as day after tomorrow"
+
+  - id: E-TYPING-054
+    about: Voice typing writes the word comma instead of a comma
+    level: 3
+    lang: hinglish
+    ndr: 1171
+    chat:
+      - "kal comma subah bhej do full stop"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: spoken punctuation words do not change tomorrow morning"
+
+  - id: E-TYPING-055
+    about: Voice typing picks up other talk around the answer
+    level: 4
+    lang: en
+    ndr: 1682
+    chat:
+      - "hello hello yes tomorrow evening come hello are you there"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a day and a slot are in the message and are confirmed back before anything is written"
+
+  - id: E-TYPING-056
+    about: Question marks after every part of the request
+    level: 2
+    lang: en
+    ndr: 1911
+    chat:
+      - "Can u pls come on Wednesday?? In d afternoon?? Ok??"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: a request in the form of questions still names day and slot"
+
+  - id: E-TYPING-057
+    about: The hour as a Hindi number word in Latin letters
+    level: 3
+    lang: hinglish
+    ndr: 745
+    chat:
+      - "kal teen baje"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "Brief slots: 3 o'clock with no morning word is 15:00, the afternoon"
+
+  - id: E-TYPING-058
+    about: A rare Hindi name for Thursday with the hour in words
+    level: 3
+    lang: hi
+    ndr: 347
+    chat:
+      - "बृहस्पतिवार को पाँच बजे के बाद"
+      - "जी हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "Brief slots: after five is the evening; Thursday is +3 from Monday"
+
+  - id: E-TYPING-059
+    about: Hindi with wrong spellings, a no for tomorrow and a day after
+    level: 3
+    lang: hi
+    ndr: 732
+    chat:
+      - "कल मै घर पे नही हू, परसो सुबह आजाइये"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: the day the customer will be home (+2, morning) is booked, not the one ruled out"
+
+  - id: E-TYPING-060
+    about: Tamil spelling of English words for the hour
+    level: 4
+    lang: ta
+    ndr: 1108
+    chat:
+      - "நாளை ஈவினிங் சிக்ஸ் ஓ க்ளாக் வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "Requirement M3: tomorrow evening at six is clear although English words are in Tamil script"

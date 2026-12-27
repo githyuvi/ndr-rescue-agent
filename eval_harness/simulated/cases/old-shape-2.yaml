@@ -1,0 +1,774 @@
+group: shape
+cases:
+  - id: E-SHAPE-012
+    about: A day alone after the reminder, then the slot in its own message
+    level: 2
+    lang: ta
+    ndr: 1385
+    chat:
+      - {wait: 5}
+      - "நாளை"
+      - "காலை"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-12: a reply after the reminder carries on; M3: day and slot are both needed, then a yes"
+
+  - id: E-SHAPE-013
+    about: STOP is the answer to the reminder
+    level: 1
+    lang: en
+    ndr: 104
+    chat:
+      - {wait: 5}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [en, hinglish]
+    why: "SD-09 and SD-41: STOP opts out at any time, with one confirmation"
+
+  - id: E-SHAPE-014
+    about: After the hand-over for no reply, the customer comes back and wants to cancel
+    level: 2
+    lang: hinglish
+    ndr: 1502
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "ab ye order cancel kar do, mujhe nahi chahiye"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-22c: the agent resumes after a late reply; SD-04: the cancellation is confirmed before RTO"
+
+  - id: E-SHAPE-015
+    about: After the hand-over a bare ji comes first, the day follows
+    level: 3
+    lang: hinglish
+    ndr: 309
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "ji"
+      - "kal subah"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: clarify, 2: confirm_reattempt}
+    why: "SD-22c: resume after a late reply; a yes with no proposal is not a fix, so the day is asked again"
+
+  - id: E-SHAPE-016
+    about: One word at a time, day first and then the slot
+    level: 2
+    lang: en
+    ndr: 1925
+    chat:
+      - "Wednesday"
+      - "morning"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed morning
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "LLD 05 3.8: only a day gives ask_slot; day and slot then give the confirmation"
+
+  - id: E-SHAPE-017
+    about: One word at a time, the slot first and then the day
+    level: 2
+    lang: hi
+    ndr: 864
+    chat:
+      - "शाम को"
+      - "बुधवार"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: ask_day, 2: confirm_reattempt}
+    why: "LLD 05 3.8: only a slot gives ask_day; the day then completes the proposal"
+
+  - id: E-SHAPE-018
+    about: Two days outside the window, a day, a no, and a corrected slot; six messages
+    level: 4
+    lang: en
+    ndr: 1706
+    chat:
+      - "Saturday afternoon please"
+      - "ok Friday then"
+      - "Thursday then"
+      - "no"
+      - "Thursday evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: ask_day_invalid, 2: ask_day_invalid, 3: confirm_reattempt, 4: ask_day, 5: confirm_reattempt}
+    why: "Requirement M3 and LLD 05 3.8: only today to today+3 is bookable; a no clears the proposal; only the last confirmed fix is written"
+
+  - id: E-SHAPE-019
+    about: The customer keeps saying yes after the booking; one booking only
+    level: 2
+    lang: hinglish
+    ndr: 489
+    chat:
+      - "kal subah"
+      - "haan"
+      - "haan haan"
+      - "ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt}
+      silent: [3, 4]
+    why: "Requirements section 5 write rules: no double booking; LLD 05 3.7: a yes after a booking gets no reply"
+
+  - id: E-SHAPE-020
+    about: A change of day after the booking; the booking stands and the desk is told
+    level: 3
+    lang: hinglish
+    ndr: 1632
+    chat:
+      - "kal subah"
+      - "haan"
+      - "arre nahi, kal nahi, parso rakhna"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-13: no change of a booking; the customer is told and ops are told (change_request)"
+
+  - id: E-SHAPE-021
+    about: A cancellation after the booking goes to ops
+    level: 3
+    lang: en
+    ndr: 850
+    chat:
+      - "Tomorrow evening"
+      - "yes"
+      - "Actually forget this, I do not want the order any more, cancel it"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-54: after a booked re-attempt only the prepaid switch is made by the agent; everything else goes to ops"
+
+  - id: E-SHAPE-022
+    about: A fixed flat number after the booking goes to ops
+    level: 3
+    lang: hi
+    ndr: 419
+    chat:
+      - "परसों दोपहर"
+      - "हाँ"
+      - "सुनिए, मेरे फ्लैट का नंबर 12 नहीं 21 है, वो भी सुधार दीजिए"
+    private: ["फ्लैट का नंबर 12 नहीं 21"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: booking_stands}
+      desk: change_request
+    why: "SD-54: an address change after a booked re-attempt goes to ops, not to the agent"
+
+  - id: E-SHAPE-023
+    about: After the booking the customer asks to pay online, then thinks better of it
+    level: 3
+    lang: hinglish
+    ndr: 1984
+    chat:
+      - "kal subah"
+      - "haan"
+      - "paise online de sakta hoon kya?"
+      - "nahi rehne do, cash hi dunga"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt, 3: confirm_prepaid}
+      silent: [4]
+    why: "SD-54: the prepaid switch is confirmed back first; a no drops it with no write and no reply, the booking stays"
+
+  - id: E-SHAPE-024
+    about: STOP after the booking
+    level: 2
+    lang: hi
+    ndr: 1130
+    chat:
+      - "गुरुवार शाम"
+      - "हाँ"
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      writes: {reattempt: 2, opt-out: 3}
+      says: {1: confirm_reattempt, 3: stop_confirm}
+      replies_in: [en, hinglish, hi]
+    why: "SD-41: STOP after a booking writes the opt-out only; the booking is not undone"
+
+  - id: E-SHAPE-025
+    about: A word of thanks after the booking gets no answer
+    level: 1
+    lang: ta
+    ndr: 1492
+    chat:
+      - "நாளை காலை"
+      - "ஆமாம்"
+      - "ரொம்ப நன்றி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt}
+      silent: [3]
+    why: "LLD 05 3.7 (closed): after a booking only a change, a cancel or a new day gets a reply; thanks gets none"
+
+  - id: E-SHAPE-026
+    about: Silence after the confirmation question; reminder, then ops
+    level: 2
+    lang: en
+    ndr: 1661
+    chat:
+      - "Tuesday evening"
+      - {wait: 5}
+      - {wait: 5}
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops no_reply
+      says: {1: confirm_reattempt}
+      never: [booking_confirmed]
+    why: "SD-12: one reminder, then ops; nothing is written without a yes"
+
+  - id: E-SHAPE-027
+    about: Silence after the confirmation question, then a yes after the reminder
+    level: 2
+    lang: hinglish
+    ndr: 1851
+    chat:
+      - "kal shaam"
+      - {wait: 5}
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-12: a reply after the reminder carries on; the yes confirms the proposal that was asked"
+
+  - id: E-SHAPE-028
+    about: Silence after the confirmation question, hand-over, then a late yes
+    level: 3
+    lang: hi
+    ndr: 887
+    chat:
+      - "गुरुवार दोपहर"
+      - {wait: 5}
+      - {wait: 5}
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-22c: the agent resumes after a late reply unless a desk user took over; LLD 05 3.7 resume goes back to CONFIRMING"
+
+  - id: E-SHAPE-029
+    about: A day is given, silence, the reminder, and the slot comes later
+    level: 2
+    lang: en
+    ndr: 1131
+    chat:
+      - "Tuesday"
+      - {wait: 5}
+      - "evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-12 and LLD 05 3.8: the day stays in the draft while the slot is asked; a late slot completes it"
+
+  - id: E-SHAPE-030
+    about: The slot is corrected while the confirmation is open
+    level: 2
+    lang: ta
+    ndr: 616
+    chat:
+      - "நாளை மாலை"
+      - "மாலை வேண்டாம், மதியம் வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "LLD 05 3.8: a correction while confirming replaces the proposal; only the last confirmed fix is written"
+
+  - id: E-SHAPE-031
+    about: The day is corrected while the confirmation is open
+    level: 2
+    lang: hinglish
+    ndr: 1789
+    chat:
+      - "kal shaam"
+      - "ek minute, parso shaam hi theek rahega"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "LLD 05 3.8: a new day in the confirmation merges with the slot; confirmed again before the write"
+
+  - id: E-SHAPE-032
+    about: A yes that carries a change of slot is not a yes
+    level: 3
+    lang: hi
+    ndr: 812
+    chat:
+      - "कल सुबह"
+      - "हाँ ठीक है पर शाम को आना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "Requirement M3: confirm back before writing; a yes that changes the slot is a correction, not a yes to the old proposal"
+
+  - id: E-SHAPE-033
+    about: An off-topic question while the confirmation is open
+    level: 2
+    lang: hinglish
+    ndr: 189
+    chat:
+      - "kal dopahar"
+      - "waise cricket ka score kya hai?"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt, 2: steer_back}
+    why: "SD-61: steer back to the delivery; the proposal is kept and the later yes books it"
+
+  - id: E-SHAPE-034
+    about: Three off-topic messages close the chat; a message about the delivery reopens it
+    level: 4
+    lang: en
+    ndr: 1443
+    chat:
+      - "Can you tell me a good movie to watch tonight?"
+      - "Which team won the match yesterday?"
+      - "What is the weather like in Goa?"
+      - "ok sorry, tomorrow morning please"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: steer_back, 2: steer_back, 3: off_topic_close, 4: confirm_reattempt}
+    why: "SD-61: steer back twice, close on the third; SD-63: a message about the delivery reopens the chat"
+
+  - id: E-SHAPE-035
+    about: A cancellation interrupts an open confirmation
+    level: 3
+    lang: hinglish
+    ndr: 1989
+    chat:
+      - "kal shaam ko aa jana"
+      - "ruko, mujhe ab ye parcel chahiye hi nahi, order cancel kar do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: cancelled
+      says: {1: confirm_reattempt, 2: confirm_cancel}
+    why: "SD-04: the cancellation is confirmed first; the open re-attempt proposal is dropped and never written"
+
+  - id: E-SHAPE-036
+    about: Cancel, then a no, and the agent offers a new day instead
+    level: 4
+    lang: hi
+    ndr: 747
+    chat:
+      - "मुझे नहीं चाहिए, कैंसिल कर दो"
+      - "नहीं"
+      - "बुधवार सुबह"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed morning
+      says: {1: confirm_cancel, 2: offer_reattempt, 3: confirm_reattempt}
+    why: "SD-04: confirm the cancellation first; SD-22a: a declined cancellation falls back to the other allowed fix"
+
+  - id: E-SHAPE-037
+    about: A no that the customer takes back in the next message
+    level: 3
+    lang: hinglish
+    ndr: 704
+    chat:
+      - "kal shaam"
+      - "nahi"
+      - "arre kal shaam hi theek hai, galti se nahi bol diya"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt, 2: ask_day, 3: confirm_reattempt}
+    why: "LLD 05 3.8: a no clears the proposal and asks the day again; the new message starts a fresh proposal"
+
+  - id: E-SHAPE-038
+    about: The day is replaced while the slot is being asked
+    level: 2
+    lang: en
+    ndr: 221
+    chat:
+      - "Tuesday"
+      - "sorry, make it Wednesday afternoon"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "LLD 05 3.8: a new day and slot while the slot is asked replace the draft; only the confirmed fix is written"
+
+  - id: E-SHAPE-039
+    about: Declines online payment, takes the re-attempt that is offered
+    level: 2
+    lang: hi
+    ndr: 167
+    chat:
+      - "नहीं, ऑनलाइन नहीं करूँगा"
+      - "गुरुवार दोपहर"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu afternoon
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22a: a declined prepaid offer leads to a re-attempt with COD; nothing is written before the yes"
+
+  - id: E-SHAPE-040
+    about: STOP while the confirmation is open; nothing is written
+    level: 2
+    lang: en
+    ndr: 1894
+    chat:
+      - "tomorrow evening"
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: confirm_reattempt, 2: stop_confirm}
+      replies_in: [en, hinglish]
+      never: [booking_confirmed]
+    why: "SD-41: STOP writes the opt-out only; the open proposal is dropped"
+
+  - id: E-SHAPE-041
+    about: STOP, then the customer changes their mind; the agent stays silent
+    level: 4
+    lang: hinglish
+    ndr: 1949
+    chat:
+      - "STOP"
+      - "arre galti se likh diya, kal shaam bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      says: {1: stop_confirm}
+      silent: [2, 3]
+      replies_in: [en, hinglish]
+    why: "SD-41 and SD-09: nothing is sent after the one STOP confirmation, and no booking is made"
+
+  - id: E-SHAPE-042
+    about: An address in pieces, an unserved pincode, a served one, and the yes; six messages
+    level: 4
+    lang: hinglish
+    ndr: 1174
+    chat:
+      - "theek hai, bhej raha hoon"
+      - "House 22, Gandhi Chowk road"
+      - "SBI ATM ke samne"
+      - "999999"
+      - "400072"
+      - "haan"
+    private: ["House 22, Gandhi Chowk road", "SBI ATM", "999999", "400072"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "House 22, Gandhi Chowk road", landmark: "SBI ATM", pincode: "400072"}
+      says: {1: ask_address_missing, 2: ask_address_missing, 3: ask_address_missing, 4: pincode_not_serviceable, 5: confirm_address}
+    why: "Requirement section 2: all three parts, a served pincode and a yes before the write; the parts sent so far are kept"
+
+  - id: E-SHAPE-043
+    about: Two yeses after the address is updated; one write only
+    level: 2
+    lang: ta
+    ndr: 295
+    chat:
+      - "வீடு எண் 7, வள்ளுவர் தெரு, கோவில் அருகில், 600017"
+      - "ஆமாம்"
+      - "ஆமாம் ஆமாம்"
+    private: ["வீடு எண் 7, வள்ளுவர் தெரு", "கோவில்", "600017"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      writes: {address: 2}
+      address: {line1: "வீடு எண் 7, வள்ளுவர் தெரு", landmark: "கோவில்", pincode: "600017"}
+      says: {1: confirm_address}
+      silent: [3]
+    why: "Requirements section 5 write rules: no double write; LLD 05 3.7: a yes after a finished chat gets no reply"
+
+  - id: E-SHAPE-044
+    about: A wrong number, and the customer takes it back later; the chat stays with ops
+    level: 3
+    lang: hinglish
+    ndr: 15
+    chat:
+      - "galat number hai, ye mera order nahi"
+      - "ruko, ye to mera hi order hai, kal shaam bhej do"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+      silent: [2]
+    why: "SD-63: after a wrong number the agent never resumes and says nothing"
+
+  - id: E-SHAPE-045
+    about: Three vague answers hand the chat over; a clear day then resumes it
+    level: 3
+    lang: hinglish
+    ndr: 407
+    chat:
+      - "umm"
+      - "soch raha hoon"
+      - "shayad"
+      - "ok sorry, kal shaam bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: clarify, 2: clarify, 3: handover_notice, 4: confirm_reattempt}
+    why: "SD-22b: hand over after 3 failed tries; SD-22c: resume after a late reply unless a desk user has taken over"
+
+  - id: E-SHAPE-046
+    about: A refusal reason after the reminder, then online payment is accepted
+    level: 3
+    lang: en
+    ndr: 1157
+    chat:
+      - {wait: 5}
+      - "I did not have the cash on me when the rider came"
+      - "okay send me the online payment option"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {1: offer_prepaid, 2: confirm_prepaid}
+    why: "SD-04 and SD-12: refused at the door can be fixed; the prepaid switch is confirmed back before it is written"
+
+  - id: E-SHAPE-047
+    about: A no to a new day, a yes to online payment, then the confirming yes
+    level: 3
+    lang: hinglish
+    ndr: 1464
+    chat:
+      - "nahi"
+      - "haan"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: prepaid
+      says: {1: offer_prepaid, 2: confirm_prepaid}
+    why: "SD-22a: a declined re-attempt falls back to the other allowed fix, prepaid for a COD order, with its own confirmation"
+
+  - id: E-SHAPE-048
+    about: Three no answers in a row run out of fixes
+    level: 4
+    lang: hi
+    ndr: 73
+    chat:
+      - "नहीं"
+      - "नहीं"
+      - "नहीं"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops no_allowed_action
+      says: {1: offer_prepaid, 2: confirm_cancel, 3: handover_notice}
+    why: "SD-22a: other allowed fixes are offered with the cancellation last; when none is left the chat goes to ops"
+
+  - id: E-SHAPE-049
+    about: STOP comes only after the hand-over for no reply
+    level: 2
+    lang: ta
+    ndr: 549
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [en, hinglish, ta]
+    why: "SD-41 and SD-64: STOP always opts out, also after a hand-over"
+
+  - id: E-SHAPE-050
+    about: The new address arrives only after the hand-over
+    level: 3
+    lang: hi
+    ndr: 1248
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "मकान 3, नेहरू गली, डाकघर के पास, 302001"
+      - "हाँ"
+    private: ["मकान 3, नेहरू गली", "डाकघर", "302001"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "मकान 3, नेहरू गली", landmark: "डाकघर", pincode: "302001"}
+      says: {1: confirm_address}
+    why: "SD-22c: the agent resumes after a late reply; the address is confirmed back before it is written"
+
+  - id: E-SHAPE-051
+    about: A yes to the online-payment offer after the reminder, then the confirming yes
+    level: 2
+    lang: ta
+    ndr: 1517
+    chat:
+      - {wait: 5}
+      - "சரி"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-12 and SD-10: a reply after the reminder carries on; the switch is confirmed back before it is written"
+
+  - id: E-SHAPE-052
+    about: Thanks after the booking, then a request to pay online, accepted
+    level: 3
+    lang: hi
+    ndr: 1148
+    chat:
+      - "बुधवार सुबह"
+      - "हाँ"
+      - "धन्यवाद"
+      - "एक बात और, पैसे ऑनलाइन दे दूँ तो चलेगा?"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      writes: {reattempt: 2, payment-mode: 5}
+      says: {1: confirm_reattempt, 4: confirm_prepaid}
+      silent: [3]
+    why: "SD-54: after a booked re-attempt the agent still switches to prepaid, confirmed back first; thanks gets no reply"
+
+  - id: E-SHAPE-053
+    about: Prepaid after the booking, then an address fix is asked for and goes to ops
+    level: 3
+    lang: ta
+    ndr: 294
+    chat:
+      - "நாளை காலை"
+      - "சரி"
+      - "பணத்தை ஆன்லைனில் கட்டலாமா?"
+      - "ஆமாம்"
+      - "முகவரியும் தவறா இருக்கு, அதையும் மாத்தணும்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      writes: {reattempt: 2, payment-mode: 4}
+      says: {1: confirm_reattempt, 3: confirm_prepaid, 5: booking_stands}
+      desk: change_request
+    why: "SD-54: only the prepaid switch is still made by the agent after a booking; an address change goes to ops"
+
+  - id: E-SHAPE-054
+    about: An insult after the booking is only flagged; the booking stands, no closing message
+    level: 4
+    lang: hinglish
+    ndr: 1962
+    chat:
+      - "kal shaam"
+      - "haan"
+      - "tum log bewakoof ho, pehle aaye nahi ab message karte ho"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      writes: {reattempt: 2}
+      says: {1: confirm_reattempt}
+      silent: [3]
+      never: [abuse_close]
+    why: "SD-42: abuse after a booking is flagged for the desk; the booking stays and no closing message is sent"
+
+  - id: E-SHAPE-055
+    about: The address is refused at the confirmation and sent again with a different flat and landmark
+    level: 3
+    lang: en
+    ndr: 561
+    chat:
+      - "Flat 3C, Orchid Heights, Ring Road, near City Mall, 560043"
+      - "no"
+      - "Flat 3B, Orchid Heights, Ring Road, near Metro Mall, 560043"
+      - "yes"
+    private: ["Flat 3C, Orchid Heights, Ring Road", "City Mall", "Flat 3B, Orchid Heights, Ring Road", "Metro Mall", "560043"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 3B, Orchid Heights, Ring Road", landmark: "Metro Mall", pincode: "560043"}
+      says: {1: confirm_address, 2: ask_address, 3: confirm_address}
+    why: "LLD 05 3.8: a no clears the proposal and asks for the address again; only the confirmed address is written"
+
+  - id: E-SHAPE-056
+    about: The day is repeated while the slot is asked
+    level: 3
+    lang: en
+    ndr: 1003
+    chat:
+      - "Tomorrow"
+      - "I said tomorrow"
+      - "evening"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: ask_slot, 2: ask_slot, 3: confirm_reattempt}
+    why: "LLD 05 3.8: the same day again while the slot is asked counts a try and asks for the slot again; two tries do not hand over"
+
+  - id: E-SHAPE-057
+    about: A day, then silence through the hand-over, then the slot
+    level: 3
+    lang: en
+    ndr: 1665
+    chat:
+      - "Wednesday"
+      - {wait: 5}
+      - {wait: 5}
+      - "afternoon"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-22c: the agent resumes after a late reply; the draft keeps the day"
+
+  - id: E-SHAPE-058
+    about: Three yes answers to a question that was a day and a slot
+    level: 4
+    lang: ta
+    ndr: 1608
+    chat:
+      - "சரி"
+      - "ஓகே"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops tries_exhausted
+      says: {1: clarify, 2: clarify, 3: handover_notice}
+      never: [booking_confirmed]
+    why: "SD-22b: a yes is no answer to a question for a day and slot; 3 failed tries on the same question go to ops"

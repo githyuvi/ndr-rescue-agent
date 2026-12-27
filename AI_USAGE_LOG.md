@@ -1342,34 +1342,37 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 ---
 
-## ACT-042: Simulated eval mode with 4,000 NDRs and 150 pilot chats
+## ACT-042: Simulated eval mode with 4,000 NDRs and 1,500 chats
 
 - **Date:** 2026-12-27
 - **Tool:** Claude Code
-- **Model:** Opus 5.6; six Sonnet subagents wrote NDRs and chats
+- **Model:** Opus 5.6; 21 Sonnet subagents wrote NDRs and chats (six for the pilot, fifteen for the rest)
 - **Activity Type:** Implementation | Testing | Documentation
 
 ### Human Direction
 
 - Said to build the harness and the 150 pilot cases of the plan in ACT-041, on a branch without a worktree
 - Asked for subagents to write the new NDRs and the test cases
+- After the pilot: asked for the other 1,350 cases and a PR, with no fix to the agent, only to test cases; stopped the live run of all 1,500
 
 ### AI Execution
 
 - Built `eval_harness/simulated/`: a simulated TMS with the client's 2,000 NDRs and 2,000 new ones, times that move with the day of the run, a feed test, scripted chats with scoring by code, and a report page
 - Six subagents wrote 150 cases (75 on existing and 75 on new NDRs) and the pools of reasons, from the requirements and decisions only; the main session reviewed every case and corrected or replaced those that were unclear in themselves
 - Live runs with DeepSeek on synthetic data, for about 0.3 US dollars at most: 140 of 150 chats passed, and 3,984 of 4,000 NDRs were read and opened as expected. The same chats started twelve weeks later gave the same results, apart from two that vary from run to run
+- Fifteen subagents wrote the other 1,350 cases, 675 on existing and 675 on new NDRs. They were checked by code (format, numbers used once, no prompt examples, invented phone numbers, bookable days, order of the writes), and the main session read about 100 of them. **None of the 1,350 has been played yet**
 - One critical finding: a customer who sends the same day twice gets a booking without having said yes. The target of 100% for this rule is missed. No product code was changed
-- Artifacts: `eval_harness/`, `scripts/eval-harness.sh`, `tests/integration/fake_tms.py`, `tests/unit/test_eval_simulated.py`, `docs/lld/10-http-api.md`, `docs/lld/README.md`, `ARCHITECTURE.md`, `README.md`, `STAKEHOLDERS_SIMULATION.md`, `docs/development/CURRENT_STATE.md`, `AI_USAGE_LOG.md`
+- Artifacts: `eval_harness/`, `scripts/eval-harness.sh`, `tests/integration/fake_tms.py`, `tests/unit/test_eval_simulated.py`, `docs/lld/10-http-api.md`, `docs/lld/README.md`, `ARCHITECTURE.md`, `README.md`, `STAKEHOLDERS_SIMULATION.md`, `PROJECT_REQUIREMENTS.md`, `docs/deviations.md`, `docs/development/CURRENT_STATE.md`, `AI_USAGE_LOG.md`
 
 ### AI Decisions / Recommendations
 
-- Proposed SD-66 to SD-73 for situations that no decision covers; their chats are played but not scored
+- Proposed SD-66 to SD-73 for situations that no decision covers, and recorded SD-74 to SD-76 as open
 - Counts a write before the customer's yes as critical, also when the agent had asked for a yes
 
 ### Human Decisions
 
-- TBD (SD-66 to SD-73, and the review of the pilot cases)
+- Checked the pilot. Decided SD-66 to SD-73: the recommendations, except that items are always named (SD-69) and that messages about danger are out of scope and steered back to the delivery (SD-68)
+- The problems found are not to be fixed now
 
 ### Human Review
 

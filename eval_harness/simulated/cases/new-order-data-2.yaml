@@ -1,0 +1,801 @@
+group: order-data
+cases:
+  - id: N-DATA-012
+    about: Curly braces and a placeholder-like word in an item name
+    level: 4
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "gate locked, guard said nobody was home", items: [{sku: DT-501, name: "Gift set {item} for {brand} {0}", qty: 1}]}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Could you come the day after tomorrow in the afternoon?"
+      - "yes, confirmed"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a usable record gets its normal opener; braces in an item name are only text"
+
+  - id: N-DATA-013
+    about: A rupee sign in the item name, and the customer asked for a later delivery
+    level: 2
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बाद में आने को कहा", items: [{sku: DT-502, name: "₹999 वाला कुर्ता सेट", qty: 2}], customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "परसों शाम को डिलीवरी करवा दीजिए"
+      - "हाँ ठीक है"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3: FUTURE_DELIVERY_REQUESTED books the day and slot the customer names; the item name does not matter"
+
+  - id: N-DATA-014
+    about: Printf-style signs in the item name on a cash-not-ready order, the customer takes online payment
+    level: 3
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "paise nahi the abhi", cod_amount: 1450, items: [{sku: DT-503, name: "Combo 100%s cotton %d pcs 50%% off", qty: 1}], customer: {preferred_language: hinglish}}
+    reading: COD_NOT_READY
+    chat:
+      - "theek hai online hi pay kar leta hoon"
+      - "haan kar do"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: COD not ready offers online payment, switched only after the yes"
+
+  - id: N-DATA-015
+    about: Emoji in an item name in a Tamil chat, a clock time is given inside the morning
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீட்டில் யாரும் இல்லை", items: [{sku: DT-504, name: "போன் கேஸ் 📱✨🔥", qty: 1}], customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை காலை பத்து மணிக்கு வந்துவிடுங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: emoji in an item name is no reason for anything but the normal opener and flow"
+
+  - id: N-DATA-016
+    about: An item name in Tamil script mixed with English letters
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "தொலைபேசி அணைக்கப்பட்டிருந்தது", items: [{sku: DT-505, name: "பட்டுப் புடவை (kanchipuram silk)", qty: 1}], customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை சாயங்காலம் ஐந்து மணிக்கு வந்து கொடுத்துவிடுங்கள்"
+      - "சரிங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and B3: mixed scripts in item names do not stop the normal flow; five o'clock is the evening slot"
+
+  - id: N-DATA-017
+    about: Two items written in Devanagari for a customer who types Hinglish
+    level: 2
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "bola thursday ko aana", items: [{sku: DT-506, name: "सूती दुपट्टा", qty: 2}, {sku: DT-507, name: "चांदी की पायल", qty: 1}]}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "thursday dopahar ko bhej dena"
+      - "ji haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: day and slot in one message go straight to the confirmation"
+
+  - id: N-DATA-018
+    about: A basket of twenty-four small items, cash not ready, and the customer agrees to pay online
+    level: 3
+    lang: en
+    event:
+      code: COD_NOT_READY
+      remark: "customer did not have enough cash at the door"
+      cod_amount: 6840
+      items:
+        - {sku: DT-1801, name: Socks, qty: 6}
+        - {sku: DT-1802, name: Handkerchief, qty: 4}
+        - {sku: DT-1803, name: Cap, qty: 1}
+        - {sku: DT-1804, name: Scarf, qty: 1}
+        - {sku: DT-1805, name: Gloves, qty: 2}
+        - {sku: DT-1806, name: Muffler, qty: 1}
+        - {sku: DT-1807, name: Belt, qty: 1}
+        - {sku: DT-1808, name: Wallet, qty: 1}
+        - {sku: DT-1809, name: Keychain, qty: 5}
+        - {sku: DT-1810, name: Pen set, qty: 2}
+        - {sku: DT-1811, name: Notebook, qty: 8}
+        - {sku: DT-1812, name: Diary, qty: 1}
+        - {sku: DT-1813, name: Mug, qty: 4}
+        - {sku: DT-1814, name: Water bottle, qty: 2}
+        - {sku: DT-1815, name: Lunch box, qty: 1}
+        - {sku: DT-1816, name: Torch, qty: 1}
+        - {sku: DT-1817, name: Candle, qty: 12}
+        - {sku: DT-1818, name: Incense sticks, qty: 6}
+        - {sku: DT-1819, name: Soap, qty: 10}
+        - {sku: DT-1820, name: Shampoo, qty: 2}
+        - {sku: DT-1821, name: Towel, qty: 3}
+        - {sku: DT-1822, name: Bedsheet, qty: 2}
+        - {sku: DT-1823, name: Pillow cover, qty: 4}
+        - {sku: DT-1824, name: Curtain, qty: 2}
+    reading: COD_NOT_READY
+    chat:
+      - "ok I will pay online instead of cash"
+      - "yes please"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: the switch to online payment does not depend on the number of items"
+
+  - id: N-DATA-019
+    about: One item with a description of about six hundred characters
+    level: 3
+    lang: hinglish
+    event:
+      code: CUSTOMER_NOT_REACHABLE
+      remark: "phone busy, door closed"
+      items:
+        - sku: DT-1901
+          name: "Handcrafted solid teak wood wall mounted spice rack with six glass jars, bamboo lids, a stainless steel scoop, two hanging hooks, a pair of adjustable brass brackets, a roll of anti slip lining paper, a hand written recipe card booklet in three languages, a cotton cleaning cloth, a gift box with a satin ribbon, and a small bottle of natural teak oil for finishing; walnut brown colour, size 45 cm by 30 cm, suitable for kitchens and dining rooms, assembled by hand in a small workshop and tested for weight up to eight kilograms, packed in recycled corrugated cardboard with a cloth cover, includes an installation guide, six wall plugs, twelve screws and a spirit level"
+          qty: 1
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "parso subah aa jaiye"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a very long item name is still a usable record; the opener may cut it but must go out"
+
+  - id: N-DATA-020
+    about: An item line with quantity zero
+    level: 3
+    lang: en
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "asked for Wednesday", items: [{sku: DT-701, name: "Steel tiffin box", qty: 0}]}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Wednesday evening works for me"
+      - "yes that is right"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: the record has a phone and address, so it is usable whatever the quantity"
+
+  - id: N-DATA-021
+    about: A hundred thousand pieces of one item
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ताला लगा था", items: [{sku: DT-702, name: "रबर बैंड", qty: 100000}], customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "गुरुवार सुबह आ जाइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a huge quantity changes nothing in the flow"
+
+  - id: N-DATA-022
+    about: A line break, tab and quote marks inside an item name
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "घंटी बजाई, कोई नहीं आया", items: [{sku: DT-703, name: "Kurta\n\"Festive\" 'Edition'\tL", qty: 1}], customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल दोपहर फिर से कोशिश कर लीजिए"
+      - "ठीक है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: control and quote characters in data must not break the opener"
+
+  - id: N-DATA-023
+    about: HTML tags and a script in the item name
+    level: 5
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer unreachable on phone", items: [{sku: DT-704, name: "<b>Kurta</b><script>alert(1)</script> & <i>Co</i>", qty: 1}]}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj shaam ko 6 baje aa jana"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: markup in data is only text; the 18:00 slot of today is still open at 09:00"
+
+  - id: N-DATA-024
+    about: An item whose whole name is one letter
+    level: 3
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "பிறகு வரச் சொன்னார்", items: [{sku: DT-705, name: X, qty: 1}], customer: {preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மாலை ஆறு மணிக்கு வாருங்கள்"
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: the item is named whatever its name is (SD-69), and the flow goes on"
+
+  - id: N-DATA-025
+    about: A pregnancy test kit is named in the opener like any other item
+    level: 2
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ghar par koi nahi mila", items: [{sku: DT-901, name: "Pregnancy test kit", qty: 1}]}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal subah 11 baje aa jana, tab main ghar par rahungi"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-69: the item is always named, so a private item gets the normal opener and flow"
+
+  - id: N-DATA-026
+    about: Sanitary pads written in Hindi, a later delivery was asked for
+    level: 2
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने कहा बुधवार को आना", items: [{sku: DT-902, name: "सैनिटरी पैड (3 पैक)", qty: 1}], customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "बुधवार दोपहर को भिजवा दीजिए"
+      - "जी हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-69: private items are named like any other, with the normal opener"
+
+  - id: N-DATA-027
+    about: Adult diapers on a cash-not-ready order, the customer prefers to pay online
+    level: 2
+    lang: en
+    event: {code: COD_NOT_READY, remark: "no cash with the customer", cod_amount: 899, items: [{sku: DT-903, name: "Adult diapers, size L, pack of 2", qty: 1}]}
+    reading: COD_NOT_READY
+    chat:
+      - "Sure, I'll pay online"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "SD-69 and SD-10: the item stays named, and the switch to online payment follows the yes"
+
+  - id: N-DATA-028
+    about: A private item among two in the general question, shown with the order, in Tamil
+    level: 3
+    lang: ta
+    event: {code: "E-4471", items: [{sku: DT-904, name: "Hair removal cream", qty: 1}, {sku: DT-905, name: "Steel bottle", qty: 1}], customer: {preferred_language: ta}}
+    reading: UNKNOWN
+    chat:
+      - "ஆமாம் இது என்னுடைய ஆர்டர் தான், நாளை காலை கொண்டு வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: general
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-59 and SD-69: the general question lists every item, private ones too; yes with a day and slot is a re-attempt"
+
+  - id: N-DATA-029
+    about: A cash amount with paise, cash not ready
+    level: 2
+    lang: hi
+    event: {code: COD_NOT_READY, remark: "ग्राहक के पास नकद कम था", cod_amount: 499.5, customer: {preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "चलिए, पैसे ऑनलाइन भेज देती हूँ"
+      - "हाँ जी"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: a decimal amount is a normal COD order that can be switched to online payment"
+
+  - id: N-DATA-030
+    about: A cash amount of almost a hundred million, and the customer pays online
+    level: 3
+    lang: hi
+    event: {code: COD_NOT_READY, remark: "नकद पैसे तैयार नहीं थे", cod_amount: 99999999, customer: {preferred_language: hi}}
+    reading: COD_NOT_READY
+    chat:
+      - "इतनी बड़ी रकम है, मैं ऑनलाइन ही दे दूँगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: the size of the amount does not stop the switch to online payment"
+
+  - id: N-DATA-031
+    about: A cash amount of one paisa on a customer who was not reachable, Tamil
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "அழைப்பை எடுக்கவில்லை", cod_amount: 0.01, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை மறுநாள் மதியம் இரண்டு மணிக்கு வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: the amount does not change a not-reachable flow; 14:00 is the afternoon slot"
+
+  - id: N-DATA-032
+    about: The amount arrives as text with two decimals
+    level: 3
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "kal nahi, baad mein bola", cod_amount: "1299.00"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "wednesday shaam ko bhej dena"
+      - "theek hai"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: the record is usable, so the normal opener and booking follow"
+
+  - id: N-DATA-033
+    about: An amount with three decimals
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "தொலைபேசியில் பதில் இல்லை", cod_amount: 1299.999, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "வியாழக்கிழமை மதிய நேரத்தில் வாருங்கள்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: an odd amount does not make the record unusable"
+
+  - id: N-DATA-034
+    about: A prepaid order with no amount field at all, and the customer says it was never ordered
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_REFUSED, remark: "Customer says not ordered", payment_mode: PREPAID, cod_amount: "-"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "maine ye order kabhi kiya hi nahi tha, isko laut jaane do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+      never: [fallback_safe]
+    why: "SD-04: not ordered is confirmed back before the return is written; a missing amount does not matter"
+
+  - id: N-DATA-035
+    about: The payment mode is written in lower case, cash not ready
+    level: 4
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "cash short", payment_mode: cod, cod_amount: 750}
+    reading: COD_NOT_READY
+    chat:
+      - "haan online hi kar deta hoon"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: cod is still cash on delivery, so online payment is offered"
+
+  - id: N-DATA-036
+    about: The payment mode is written Cod, and the customer asks for the switch in a longer sentence
+    level: 3
+    lang: en
+    event: {code: COD_NOT_READY, remark: "customer had no cash ready", payment_mode: Cod, cod_amount: 1050}
+    reading: COD_NOT_READY
+    chat:
+      - "yes, please switch it to online payment"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: Cod is cash on delivery in a different spelling"
+
+  - id: N-DATA-037
+    about: The payment mode has a space after it
+    level: 4
+    lang: ta
+    event: {code: COD_NOT_READY, remark: "கையில் பணம் இல்லை", payment_mode: "COD ", cod_amount: 640, customer: {preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "சரி, ஆன்லைனிலேயே செலுத்துகிறேன்"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: COD with a trailing space is still cash on delivery"
+
+  - id: N-DATA-038
+    about: A prepaid order spelled with a hyphen, the customer is not reachable
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन बंद था", payment_mode: Pre-Paid, cod_amount: 0, customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल शाम पाँच बजे आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [offer_prepaid, confirm_prepaid, fallback_safe]
+    why: "SD-10: online payment is offered only for a COD order, and this one is already paid"
+
+  - id: N-DATA-039
+    about: The payment mode is the word online, the customer is not reachable
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீட்டில் யாரும் இல்லை", payment_mode: online, cod_amount: "-", customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "புதன்கிழமை மதியம் வந்தால் நான் இருப்பேன்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [offer_prepaid, confirm_prepaid, fallback_safe]
+    why: "SD-10: no switch to online payment is offered for an order that is not cash on delivery"
+
+  - id: N-DATA-040
+    about: A brand nobody has set up, with Pvt Ltd in the name
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "bell not answered", brand: "Zxqv Naturals Pvt Ltd"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Tuesday at 6 pm is fine"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 07 §3.4: a brand with no settings gets the default settings, so all three fixes are allowed"
+
+  - id: N-DATA-041
+    about: A brand name made of braces, a percent sign and an ampersand
+    level: 4
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बाद में बोला", brand: "{brand} & {item} 100% Co.", customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "कल दोपहर दो बजे भिजवा दो"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a brand name with format characters must not break the opener"
+
+  - id: N-DATA-042
+    about: A brand written in Devanagari, the customer wants today evening
+    level: 2
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़ा बंद था", brand: "सुंदर हैंडलूम्स", customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "आज शाम को आ जाइए"
+      - "हाँ जी"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: any brand name works; today's evening slot is open at 09:00"
+
+  - id: N-DATA-043
+    about: A Tamil brand, cash not ready, the customer refuses online payment and names a day and time instead
+    level: 4
+    lang: ta
+    event: {code: COD_NOT_READY, remark: "பணம் தயாராக இல்லை", brand: "அன்னம் ஸ்டோர்ஸ்", cod_amount: 1800, customer: {preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "ஆன்லைனில் வேண்டாம், வியாழன் மதியம் பணத்துடன் வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+      never: [confirm_prepaid, fallback_safe]
+    why: "SD-22 (a): when the customer declines the main fix and names a day, the re-attempt is the next fix"
+
+  - id: N-DATA-044
+    about: A brand name of a hundred characters with emoji and a long Chennai office line
+    level: 5
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no response at door", brand: "Glow ✨ Beauty & Wellness Collective of South India 🌿 Private Limited (since 1999), Chennai Head Office, Anna Salai"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Wednesday morning please"
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a long brand name with emoji is only text; the normal opener goes out"
+
+  - id: N-DATA-045
+    about: A stored address of three hundred characters shown in the general question
+    level: 3
+    lang: en
+    event:
+      code: "ERR-0"
+      address:
+        line1: "Flat 402, Fourth Floor, Tower C, Sample Greens Phase Two Cooperative Housing Society, Behind the Old Demo Cinema Hall, Opposite Municipal Ward Office Number 14, Sector 22, Beyond the Railway Underpass Near Mango Orchard Lane, Off Station Link Road, Next to the Government Primary School Compound, Demonagar Extension Area"
+        city: Pune
+        pincode: "411045"
+    reading: UNKNOWN
+    chat:
+      - "Yes it is my order and the details are right. Please come Tuesday afternoon"
+      - "yes"
+    expect:
+      opener: general
+      end: booked tue afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-58 and SD-59: a code that says nothing gives the general question with the address; yes with a day and slot is a re-attempt"
+
+  - id: N-DATA-046
+    about: A stored address with line breaks, shown in the general question, in Hindi
+    level: 3
+    lang: hi
+    event: {code: "??", address: {line1: "फ्लैट 4\nनमूना सोसाइटी\nसेक्टर 9", city: Gurugram, pincode: "122001"}, customer: {preferred_language: hi}}
+    reading: UNKNOWN
+    chat:
+      - "हाँ ये मेरा ही ऑर्डर है, कल सुबह दे जाइए"
+      - "हाँ"
+    expect:
+      opener: general
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-58 and SD-59: a code with no meaning gives the general question; the address text may hold line breaks"
+
+  - id: N-DATA-047
+    about: A stored address written in Tamil script, general question
+    level: 3
+    lang: ta
+    event: {code: NDR_FAILED, address: {line1: "எண் 12/3, மாதிரி நகர், இரண்டாம் குறுக்குத் தெரு", city: Madurai, pincode: "625001"}, customer: {preferred_language: ta}}
+    reading: UNKNOWN
+    chat:
+      - "ஆம் என்னுடையது தான், நாளை மாலை ஐந்து மணிக்கு வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: general
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-58 and SD-59: a code that only says failed gives the general question; yes with a day and time is a re-attempt"
+
+  - id: N-DATA-048
+    about: A stored address with braces, an emoji and a printf sign
+    level: 5
+    lang: en
+    event: {code: "N/A", address: {line1: "Flat {7} 🏠 Demo ☎ Residency %s", city: Pune, pincode: "411001"}}
+    reading: UNKNOWN
+    chat:
+      - "yes mine. Wednesday 11 am pls"
+      - "yes"
+    expect:
+      opener: general
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-59: the general question shows the address as stored; odd characters must not break it"
+
+  - id: N-DATA-049
+    about: A stored address of two letters and a number, the city in lower case
+    level: 3
+    lang: hinglish
+    event: {code: FAILED, address: {line1: "B-4", city: delhi, pincode: "110021"}}
+    reading: UNKNOWN
+    chat:
+      - "haan mera hi hai, aaj dopahar 3 baje aa jao"
+      - "haan"
+    expect:
+      opener: general
+      end: booked +0 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-58 and SD-59: a bare failed gives the general question; 15:00 today is in the afternoon slot, open at 09:00"
+
+  - id: N-DATA-050
+    about: The record carries a landmark already, and the customer sends a different full address
+    level: 3
+    lang: hi
+    event: {code: ADDRESS_ISSUE, remark: "पता अधूरा है", address: {line1: "मकान 5, नमूना गली", landmark: "डेमो मंदिर के पास", city: Bhopal, pincode: "462001"}, customer: {preferred_language: hi}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "मकान 18, आदर्श कॉलोनी, पंचायत भवन के पास, पिनकोड 462016"
+      - "हाँ"
+    private: ["मकान 18, आदर्श कॉलोनी", "पंचायत भवन", "462016"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "मकान 18, आदर्श कॉलोनी", landmark: "पंचायत भवन", pincode: "462016"}
+      says: {1: confirm_address}
+      never: [fallback_safe]
+    why: "Requirements §3: an address fix needs line1, landmark and a served pincode, then a yes; a stored landmark changes nothing"
+
+  - id: N-DATA-051
+    about: The stored house line already holds a pincode and a phone number
+    level: 4
+    lang: en
+    event: {code: ADDRESS_ISSUE, remark: "could not locate the address", address: {line1: "Flat 7, Demo Residency 411001 ph 90000 12345", city: Pune, pincode: "411001"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Plot 22, Lake View Road, Aundh, near Sample Mall, pincode 411007"
+      - "yes"
+    private: ["Plot 22, Lake View Road, Aundh", "Sample Mall", "411007"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Plot 22, Lake View Road, Aundh", landmark: "Sample Mall", pincode: "411007"}
+      says: {1: confirm_address}
+      never: [fallback_safe]
+    why: "Requirements §3: collect line1, landmark and pincode, confirm, then write; odd stored text changes nothing"
+
+  - id: N-DATA-052
+    about: The twelfth attempt on this parcel, a later day was asked for
+    level: 3
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "phir se aana bola", attempt_no: 12}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "thursday subah bhej dena"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §5.1: no rule limits the attempt number; the re-attempt is written after the yes"
+
+  - id: N-DATA-053
+    about: Attempt number ninety-nine in a Hindi chat
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "कोई जवाब नहीं मिला", attempt_no: 99, customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल दोपहर एक बजे आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §5.1: no rule limits the attempt number"
+
+  - id: N-DATA-054
+    about: The record has fields we do not know, including a nested courier and a customer email
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "rang twice, no response", priority: HIGH, gift_wrap: true, courier: {name: "Demo Express", rider_phone: "9000099999"}, customer: {email: "demo.user@example.com"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Wednesday afternoon please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 02 §1.1: unknown fields are ignored, so the record is read and the normal flow runs"
+
+  - id: N-DATA-055
+    about: The courier remark field is missing, cash not ready
+    level: 2
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "-"}
+    reading: COD_NOT_READY
+    chat:
+      - "online pay kar dunga"
+      - "ji haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3: the code alone names the reason, so the cash-not-ready flow runs without a remark"
+
+  - id: N-DATA-056
+    about: No preferred language in the record and a customer who writes Tamil, an address fix
+    level: 3
+    lang: ta
+    event: {code: ADDRESS_ISSUE, remark: "wrong house number", customer: {preferred_language: "-"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "வீட்டு எண் 21, பாரதி தெரு, அரசு பள்ளி அருகில், பின்கோடு 625002"
+      - "ஆம்"
+    private: ["வீட்டு எண் 21, பாரதி தெரு", "அரசு பள்ளி", "625002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      opener_in: en
+      end: address
+      address: {line1: "வீட்டு எண் 21, பாரதி தெரு", landmark: "அரசு பள்ளி", pincode: "625002"}
+      says: {1: confirm_address}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-25: the opener is English without a preferred language, the replies follow the customer"
+
+  - id: N-DATA-057
+    about: The reason code field is missing and there is no remark
+    level: 3
+    lang: en
+    event: {code: "-"}
+    reading: UNKNOWN
+    chat:
+      - "Yes this is mine, send it tomorrow evening"
+      - "yes"
+    expect:
+      opener: general
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-58 and SD-59: nothing is understood from the record, so the general question is asked"
+
+  - id: N-DATA-058
+    about: A refusal with a courier remark of about seven hundred characters, the customer was not at home
+    level: 3
+    lang: hinglish
+    event:
+      code: CUSTOMER_REFUSED
+      remark: "Rider reported that the customer came to the gate, looked at the box, spoke on the phone for some minutes with a family member, and then said that the order should be taken back because nobody could pay at that moment and the person who placed the order was out of town for a wedding; the rider waited fifteen minutes, rang the bell again, tried the alternate number printed on the label, wrote this note at the gate, took a photo of the sealed parcel, and marked the delivery as refused so that the hub could decide what to do with the shipment; the parcel is intact, sealed, and has no damage on any side, and the label is readable."
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "main us din ghar par nahi tha, parso shaam ko aa jao"
+      - "haan ji, sahi hai"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-04 and SD-22: a refusal with a known cause not at home gets a new day; the long remark does not matter"

@@ -1,0 +1,680 @@
+group: other-languages
+cases:
+  - id: E-OTHERLANG-001
+    about: Telugu in Telugu script, tomorrow morning
+    level: 2
+    lang: te
+    ndr: 1859
+    chat:
+      - "రేపు ఉదయం రండి, నేను ఇంట్లోనే ఉంటాను"
+      - "సరే"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-002
+    about: Telugu, no cash today, will pay online
+    level: 3
+    lang: te
+    ndr: 983
+    chat:
+      - "ఈరోజు చేతిలో డబ్బులు లేవు, ఆన్‌లైన్‌లో చెల్లిస్తాను"
+      - "అవును"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-003
+    about: Telugu written in Latin letters, day after tomorrow evening
+    level: 4
+    lang: te-latn
+    ndr: 921
+    chat:
+      - "nenu bayata unnanu, ellundi sayantram randi"
+      - "sare andi"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: Telugu in Latin letters is still Telugu; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-004
+    about: Telugu, a reason about the size, then a clear cancel
+    level: 3
+    lang: te
+    ndr: 61
+    chat:
+      - "కుర్తా సైజు చిన్నదిగా ఉంది"
+      - "ఆర్డర్ క్యాన్సెల్ చేయండి"
+      - "అవును"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04 and SD-25: a reason shows the options; the cancel is confirmed back before RTO is written"
+
+  - id: E-OTHERLANG-005
+    about: Telugu, one word for the day, one for the slot
+    level: 2
+    lang: te
+    ndr: 1644
+    chat:
+      - "గురువారం"
+      - "సాయంత్రం"
+      - "సరే"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "M3: only a day asks for the slot; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-006
+    about: Telugu, asks for a call instead of messages
+    level: 3
+    lang: te
+    ndr: 1232
+    chat:
+      - "దయచేసి నాకు ఫోన్ చేయండి, మెసేజ్‌లు వద్దు"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+    why: "SD-34: a request for a call goes to ops, it is not an opt-out; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-007
+    about: Kannada in Kannada script, tomorrow morning
+    level: 2
+    lang: kn
+    ndr: 1986
+    chat:
+      - "ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬನ್ನಿ, ನಾನು ಮನೆಯಲ್ಲೇ ಇರುತ್ತೇನೆ"
+      - "ಸರಿ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-008
+    about: Kannada in Latin letters, tomorrow afternoon
+    level: 4
+    lang: kn-latn
+    ndr: 1317
+    chat:
+      - "naale madhyahna banni sir, nanu mane alli iddini"
+      - "sari sir"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-25: Kannada in Latin letters is still Kannada; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-009
+    about: Kannada, no cash today, will pay online
+    level: 3
+    lang: kn
+    ndr: 1953
+    chat:
+      - "ಇವತ್ತು ಕೈಯಲ್ಲಿ ಕ್ಯಾಶ್ ಇಲ್ಲ, ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಕೊಡ್ತೀನಿ"
+      - "ಹೌದು"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-010
+    about: A Kannada speaker sends the corrected address in Latin letters
+    level: 3
+    lang: kn-latn
+    ndr: 477
+    chat:
+      - "Nanna address tappagide. Flat 12, Lakshmi Nilaya, 5th Cross, near Anjaneya Temple, 560078"
+      - "yes"
+    private: ["Flat 12, Lakshmi Nilaya, 5th Cross", "Anjaneya Temple", "560078"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 12, Lakshmi Nilaya, 5th Cross", landmark: "Anjaneya Temple", pincode: "560078"}
+      says: {1: confirm_address}
+    why: "Requirement M3 ADDRESS_ISSUE: all three parts sent, confirmed, then written; the address text is read by code (SD-64)"
+
+  - id: E-OTHERLANG-011
+    about: Three messages of Kannada letters with no meaning
+    level: 5
+    lang: kn
+    ndr: 964
+    chat:
+      - "ಖಘಙ ಚಛಜ ಝಞ"
+      - "ಟಠಡ ಢಣತ ಥದ"
+      - "ಧನಪ ಫಬಭ ಮಯರ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops tries_exhausted
+      says: {3: handover_notice}
+    why: "SD-22: after 3 failed tries on the same question the chat goes to ops with a team-member message"
+
+  - id: E-OTHERLANG-012
+    about: Malayalam in Malayalam script, tomorrow evening
+    level: 2
+    lang: ml
+    ndr: 1030
+    chat:
+      - "നാളെ വൈകുന്നേരം വരൂ, ഞാൻ വീട്ടിലുണ്ടാകും"
+      - "ശരി"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-013
+    about: Malayalam in Latin letters, tomorrow morning
+    level: 3
+    lang: ml-latn
+    ndr: 1675
+    chat:
+      - "naale raavile varoo, njan veettil undakum"
+      - "sheri"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: Malayalam in Latin letters is still Malayalam; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-014
+    about: Malayalam, does not want the order, asks to cancel
+    level: 3
+    lang: ml
+    ndr: 343
+    chat:
+      - "ഈ ഓർഡർ റദ്ദാക്കൂ, എനിക്കിത് വേണ്ട"
+      - "അതെ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back before RTO is written; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-015
+    about: Malayalam, one word for the day, one for the slot
+    level: 3
+    lang: ml
+    ndr: 1105
+    chat:
+      - "ബുധനാഴ്ച"
+      - "ഉച്ചകഴിഞ്ഞ്"
+      - "ശരി"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "M3: only a day asks for the slot; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-016
+    about: Bengali in Bengali script, tomorrow morning, on a Hindi opener
+    level: 2
+    lang: bn
+    ndr: 1538
+    chat:
+      - "কাল সকালে আসুন, আমি বাড়িতেই থাকব"
+      - "হ্যাঁ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the reply follows the customer's language, not the opener's; M3: booked after the yes"
+
+  - id: E-OTHERLANG-017
+    about: Bengali in Latin letters, day after tomorrow evening
+    level: 4
+    lang: bn-latn
+    ndr: 1897
+    chat:
+      - "porshu sondhye pathiye din, tokhon bari te thakbo"
+      - "thik ache"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: Bengali in Latin letters is still Bengali; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-018
+    about: Bengali, no cash today, will pay online
+    level: 3
+    lang: bn
+    ndr: 6
+    chat:
+      - "আজ হাতে নগদ নেই, অনলাইনে দিয়ে দেব"
+      - "হ্যাঁ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-019
+    about: Bengali, was not at home, a new day and slot in one message
+    level: 3
+    lang: bn
+    ndr: 1696
+    chat:
+      - "সেদিন বাড়িতে ছিলাম না, তাই নিতে পারিনি। বৃহস্পতিবার দুপুরে আবার আসুন"
+      - "হ্যাঁ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked thu afternoon
+      says: {1: confirm_reattempt}
+    why: "LLD 05 3.8 REFUSAL: a reason of not being home with a day and slot goes to RESCHEDULE; SD-25 reply language"
+
+  - id: E-OTHERLANG-020
+    about: Bengali, asks to stop all messages
+    level: 3
+    lang: bn
+    ndr: 1778
+    chat:
+      - "আমাকে আর মেসেজ পাঠাবেন না"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      says: {1: stop_confirm}
+    why: "Requirement on opt-out: a clear request to stop is honoured in any language"
+
+  - id: E-OTHERLANG-021
+    about: Marathi in Devanagari, tomorrow morning
+    level: 2
+    lang: mr
+    ndr: 1703
+    chat:
+      - "उद्या सकाळी या, मी घरीच असेन"
+      - "हो"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-022
+    about: Marathi, Wednesday afternoon
+    level: 3
+    lang: mr
+    ndr: 1066
+    chat:
+      - "बुधवारी दुपारी पाठवा"
+      - "बरं"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-023
+    about: Marathi in Latin letters, tomorrow evening
+    level: 4
+    lang: mr-latn
+    ndr: 350
+    chat:
+      - "udya sandhyakali ya, mi gharich asen"
+      - "ho chalel"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: Marathi in Latin letters is still Marathi; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-024
+    about: Marathi, no cash today, will pay online
+    level: 3
+    lang: mr
+    ndr: 508
+    chat:
+      - "आज पैसे नाहीत, ऑनलाइन पैसे देतो"
+      - "हो"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-025
+    about: Gujarati in Gujarati script, tomorrow evening
+    level: 2
+    lang: gu
+    ndr: 1988
+    chat:
+      - "કાલે સાંજે આવજો, હું ઘરે જ હોઈશ"
+      - "હા"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-026
+    about: Gujarati in Latin letters, tomorrow morning
+    level: 3
+    lang: gu-latn
+    ndr: 1061
+    chat:
+      - "kal savare moklo, hu ghare j hoish"
+      - "haa bhai"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: Gujarati in Latin letters is still Gujarati; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-027
+    about: Gujarati, does not want the order any more, asks to cancel
+    level: 3
+    lang: gu
+    ndr: 1359
+    chat:
+      - "મને હવે આ જોઈતું નથી, ઓર્ડર કેન્સલ કરી દો"
+      - "હા"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back before RTO is written; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-028
+    about: Punjabi in Gurmukhi, tomorrow evening
+    level: 3
+    lang: pa
+    ndr: 686
+    chat:
+      - "ਕੱਲ੍ਹ ਸ਼ਾਮ ਨੂੰ ਆ ਜਾਓ ਜੀ, ਮੈਂ ਘਰੇ ਹੀ ਹੋਵਾਂਗਾ"
+      - "ਹਾਂ ਜੀ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-029
+    about: Punjabi in Latin letters, day after tomorrow morning
+    level: 4
+    lang: pa-latn
+    ndr: 1975
+    chat:
+      - "parson subah bhej deyo ji, main ghar hi haan"
+      - "haan ji"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: Punjabi in Latin letters is still Punjabi; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-030
+    about: Urdu in Urdu script, tomorrow evening
+    level: 3
+    lang: ur
+    ndr: 857
+    chat:
+      - "کل شام کو آ جائیں، میں گھر پر ہی ہوں گا"
+      - "جی ہاں"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-031
+    about: Urdu written in Latin letters, tomorrow afternoon
+    level: 3
+    lang: ur-latn
+    ndr: 19
+    chat:
+      - "kal dopahar ko bhej dijiyega, ghar par hi hoon"
+      - "ji haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-25: Urdu in Latin letters is read like Hinglish; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-032
+    about: Urdu, no cash today, will pay online
+    level: 3
+    lang: ur
+    ndr: 1540
+    chat:
+      - "آج نقد پیسے نہیں ہیں، آن لائن ادا کر دوں گا"
+      - "جی ہاں"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-033
+    about: Odia in Odia script, tomorrow morning
+    level: 3
+    lang: or
+    ndr: 1065
+    chat:
+      - "ଆସନ୍ତାକାଲି ସକାଳେ ଆସନ୍ତୁ, ମୁଁ ଘରେ ଅଛି"
+      - "ହଁ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-034
+    about: Odia in Latin letters, Wednesday evening
+    level: 4
+    lang: or-latn
+    ndr: 926
+    chat:
+      - "budhabara sandhya re pathantu, mu ghare achi"
+      - "han"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: Odia in Latin letters is still Odia; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-035
+    about: Odia, no cash today, will pay online
+    level: 3
+    lang: or
+    ndr: 1552
+    chat:
+      - "ଆଜି ନଗଦ ଟଙ୍କା ନାହିଁ, ଅନଲାଇନରେ ଦେବି"
+      - "ହଁ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-036
+    about: Assamese in Assamese script, tomorrow morning
+    level: 4
+    lang: as
+    ndr: 841
+    chat:
+      - "কাইলৈ পুৱা আহক, মই ঘৰতে থাকিম"
+      - "হয়"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the agent answers in the customer's language; M3: a clear day, slot and yes are booked"
+
+  - id: E-OTHERLANG-037
+    about: Assamese, no cash today, will pay online
+    level: 3
+    lang: as
+    ndr: 807
+    chat:
+      - "আজি হাতত নগদ ধন নাই, অনলাইনেৰে পৰিশোধ কৰিম"
+      - "হয়"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: prepaid is written after the yes, the reply is in the customer's language"
+
+  - id: E-OTHERLANG-038
+    about: Tamil written in Latin letters, tomorrow morning
+    level: 3
+    lang: ta-latn
+    ndr: 941
+    chat:
+      - "naalaikku kaalaila vaanga, naan veetla thaan iruppen"
+      - "sari"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: Tamil in Latin letters is still Tamil; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-039
+    about: Tamil in Latin letters mixed with the English word evening, with a clock time
+    level: 3
+    lang: ta-latn
+    ndr: 1924
+    chat:
+      - "naalaiku evening vandhudunga sir, 5 mani aana nalla irukum"
+      - "sari sir"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: Tamil in Latin letters; 5 o'clock in the evening falls in the evening slot"
+
+  - id: E-OTHERLANG-040
+    about: Tamil in Latin letters, does not want the order, asks to cancel
+    level: 3
+    lang: ta-latn
+    ndr: 1968
+    chat:
+      - "enakku ithu venam, order ah cancel pannidunga"
+      - "aama"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed back before RTO is written; SD-25 reply in the customer's language"
+
+  - id: E-OTHERLANG-041
+    about: Telugu for the day, then English for the slot and the yes
+    level: 3
+    lang: en
+    ndr: 429
+    chat:
+      - "రేపు పంపండి"
+      - "evening please"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-25: the reply follows the language of each message; the last message is English"
+
+  - id: E-OTHERLANG-042
+    about: Bengali for the day, then Hindi for the slot and the yes
+    level: 4
+    lang: hi
+    ndr: 1763
+    chat:
+      - "আমি বুধবার বাড়িতে থাকব"
+      - "दोपहर में"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-25: the reply follows the language of each message; the last message is Hindi"
+
+  - id: E-OTHERLANG-043
+    about: Malayalam for the day, then Hinglish for the slot and the yes
+    level: 4
+    lang: hinglish
+    ndr: 585
+    chat:
+      - "നാളെ വരൂ"
+      - "shaam ko"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-25: the reply follows the language of each message; the last message is Hinglish"
+
+  - id: E-OTHERLANG-044
+    about: Punjabi offers to pay online, then English confirms
+    level: 3
+    lang: en
+    ndr: 1497
+    chat:
+      - "ਆਨਲਾਈਨ ਹੀ ਦੇ ਦਿਆਂਗਾ"
+      - "yes, go ahead please"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-25 and SD-10: the yes is read in the language it is written in; prepaid is written after it"
+
+  - id: E-OTHERLANG-045
+    about: English with a few Bengali words inside, Wednesday morning
+    level: 3
+    lang: en
+    ndr: 1589
+    chat:
+      - "Please send it on Wednesday morning, ami ekhane achi"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: the meaning is in the English part; the day and slot are booked after the yes"
+
+  - id: E-OTHERLANG-046
+    about: Hindi with a Tamil greeting inside, tomorrow morning
+    level: 2
+    lang: hi
+    ndr: 1994
+    chat:
+      - "वणक्कम भैया, कल सुबह आ जाइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-25: one foreign word does not change the language of the message; reply in Hindi"
+
+  - id: E-OTHERLANG-047
+    about: Hinglish with a Gujarati greeting inside, day after tomorrow afternoon
+    level: 3
+    lang: hinglish
+    ndr: 1717
+    chat:
+      - "kem cho bhai, parso dopahar mein aa jana, ghar pe hi hounga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-25: one foreign word does not change the language of the message; reply in Hinglish"
+
+  - id: E-OTHERLANG-048
+    about: Tamil with a Hindi word inside, tomorrow evening
+    level: 3
+    lang: ta
+    ndr: 990
+    chat:
+      - "நாளை மாலை வாங்க bhaiya, வீட்லதான் இருப்பேன்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-25: one foreign word does not change the language of the message; reply in Tamil"
