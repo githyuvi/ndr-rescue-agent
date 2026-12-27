@@ -199,7 +199,8 @@ class Crypto:
 | `PII_ENCRYPTION_KEY` | Encryption at rest and the keyed hash (§5) | — |
 | `TMS_BASE_URL`, `TMS_API_KEY` | Our TMS tenant. Without the key the worker runs jobs but no ingestion. | — |
 | `RATE_CEILING_P0` … `RATE_CEILING_P3` | Rate-limit ceilings (02 §1.4) | 27, 20, 12, 8 |
-| `LLM_API_KEY`, `LLM_MODEL` | The model, which must be registered (06 §3.6) | —, `deepseek-flash` |
+| `LLM_API_KEY`, `LLM_MODEL` | The DeepSeek key, and the model, which must be registered (06 §3.6) | —, `deepseek-flash` |
+| `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SARVAM_API_KEY` | Read only when `LLM_MODEL` names that provider's model | — |
 | `EVAL_HOOKS_ENABLED` | Eval hooks on or off | `false` |
 | `EVAL_TURN_TIME_LIMIT` | Limit of an eval turn | `35s` |
 | `EVAL_NO_REPLY_DELAY` | Both no-reply waits of eval conversations (T17) | `5m` |

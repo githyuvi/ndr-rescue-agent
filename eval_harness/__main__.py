@@ -142,7 +142,8 @@ def main() -> None:
     args = _arguments()
     logging.disable(logging.ERROR)  # the report is the output
     report = asyncio.run(run(args))
-    path = args.report or ROOT / "local" / "eval_harness" / f"{report['mode']}.json"
+    name = report["mode"] + (f"-{report['model'].split('/')[-1]}" if args.live else "")
+    path = args.report or ROOT / "local" / "eval_harness" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     show(report)

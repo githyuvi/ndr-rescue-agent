@@ -341,7 +341,7 @@ def test_build_provider():
 
 @pytest.mark.parametrize("model", ["gemini-3.8-flash", "deepseek-v4-pro", "something-else"])
 def test_a_model_that_is_not_integrated_cannot_be_run(model):
-    with pytest.raises(ConfigError, match="no integrated model. Integrated: deepseek-flash"):
+    with pytest.raises(ConfigError, match="no integrated model. Integrated: .*deepseek-flash"):
         build_provider(Settings(_env_file=None, llm_model=model, llm_api_key="fake-key"))
 
 

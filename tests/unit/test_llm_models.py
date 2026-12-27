@@ -61,3 +61,16 @@ def test_cache_hits_never_exceed_the_input():
 def test_a_range_must_be_in_order(low, high):
     with pytest.raises(ValueError):
         usd(low, high)
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [  # 1,000 tokens in (600 read from the cache, 100 written to it) and 200 out
+        ("claude-haiku-5-5", "0.00014850"),
+        ("claude-sonnet-5-6", "0.00291000"),
+        ("gpt-6-luna", "0.00014850"),
+        ("sarvam-105b-conversations", "0.00010167"),
+    ],
+)
+def test_flat_prices(model, expected):
+    assert MODELS[model].pricing.cost(Usage(1000, 200, 600, 100)) == usd(expected, expected)
