@@ -831,3 +831,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (b), as the owner asked. The stored costs and the target check stay in USD, so SD-49 is unchanged for the data.
 - **Decision (stakeholder reply):** "In frontend convert all USD costs to INR. Multiply by 92."
 - **Applied in:** `frontend/src/shared/format.ts` (`USD_TO_INR`, `formatCost`), `frontend/src/console/MetricsPage.tsx`, `Detail.tsx`, `PROJECT_REQUIREMENTS.md` §2.1, `docs/lld/10-http-api.md`. The displayed target is 0.111 × 92 = ₹10.21, against the original ₹10 at 90.
+
+### SD-84: Demo logins in a dropdown on the home page
+- **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** Should the home page list the demo logins?
+- **Context and evidence:** SD-50 publishes the desk and lead passwords in the README, and SD-16 signs customers in by phone only. Reviewers had to look them up.
+- **Options:** (a) keep them in the README only; (b) a dropdown on the home page with the lead, the forty desk users and 50 customer phones, passwords shown.
+- **Recommendation:** (b), as the owner asked ("dropdown", "user password"). It adds no exposure beyond SD-50; the customer phones are the first 50 of the hackathon NDR data and must come out with the other demo logins after the hackathon.
+- **Decision (stakeholder reply):** "All the test logins. desk ops, users and 50 customers", as a dropdown, showing the password.
+- **Applied in:** `frontend/src/App.tsx`, `frontend/src/shared/demoLogins.ts`, README test logins.

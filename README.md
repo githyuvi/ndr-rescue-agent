@@ -239,6 +239,8 @@ Demo-only accounts with fake credentials.
 | Desk (ops console) | `demo_desk`, `demo_desk2` … `demo_desk40` (forty) | `demo-desk-only-not-secret` (demo only) |
 | Ops lead (ops console) | `demo_lead` | `demo-lead-only-not-secret` (demo only) |
 
+The home page of the frontend lists all of these in a dropdown: the ops lead, the forty desk users and 50 customer phone numbers (the first 50 in the NDR data), with the password shown for each (SD-84). The list is in `frontend/src/shared/demoLogins.ts`.
+
 `python -m app.cli seed-demo-users` creates these accounts, or resets their passwords, in any environment, production included, because the hackathon needs them there (SD-50). The passwords are public, so anyone with the link can sign in: remove the accounts after the hackathon.
 
 ## Feature status

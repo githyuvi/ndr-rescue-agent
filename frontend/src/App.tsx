@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import ChatLogin from "./chat/ChatLogin";
 import { ChatSignedIn } from "./chat/ChatApp";
@@ -11,6 +11,42 @@ import Detail from "./console/Detail";
 import Login from "./console/Login";
 import MetricsPage from "./console/MetricsPage";
 import { setUnauthorizedHandler } from "./shared/api";
+import { CUSTOMER_PHONES, DESK_PASSWORD, DESK_USERS, LEAD_PASSWORD, LEAD_USER } from "./shared/demoLogins";
+
+/** Demo-only logins for the hackathon: fake credentials, published in the README (SD-84). */
+function DemoLogins() {
+  const [pick, setPick] = useState("");
+  const [kind, name] = pick.split(":");
+  const login =
+    kind === "lead" ? { label: "Username", value: name, password: LEAD_PASSWORD }
+    : kind === "desk" ? { label: "Username", value: name, password: DESK_PASSWORD }
+    : kind === "customer" ? { label: "Mobile number", value: name, password: null }
+    : null;
+  return (
+    <div className="demo">
+      <label htmlFor="demo-login">Demo logins (demo only)</label>
+      <select id="demo-login" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <option value="">Choose a login…</option>
+        <optgroup label="Ops lead">
+          <option value={`lead:${LEAD_USER}`}>{LEAD_USER}</option>
+        </optgroup>
+        <optgroup label={`Desk users (${DESK_USERS.length})`}>
+          {DESK_USERS.map((u) => <option key={u} value={`desk:${u}`}>{u}</option>)}
+        </optgroup>
+        <optgroup label={`Customers (${CUSTOMER_PHONES.length})`}>
+          {CUSTOMER_PHONES.map((n, i) => <option key={n} value={`customer:${n}`}>Customer {i + 1}: {n}</option>)}
+        </optgroup>
+      </select>
+      {login && (
+        <p className="muted" aria-live="polite">
+          {login.label}: <code>{login.value}</code>
+          {login.password ? <> · Password: <code>{login.password}</code></> : " · no password"}
+          {" · "}<Link to={login.password ? "/console/login" : "/chat"}>Open the sign-in</Link>
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Home() {
   return (
@@ -19,6 +55,7 @@ function Home() {
         <h1>NDR Rescue</h1>
         <Link className="button primary blue" to="/chat">I'm a customer</Link>
         <Link className="button primary" to="/console">Ops console</Link>
+        <DemoLogins />
       </div>
     </main>
   );
