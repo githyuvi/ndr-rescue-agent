@@ -114,7 +114,7 @@ The run does not store the model's answers. The last two rows are judged from wh
 
 ## 6. Recommended fixes
 
-None of these is built. The causes were checked in the code, except where "likely" is written.
+All 14 are now built; the numbers in this report are from the run before them, and no real model has run since. While an address is being collected no model reads the message, so five of the rules in fix 9 don't apply there (DEV-035). The causes were checked in the code, except where "likely" is written.
 
 ### First: the broken rules
 
@@ -149,7 +149,8 @@ Fixes 5 to 8 alone cover 31 of the 61 lost rescues. That is the most they can wi
 
 ### Decisions needed from the project owner
 
-- When to build the fixes above and DEV-034. Nothing is to be built now (project owner, 2026-12-27).
+- SD-80 and SD-81, met while building fix 9, and DEV-035.
+- When to run the chats again on a real model (billed).
 - The 7 debatable cases: N-GIBBERISH-017, N-GIBBERISH-052, N-GIBBERISH-065, N-WORDS-101, N-WORDS-104, N-CLOCK-021, E-WHO-042.
 
 ## 7. How far to trust these numbers

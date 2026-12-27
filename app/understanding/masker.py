@@ -5,7 +5,8 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from app.domain.address import KNOWN_CITIES, detect_spans, normalise_digits
+from app.domain.address import KNOWN_CITIES, detect_spans, normalise_digits, shows_a_place
+from app.understanding.names import sounds_like
 
 _MASKER_TOKEN = object()
 
@@ -59,7 +60,7 @@ class KnownPII:
     shown_address: str = field(default="", repr=False)  # as the general opener writes it (SD-59)
 
 
-_WORD = r"\w\u0900-\u0963\u0971-\u097F\u0B80-\u0BFF"
+_WORD = r"\w\u0900-\u0963\u0971-\u097F\u0980-\u0D7F"
 _START, _END = rf"(?<![{_WORD}])", rf"(?![{_WORD}])"
 
 # Any Indian mobile: optional +91 or 0, then 10 digits, contiguous or written 5 + 5.
@@ -75,8 +76,24 @@ _PLAIN_WORDS = frozenset(
     "phone mobile switched off call calls called answer answered answering response reachable unreachable "
     "available unavailable busy ringing tried once twice times customer consignee nobody door house locked "
     "closed shut refused rejected parcel package shipment damaged broken torn lost stolen vehicle breakdown "
-    "heavy rain road blocked flooded cash ready".split()
+    "heavy rain road blocked flooded cash ready card swipe declined door last week month "
+    "doctor rider time us डॉक्टर राइडर उस समय वक्त ताला बंद பூட்டி பூட்டியிருந்தது இருந்தது".split()
 )
+
+# Names that are also words for a day or a time. Alone they stay readable: "kal" is mostly tomorrow.
+_DAY_WORDS = frozenset(
+    "kal aaj parso subah shaam dopahar morning evening afternoon night today tomorrow sunday monday "
+    "tuesday wednesday thursday friday saturday कल आज सुबह शाम நாளை இன்று காலை மாலை".split()
+)
+
+# Who the writer is to the customer, not a name: the model must see it (SD-66).
+_ROLE_WORDS = frozenset(
+    "unka unki inka inki iska uska unke inke ka ki ke beta beti bhai behen bahan didi chacha mama pati patni "
+    "wife husband son daughter brother sister padosi neighbour neighbor watchman guard maid driver "
+    "उनका उनकी इनका इनकी इसका उसका का की बेटा बेटी भाई बहन पति पत्नी पड़ोसी चौकीदार".split()
+)
+
+_INVISIBLE = re.compile("[\u200b-\u200d\u2060\ufeff]")
 
 _NAME_WORD = rf"(?!(?:है|हूँ|हूं|hai|is|and|और){_END})[{_WORD}]+"
 _NAME = rf"(?P<name>{_NAME_WORD}(?:[ \t]+{_NAME_WORD})?)"
@@ -87,6 +104,11 @@ _INTRODUCTIONS = tuple(
         rf"{_START}(?:main|mein|मैं){_END}\s+{_NAME}\s+(?:bol\s*rah[aie]|बोल\s*रह[ाीे])",
         rf"{_START}this is{_END}\s+{_NAME}\s+(?:speaking|here){_END}",
     )
+)
+# "It's Rita D'Souza here". The name must be capitalised, or "I am waiting here" would lose a word.
+_HERE = re.compile(
+    rf"{_START}(?i:it['’]?s|it is|i am|i['’]?m|this is){_END}\s+"
+    rf"(?P<name>[A-Z][{_WORD}'’]*(?:[ \t]+[A-Z][{_WORD}'’]*)?)\s+(?i:here|speaking){_END}"
 )
 
 
@@ -146,6 +168,8 @@ class Masker:
         replace(_loose(known.pincode), "[pincode]")
         cities = KNOWN_CITIES | {known.city} if known.city else KNOWN_CITIES
         spans = detect_spans(current, known_cities=cities)
+        if not shows_a_place(current, _PLAIN_WORDS):  # "I get home late": talk, not a line of an address
+            spans = [span for span in spans if span.kind != "line1"]
         labels = {"city": "[city]", "pincode": "[pincode]", "pin_candidate": "[pincode]"}
         for span in reversed(spans):
             if _names_no_place(current[span.start : span.end]):
@@ -158,12 +182,21 @@ class Masker:
         # 4. city
         for city in sorted(cities, key=len, reverse=True):
             replace(_loose(city), "[city]")
-        # 5. name
-        for name in known.name_tokens:
-            if len(name) >= 3:
+        # 5. name: in full first, so that a part which is also a day word goes with the rest. A name on
+        # file can hold invisible characters, which would hide it from every comparison.
+        names = tuple(_INVISIBLE.sub("", name) for name in known.name_tokens)
+        if len(names) > 1:
+            replace(_loose(" ".join(names)), "[customer name]")
+        for name in names:
+            if len(name) >= 3 and name.casefold() not in _DAY_WORDS:
                 replace(_loose(name), "[customer name]")
-        for pattern in _INTRODUCTIONS:
+        for word in re.findall(rf"[{_WORD}]+", current):
+            if word.casefold() not in _DAY_WORDS and any(sounds_like(word, n) for n in names):
+                replace(_loose(word), "[customer name]")
+        for pattern in (*_INTRODUCTIONS, _HERE):
             for match in reversed(list(pattern.finditer(current))):
+                if _ROLE_WORDS.issuperset(re.findall(rf"[{_WORD}]+", match["name"].casefold())):
+                    continue
                 keep("[customer name]", match["name"])
                 current = current[: match.start("name")] + "[customer name]" + current[match.end("name") :]
         # 6. long numbers (order ids, card numbers, mistyped pincodes and phones)

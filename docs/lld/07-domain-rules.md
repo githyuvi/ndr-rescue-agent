@@ -187,6 +187,9 @@ detect_spans(raw, known_cities):
                address keyword (flat, house, h.no, plot, sector, gali, road, nagar, colony, apartment, फ्लैट, गली,
                தெரு, …) and a digit or no talk, or, with no talk, a number shaped or placed like a house number
                ("B-17", "14/2", "3B", "14 Shanti Kunj"; not "2 parcels", "20%", "₹500", a date or a time).
+               A letter after a keyword ("Block A") and "no" beside a house unit ("Shop no 5") are kept. A
+               label or a sentence of talk in front of the address is dropped, and so is a sentence without
+               a digit that names no place ("I moved to my new house yesterday").
                Line 1 is kept only if at least one segment is address-like, and it has 6 or more letters and digits
                or is exactly one house number ("Flat 9", "C-204"; not "14", "3B" or "28/12").
 
@@ -197,6 +200,8 @@ parse_address(raw, previous, known_cities):
            confirmed by accident
   landmark, city: from their spans; line1: the line1 segments joined with ", ", then merge_line1
   values are trimmed of spaces and of , ; : - – . ।
+  a short reply (at most 6 words, no talk) with a landmark noun (`landmark_nouns`) is the landmark when
+  only the landmark was still missing
   merged = previous with each supplied field replaced; a supplied pincode sets pincode_status = unchecked
   added = the fields supplied with a value
   missing = [f for f in (line1, landmark, pincode) if merged.f is None]
@@ -210,6 +215,8 @@ merge_line1(previous, added):                  # the address comes in several me
     number of the same kind ("Flat 302" then "flat 303"; "Sector 9" then "Sector 8")
   longer than 300 characters → added
 ```
+
+`shows_a_place(text, plain)` says whether a message holds anything only an address would: a street or area word, a numbered flat or house, a house number, a landmark not made of `plain` words, a pincode, or a short name with a word for a home. Dates, times, money and list numbers do not count. The masker (06 §3.4) and the address flow's STOP check (06 §3.3) use it. Word characters include the vowel signs of all Indian scripts.
 
 So a house number that the customer sent is never lost without a new one in its place, and the confirm-back shows the joined address.
 
@@ -249,6 +256,8 @@ The cache lifetime is 24 hours, and maintenance deletes older rows (04 §3.7). T
 - `update` validates the patch: `languages` non-empty and from the 4; `allowed_actions` from the 3 fixes; `ops_contact` 3–80 characters after trimming; `tone` one of the values; no other field. A failure raises `InvalidBrandPatch` (422 `VALIDATION_FAILED`) with each field and its error type. The patch is merged with the current config and upserted (a brand with no row gets one), with `updated_by`. It sends `NOTIFY brand_config` with the brand name so both processes drop their cache; changing `_default` drops the whole cache.
 
 ### 3.5 Reason codes and languages from the TMS (SD-58)
+
+`remark.parcel_is_gone(remark)` (SD-74): a courier remark that says the parcel is lost, damaged or stolen, by a fixed pattern in English, Hinglish, Hindi and Tamil. It applies to every reason code, our own included.
 
 The TMS accepts any text for both. `reasons.py` settles spelling only, ignoring case, spaces, hyphens and underscores:
 - `known_reason(raw)`: one of our five codes, or `None`. A code that only means the same as ours is not guessed here: the LLM reads it (06).

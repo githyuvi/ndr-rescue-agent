@@ -332,3 +332,10 @@ def test_the_review_list_is_complete():
         strings += [w for table in words.tables.values() for w in table.values()]
         for text in strings:
             assert text.replace("\n", "<br>") in review, text
+
+
+def test_braces_in_a_name_do_not_block_the_opener():
+    """Item and brand names come from the TMS; "{2 pack}" is not a slot left unfilled."""
+    message = compose("opener.general", Language.EN, items=(("Socks {2 pack}", 1),), brand="Plum {x}")
+    assert message.blocked is None
+    assert "Socks (2 pack)" in message.body and "Plum (x)" in message.body

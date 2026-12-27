@@ -3,8 +3,8 @@
 from app.llm.prompts.base import prompt_text
 
 
-class ReadReasonV1:
-    version = "read_reason_v1"
+class ReadReasonV2:
+    version = "read_reason_v2"
 
     def __init__(self) -> None:
         self.system = prompt_text(__file__)

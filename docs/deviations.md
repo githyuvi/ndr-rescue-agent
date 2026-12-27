@@ -40,6 +40,7 @@ Differences found between the documents and the code: `PRD → Architecture → 
 | DEV-032 | Graders' keys stored encrypted | — | Approved by the project owner (2026-12-25) |
 | DEV-033 | Ingestion design replaced before the code | 14 | Approved by the project owner with phase 14 (2026-12-27) |
 | DEV-034 | SD-66 to SD-76 and SD-78 decided but not built | after 14 | Proposed |
+| DEV-035 | Some decided rules don't apply while an address is being collected | after 14 | Proposed |
 
 ### DEV-001: PostgreSQL 18
 - **Reference:** LLD README (stack), LLD 01 §5: PostgreSQL 16. **Actual:** 18.
@@ -422,9 +423,19 @@ Differences found between the documents and the code: `PRD → Architecture → 
 ### DEV-034: SD-66 to SD-76 and SD-78 decided but not built
 - **Reference:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; SD-66 to SD-68, SD-70 to SD-76 and SD-78.
 - **Required:** the rules for somebody else who answers, a customer who has died, messages about danger, two fixes in one message, a request for another language, a rider's fault that a new day solves, a parcel that has already come, a fixable code with a lost or damaged parcel in the remark, one day for two parcels, an apology after a close for abuse, and a reminder and hand-over when a customer goes silent after having replied.
-- **Actual:** the agent has no rule for them. ARCHITECTURE.md and the LLD describe the agent as it is. The reminder goes only to a customer who has never written (LLD 04 §3.3). SD-69 (items are always named) is already so.
-- **Reason:** the project owner decided them after the pilot of the simulated eval, and asked for test cases only, with no change to the agent. After the full run the project owner decided SD-78 and said again not to build anything now (2026-12-27).
-- **Alternatives:** build them in the same change.
-- **Impact:** the simulated eval's `decided-*` chats, N-GIBBERISH-073 and E-SHAPE-026 fail where the agent doesn't follow these rules yet.
+- **Actual:** built, with the exception in DEV-035. SD-69 (items are always named) was already so.
+- **Reason:** the project owner first asked for test cases only, then for the fixes recommended in `docs/EVAL_REPORT.md`, which include these rules.
+- **Alternatives:** none.
+- **Impact:** tested with unit, integration and stand-in chats; not yet measured on a real model.
+- **Status:** Proposed.
+- **Resolved in:** `app/conversation/`, `app/understanding/`, `app/llm/prompts/`, `app/domain/`, ARCHITECTURE.md, LLD 04, 05, 06, 07 and 09.
+
+### DEV-035: Some decided rules don't apply while an address is being collected
+- **Reference:** `PROJECT_REQUIREMENTS.md` §2 client rules; SD-66, SD-67, SD-70, SD-71, SD-73.
+- **Required:** the rules for somebody else who answers, a death, a day given with a new address, a request for another language and a parcel that has already come.
+- **Actual:** while the flow is ADDRESS no model reads the message (SD-05), so these are not recognised. The chat goes on as an address chat, and ops gets it after 3 failed tries (SD-64). A customer already known to be somebody else is still held to SD-66.
+- **Reason:** address text never goes to a model.
+- **Alternatives:** word lists for each case in the four languages; sending masked address-flow messages to the model, which changes SD-05.
+- **Impact:** for example, "reply in English, not Tamil" during the address step gets the question in Tamil again (chat E-SPEAK-002).
 - **Status:** Proposed.
 - **Resolved in:** open.

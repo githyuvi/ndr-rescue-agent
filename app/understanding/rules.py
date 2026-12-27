@@ -1,5 +1,6 @@
 """Code rules that run before, or instead of, the LLM (LLD 06 §3.2 and §3.3)."""
 
+import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +8,7 @@ from typing import Protocol
 
 from app.core.enums import Flow, Language, Script, State
 from app.core.errors import ConfigError
+from app.domain.address import shows_a_place
 from app.understanding.script import majority_script
 
 LEXICON_DIR = Path(__file__).parent / "lexicons"
@@ -75,6 +77,7 @@ RuleResult = (
 _LANGS = ("en", "hinglish", "hi", "ta")
 _NAMES = (
     "yes",
+    "yes_filler",
     "no",
     "cancel",
     "discount",
@@ -106,7 +109,8 @@ class Lexicons:
     def load(cls, directory: Path = LEXICON_DIR) -> "Lexicons":
         """Raises ConfigError on a missing or empty file, so start-up fails visibly."""
         loaded: dict[str, dict[Phrase, str]] = {}
-        files = [(name, lang) for name in _NAMES for lang in _LANGS] + [("hinglish", "hinglish")]
+        files = [(name, lang) for name in _NAMES for lang in _LANGS]
+        files += [("hinglish", "hinglish"), ("yes", "other")]
         for name, lang in files:
             path = directory / f"{name}.{lang}.txt"
             try:
@@ -152,6 +156,7 @@ def _cover(words: Phrase, *lexicons: dict[Phrase, str]) -> list[int] | None:
 
 _EXACT_STOP = frozenset(unicodedata.normalize("NFC", w).casefold() for w in ("stop", "स्टॉप", "ஸ்டாப்"))
 _MAX_COVER_TOKENS = 5
+_CLAUSE = re.compile(r"[,.!?;।\n]+")
 # Never read an address as confirmed when the message also says no.
 _NEGATIONS = frozenset(
     unicodedata.normalize("NFC", w)
@@ -197,6 +202,22 @@ class Rules:
         used = _cover(words, self._lex["stop"], self._lex["stop_filler"]) if words else None
         return used is not None and 0 in used
 
+    def _has_stop_clause(self, text: str) -> bool:
+        """One part of the message is an opt-out by itself: "enough of this, STOP"."""
+        clauses = (c for c in _CLAUSE.split(text) if c.strip())
+        return any(self.is_exact_stop(c) or self._is_stop_phrase(tokens(c)) for c in clauses)
+
+    def has_yes(self, text: str) -> bool:
+        """A word that says yes is somewhere in the message (LLD 05 §3.8: no write on a doubtful yes)."""
+        return _find(tokens(text), self._lex["yes"]) is not None
+
+    def _confirms_address(self, text: str, words: Phrase) -> bool:
+        """A yes with the usual words around it: "haan ye sahi hai". Never a question."""
+        if not 1 <= len(words) <= _MAX_COVER_TOKENS or "?" in text:
+            return False
+        used = _cover(words, self._lex["yes"], self._lex["yes_filler"])
+        return used is not None and 0 in used
+
     def _is_callback_request(self, words: Phrase) -> bool:
         """The whole message is "no messages" plus "call me" (SD-34).
 
@@ -223,12 +244,16 @@ class Rules:
         if self._is_callback_request(words):
             return CallbackRequest()
         if flow is Flow.ADDRESS:  # never NeedsLLM: address text must not reach the LLM
+            # No model reads this flow, so an opt-out inside a longer message is looked for here, and
+            # only when the message holds no part of an address ("bus stop ke paas").
+            if self._has_stop_clause(text) and not shows_a_place(text):
+                return Stop()
             if _find(words, self._lex["cancel"]):
                 return Cancel()
             if _find(words, self._lex["discount"]):
                 return Discount()
             if state is State.CONFIRMING:
-                if self._covers(words, "yes"):
+                if self._confirms_address(text, words):
                     return Yes()
                 if self._covers(words, "no"):
                     return No()

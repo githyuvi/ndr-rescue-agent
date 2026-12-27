@@ -91,6 +91,10 @@ class Draft(_Model):
     address: AddressDraft = AddressDraft()
     proposal: Proposal | None = None
     refusal_hint: Literal["not_ordered", "refused_at_door"] | None = None
+    by_other: bool = False  # somebody else than the customer is writing (SD-66)
+    deceased: bool = False  # the customer has died (SD-67)
+    wants_prepaid: bool = False  # asked for together with a day, offered once that is booked (SD-70)
+    asked_language: Language | None = None  # SD-71
 
 
 @dataclass(frozen=True)
@@ -165,6 +169,9 @@ class Observation:
     address: AddressParse | None = None
     pincode: PincodeResult | None = None
     non_text: bool = False
+    # Read by code from the customer's own text, to check what the model made of it.
+    yes_word: bool = True  # a word that says yes is in the message
+    holds_address: bool = False  # the masker hid an address in it
 
 
 # ------------------------------------------------------------------------------------------- signals
@@ -218,6 +225,18 @@ class AskWhy(Sig):
 
 
 class OtherRequest(Sig):
+    pass
+
+
+class Bereaved(Sig):
+    """The customer has died (SD-67)."""
+
+
+class AlreadyReceived(Sig):
+    pass
+
+
+class LanguageRequest(Sig):
     pass
 
 

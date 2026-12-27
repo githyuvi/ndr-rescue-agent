@@ -135,7 +135,7 @@ async def test_valid_on_the_first_try(run):
     assert types(recorder) == [TimelineType.LLM_CALL, TimelineType.INTENT]
     assert recorder.events[0][1] == {
         "attempt": 1, "ok": True, "provider": "deepseek", "model": "fake-model",
-        "prompt": "understand_v2", "latency_ms": 12,
+        "prompt": "understand_v3", "latency_ms": 12,
     }  # fmt: skip
     assert recorder.events[1][1] == {"intent": "schedule", "language": "hinglish", "confidence": 0.9}
     assert recorder.costs == [
@@ -259,7 +259,7 @@ async def test_a_reason_is_read(read):
     assert (sent["system"], sent["schema"]) == (REASON_PROMPT, REASON_WIRE_SCHEMA)
     assert json.loads(sent["user"]) == {"reason_code": "xqzt-77", "courier_remark": remark}
     assert types(recorder) == [TimelineType.LLM_CALL, TimelineType.REASON_READ]
-    assert recorder.events[0][1]["prompt"] == "read_reason_v1"
+    assert recorder.events[0][1]["prompt"] == "read_reason_v2"
     assert recorder.events[1][1] == {"reading": "CUSTOMER_NOT_REACHABLE", "confidence": 0.9}
     assert len(recorder.costs) == 1 and recorder.cleared == [AlertKind.LLM_MISCONFIGURED]
 
