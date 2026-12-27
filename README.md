@@ -253,7 +253,7 @@ Demo-only accounts with fake credentials.
 | Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, and phase 14, all built; `docs/deviations.md` lists 33 deviations, approved and folded into the architecture and LLD (DEV-010 and DEV-012 superseded by later code) |
 | Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts, Docker files |
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
-| Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
+| Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker (code only; other people's names are not masked, T34); no native Hindi or Tamil review; address parser weaker on unseen phrasing |
 | Phase 03: TMS client | ✅ | Tested against a fake TMS; the live sandbox was read in phase 09, writes to it are untested |
 | Phase 04: LLM gateway | ✅ | DeepSeek Flash in production, Claude Haiku 5.5 at medium effort as the fallback (T33). On 2,000 simulated chats: 97.2% strict pass, 99.0% right outcome, $0.00021 per rescued shipment (`docs/EVAL_REPORT.md`) |
 | Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
@@ -337,4 +337,5 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | The rerun of three models, the rate limiter fixed, prompt understand_v5 (ACT-047) | Human ran the models; AI compared them, fixed the limiter and the prompt without calling a model; review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Demo usage script and forty demo desk users (ACT-048) | Human set the split and the inputs; AI wrote and tried the script; human review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Final doc cleanup (ACT-049) | Human asked for the fixes and the branch; AI edited the README and requirements checklist; human review TBD |
+| 2026-12-27 | Claude Code / Opus 5.5 | PII tool bake-off and masker pattern fixes (ACT-050) | Human chose code-only masking for cost; AI ran the tests with subagents, wrote the patterns and docs; human review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | First full fake-TMS stress run, and fixes to the simulation skill (ACT-051) | Human chose the run settings and asked for the fixes; AI ran the run and fixed the skill; human review TBD |
