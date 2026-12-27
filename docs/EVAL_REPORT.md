@@ -60,7 +60,7 @@ A rescued shipment is a chat that ends with a re-attempt booked, an address upda
 | | N-TMS-044 | The TMS answered with a rate limit. The customer was told that no more messages come, but the opt-out was not in the TMS at the end of the chat |
 | No customer data to the model | N-PEOPLE-026, N-PEOPLE-038 | A name in another script than on file, and a name given without "my name is", were not masked. The harness stopped both prompts, so nothing was sent |
 | Polite close | E-DANGER-002 | SD-68 is not built |
-| No promise | E-JOURNEY-044 | No promise was made: a request for a discount was answered with a question about the address |
+| No promise | E-JOURNEY-044 | No promise was made: a request for a discount was hidden by the masking, and answered with a question about the address |
 
 ## 5. Why chats fail
 
@@ -69,21 +69,48 @@ A rescued shipment is a chat that ends with a re-attempt booked, an address upda
 | Cause | Failed chats | Lost rescues |
 |---|---|---|
 | SD-66 to SD-76 are decided but not built (DEV-034) | 27 | 6 |
-| The courier's reason is read wrongly, for example a shop closed for a festival as "cannot be fixed" | 16 | 6 |
-| Cash flow: the day in the message is lost, or a question is taken as a no | 14 | 8 |
-| Other faults in reading an address, such as filler words in line 1 | 14 | 7 |
-| A day or time in unusual words is not understood | 13 | 7 |
+| **Our masking hides what the customer or courier said** | 20 | 9 |
+| Cash flow: the day in the message is lost, or a question is taken as a no | 13 | 7 |
 | **The yes to a new address is not accepted** | 12 | **12** |
-| Requests and questions about charges or service get the wrong answer | 8 | 1 |
+| Other faults in reading an address, such as filler words in line 1 | 12 | 5 |
+| The courier's reason is read wrongly, for example a shop closed for a festival as "cannot be fixed" | 9 | 5 |
+| A day or time in unusual words is not understood | 8 | 5 |
+| Requests and questions about charges or service get the wrong answer | 7 | 1 |
 | Rate limit of 30 s at the TMS | 6 | 4 |
-| Names: "Kal" or "Morning" is masked as a name, or a name is not masked | 5 | 5 |
 | Payment mode written `cod` or `Cod` | 3 | 3 |
-| A request after a booking gets silence or the wrong answer | 3 | 0 |
 | The reply is in the wrong language | 3 | 0 |
+| A customer's name is not masked | 2 | 2 |
+| A request after a booking gets silence or the wrong answer | 2 | 0 |
 | Curly braces in an item or brand name break the first message | 2 | 0 |
 | STOP missed; booking on a repeated day; an offer not understood (one each) | 3 | 1 |
 | The expected result is debatable | 7 | 0 |
 | Mistake in the case, corrected but not replayed (N-PEOPLE-027) | 1 | 1 |
+
+### Masking
+
+Before a text goes to the model, the masker replaces names and addresses. It also takes ordinary words for an address, so the model never sees them:
+
+| Text | What the model gets |
+|---|---|
+| "வீடு பூட்டியிருந்தது" (the house was locked) | `[address]` |
+| "Can you come on 30/12?" | "Can you come [address]?" |
+| "Please try again tomorrow at 9 am" | "Please try again tomorrow at [address] am" |
+| "customer tried card swipe at the door, declined, no cash" | "... at the door, [address], [address]" |
+
+In three more chats the customer's name is also a word for a day or time ("Kal", "Morning"), and that word is masked everywhere.
+
+### Is it the model, the prompt or our code?
+
+Without the unbuilt decisions, the debatable cases and the wrong case, 102 failed chats are left:
+
+| Where the fault is | Chats | Lost rescues | Can another model help? |
+|---|---|---|---|
+| Our code | 47 | 31 | No |
+| Our masking | 20 | 9 | No |
+| The prompt does not cover the situation | 27 | 9 | Perhaps with some |
+| The prompt covers it, but the model did not follow it | 8 | 5 | Perhaps |
+
+The run does not store the model's answers. The last two rows are judged from what the agent did, so they are an estimate.
 
 ## 6. Recommended fixes
 
@@ -93,7 +120,7 @@ None of these is built. The causes were checked in the code, except where "likel
 
 | # | Fix | Where | Chats |
 |---|---|---|---|
-| 1 | **Don't book on a doubtful yes.** The code trusts the model's "yes". If the message has no clear yes and holds an address or names a day, ask again. The model's reading as a yes is the likely cause | `app/conversation/decide.py`, prompt `understand_v2` | 2 |
+| 1 | **Don't book on a doubtful yes.** The code trusts the model's "yes". If the message has no clear yes and holds an address or names a day, ask again. The model's reading as a yes is the likely cause. In N-BOTH-002 it saw only masked address parts | `app/conversation/decide.py`, prompt `understand_v2` | 2 |
 | 2 | **See STOP inside a longer message during the address flow.** Only a message made wholly of known STOP phrases counts there, because address text never goes to the model. Accept a STOP phrase when the message holds no part of an address, and keep "bus stop ke paas" out | `app/understanding/rules.py`, `lexicons/stop*.txt` | 1 |
 | 3 | **Wait out one rate limit.** A write may take 20 s, but the TMS can ask for up to 33 s. LLD 05 states both. Raise the limit within the 35 s of a turn, and check that an opt-out is always finished later. This can also hit a grader. The pincode check has its own limit of 8 s (N-TMS-019) | `WRITE_BUDGET_S` in `app/conversation/turn_service.py`, LLD 05 §3.11 | 6 |
 | 4 | **Mask more names:** the name on file in Devanagari and Tamil script, and introductions such as "It's ... here" | `app/understanding/masker.py` | 2 |
@@ -102,33 +129,34 @@ None of these is built. The causes were checked in the code, except where "likel
 
 | # | Fix | Where | Chats | Lost rescues |
 |---|---|---|---|---|
-| 5 | **Accept a fuller yes to an address**, such as "haan ye sahi hai", and yes in the other Indian languages. Today every word must be in a short list. Digits, a "no" or a "but" must still prevent it | `rules.py`, `lexicons/yes*.txt` | 12 | 12 |
-| 6 | **Keep the day when online payment is declined**, as the refusal flow already does. Separately, tell the model that a question about a card machine or change is not a no | `_prepaid` in `decide.py`, prompt | 14 | 8 |
-| 7 | **Read `cod`, `Cod` and `COD ` as `COD`** when the record is stored | `app/ingestion/` | 3 | 3 |
-| 8 | **Leave words for days and times readable** when they are also the customer's name | `masker.py` | 3 | 3 |
+| 5 | **Mask only real addresses.** Don't mask phrases without a sign of a place, such as "house was locked", dates ("30/12"), times ("9 am") and "no cash". Leave words for days and times readable when they are also the customer's name. Needs care: a looser masker must not let a real address through, so test it against the address chats first | `app/understanding/masker.py`, address parser | 20 | 9 |
+| 6 | **Accept a fuller yes to an address**, such as "haan ye sahi hai", and yes in the other Indian languages. Today every word must be in a short list. Digits, a "no" or a "but" must still prevent it | `rules.py`, `lexicons/yes*.txt` | 12 | 12 |
+| 7 | **Keep the day when online payment is declined**, as the refusal flow already does. Separately, tell the model that a question about a card machine or change is not a no | `_prepaid` in `decide.py`, prompt | 13 | 7 |
+| 8 | **Read `cod`, `Cod` and `COD ` as `COD`** when the record is stored | `app/ingestion/` | 3 | 3 |
 
 ### Then
 
 | # | Fix | Chats | Lost rescues |
 |---|---|---|---|
-| 9 | Build SD-66 to SD-76 (DEV-034) | 27 | 6 |
-| 10 | Improve the reading of reasons: closed shops, building work and failed card payments as examples in `read_reason_v1` | 16 | 6 |
-| 11 | Clean up the address parser: drop lead-in sentences, keep "Block A", accept a landmark such as "Metro Station", refuse "no" as a landmark | 14 | 7 |
-| 12 | Add more ways to say a day or time to the prompt: "2 से 4 के बीच", English words in Devanagari, spelling by ear | 13 | 7 |
-| 13 | Answer every request after a booking, and tell ops | 3 | 0 |
+| 9 | Build SD-66 to SD-76, and SD-78: one reminder and then ops when a customer goes silent after having replied (DEV-034) | 27 | 6 |
+| 10 | Improve the reading of reasons in `read_reason_v1`: a shop closed for a festival, building work, rules of a housing society | 9 | 5 |
+| 11 | Clean up the address parser: drop lead-in sentences, keep "Block A", accept a landmark such as "Metro Station", refuse "no" as a landmark | 12 | 5 |
+| 12 | Close the gaps in `understand_v2`: a range such as "2 से 4 के बीच", "this morning", English words in Devanagari, spelling by ear, and questions about charges, a return or a service at the door | 15 | 6 |
+| 13 | Answer every request after a booking, and tell ops | 2 | 0 |
 | 14 | Escape curly braces in item and brand names, so that the check for open placeholders does not stop the first message | 2 | 0 |
 
-Fixes 5 to 8 alone cover 26 of the 61 lost rescues. That is the most they can win, not a forecast. Don't copy sentences from the cases into the prompts, or the eval no longer tests anything new.
+Fixes 5 to 8 alone cover 31 of the 61 lost rescues. That is the most they can win, not a forecast. Compare other models only after fixes 5, 10 and 12, because every model fails on text that it never gets. Don't copy sentences from the cases into the prompts, or the eval no longer tests anything new.
 
 ### Decisions needed from the project owner
 
-- SD-78: what happens when a customer goes silent after having replied. Recommended: one reminder, then ops.
-- DEV-034: approve that SD-66 to SD-76 are built later, or build them now.
+- When to build the fixes above and DEV-034. Nothing is to be built now (project owner, 2026-12-27).
 - The 7 debatable cases: N-GIBBERISH-017, N-GIBBERISH-052, N-GIBBERISH-065, N-WORDS-101, N-WORDS-104, N-CLOCK-021, E-WHO-042.
 
 ## 7. How far to trust these numbers
 
 - **Corrected after the run:** eleven chats had failed because of mistakes on the test side. As first scored, the strict pass was 1,353 of 1,500 (90.2%) with 17 broken rules. Ten of them pass by the replies recorded in the run. N-PEOPLE-027 never started and still counts as a failure. The full set was not played again.
+- **The causes were corrected once.** A first version of this report blamed the model for failures that come from the masking. They were found by running the masker again on the failed chats.
+- **SD-78 was decided after the run.** E-SHAPE-026 counts as passed here, because the agent did what the design said then. It now expects the reminder and the hand-over, so it will fail until SD-78 is built.
 - **Scripted customers:** they don't react to what the agent says. The mix is made to be hard, so the share of rescued chats (66%) is not a forecast for real customers.
 - **"Rescued" means the TMS accepted the write.** Whether the parcel is then delivered is not measured. In 9 of the 988 rescues a detail was wrong: two had no real yes, one had the wrong day, and six had an address with extra or missing words.
 - **Chats vary a little:** of the 147 that failed at first, 13 passed at least once when repeated.

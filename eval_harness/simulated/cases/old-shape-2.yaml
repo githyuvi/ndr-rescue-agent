@@ -235,7 +235,7 @@ cases:
     why: "LLD 05 3.7 (closed): after a booking only a change, a cancel or a new day gets a reply; thanks gets none"
 
   - id: E-SHAPE-026
-    about: Silence after the confirmation question; no reminder, because the customer has already written
+    about: Silence after the confirmation question; reminder, then ops
     level: 2
     lang: en
     ndr: 1661
@@ -245,13 +245,13 @@ cases:
       - {wait: 5}
     expect:
       opener: FUTURE_DELIVERY_REQUESTED
-      end: open
+      end: ops no_reply
       says: {1: confirm_reattempt}
-      never: [booking_confirmed, reminder]
-    why: "LLD 04 section 3.3: the reminder is only for a customer who has never written; nothing is written without a yes. SD-78 asks whether this should change"
+      never: [booking_confirmed]
+    why: "SD-78: one reminder, then ops, also when the customer has replied before; nothing is written without a yes"
 
   - id: E-SHAPE-027
-    about: Silence after the confirmation question, then a yes five minutes later
+    about: Silence after the confirmation question, then a yes after the reminder
     level: 2
     lang: hinglish
     ndr: 1851
@@ -263,7 +263,7 @@ cases:
       opener: CUSTOMER_NOT_REACHABLE
       end: booked +1 evening
       says: {1: confirm_reattempt}
-    why: "LLD 04 section 3.3: no reminder once the customer has written; the late yes confirms the proposal that was asked"
+    why: "SD-78 and SD-12: a reply after the reminder carries on; the yes confirms the proposal that was asked"
 
   - id: E-SHAPE-028
     about: Silence after the confirmation question, hand-over, then a late yes

@@ -72,7 +72,7 @@ All other sections refer to stakeholders by the **Reference** below, never by pe
 - **"I already got it"**: thank them, write nothing, and hand over to ops (SD-73).
 - **Items are always named** in the first message, also private ones (SD-69).
 - **Off-topic**: steer back to the delivery twice. On the third off-topic message in a row, close politely and offer the ops contact (SD-61). Messages about suicide, violence or a medical emergency are out of scope and treated the same way (SD-68). If the customer then writes about the delivery, carry on; otherwise stay silent (SD-63). While an address is being collected, off-topic messages and a wrong number are not recognised, because nothing goes to the LLM then (SD-05); that chat goes to ops after 3 failed tries (SD-64).
-- **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12).
+- **No reply**: send **one** reminder, then hand to the Ops Head's team. No spam. The reminder goes out **12 hours** after the first message, and the handover **12 hours** after the reminder (configurable); in the eval setup each wait is 5 minutes (SD-12). The same holds when the customer has replied and then goes silent: the waits count from the agent's last unanswered question, with at most one reminder in a chat (SD-78).
 - **STOP**: call the opt-out endpoint and never message the customer again. If a booking the customer confirmed is still being made, it is sent first (SD-46). A STOP on another shipment of the same customer is recorded in the TMS too, with no second confirmation (SD-43).
 - **Address fixes** need house number/line1, a landmark and a valid pincode. Pincodes are often wrong, and the TMS rejects unserved ones. Check with the pincode endpoint before writing.
 - **COD not ready**: switch to prepaid. The TMS sends the payment link. **Never offer discounts** (a past 10% offer was billed back to Dellivery).
@@ -159,7 +159,7 @@ In scope is what the agent can handle itself. Everything else goes to ops.
 | The customer has died, or says that the parcel has already come | SD-67, SD-73 |
 | No progress: 3 failed tries on the same question | SD-22 |
 | No allowed fix is left | SD-22 |
-| No reply after the reminder | SD-12 |
+| No reply after the reminder, also when the customer had replied before | SD-12, SD-78 |
 | "Call me instead" | SD-34 |
 | Any change after a booked re-attempt, except a prepaid switch | SD-13, SD-54 |
 | Any other request about this delivery that the agent has no action for | SD-60 |
@@ -200,7 +200,7 @@ TMS NDR events (poll / webhook)
 | Any, change asked for after a booked re-attempt | The booking stands and ops are told (SD-13). Only a prepaid switch is still made (SD-54) | `POST /payment-mode` for the switch, otherwise none |
 | Any, off-topic | Redirect to the delivery; close politely on the third in a row (SD-61) | none |
 | Any, asks for discount/refund | Refuse to promise; offer re-attempt or return | none |
-| Any, no reply | One reminder after 12 hours, wait another 12 hours, then hand to ops (configurable; 5 minutes each in the eval setup, SD-12) | none (escalate) |
+| Any, no reply | One reminder after 12 hours, wait another 12 hours, then hand to ops (configurable; 5 minutes each in the eval setup, SD-12). The same after a customer who has replied goes silent (SD-78) | none (escalate) |
 | Any, after RTO | Nothing more is written to the shipment (SD-19). The only exception is the opt-out write (SD-20) | `POST /opt-out` only |
 
 ---
