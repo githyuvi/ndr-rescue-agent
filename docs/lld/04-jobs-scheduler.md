@@ -19,7 +19,7 @@ Implements ARCHITECTURE.md §2.2 (what runs in the worker), §4.4 (timers), §8 
 | `reminder` or `handover` after a reply (SD-78) | A turn that leaves a question open (05 §3.5) | 3 | the turn + the same delays | `TurnService.on_timer(kind, message_id)` | §3.3 | 6 | `<kind>:<conversation_id>:<message_id>` |
 | `handover` | The reminder turn | 3 | reminder + `NO_REPLY_HANDOVER_DELAY` (12 h), or the eval delay | `TurnService.on_timer("handover")` | §3.3 | 6 | `handover:<conversation_id>` |
 
-Lower numbers run first. Inside one priority, jobs run in `sort_at` order, then by id. `sort_at` is `due_at` unless the creator sets it. For `first_contact` that is "new NDRs first, then by deadline" [Arch §4.1].
+Lower numbers run first, among the kinds a runner slot's lane may claim (§3.2). Inside one priority, jobs run in `sort_at` order, then by id. `sort_at` is `due_at` unless the creator sets it. For `first_contact` that is "new NDRs first, then by deadline" [Arch §4.1].
 
 ### 1.2 Python types
 
@@ -48,7 +48,8 @@ class NoHandler(Exception): ...  # a kind nobody registered: retried, then dead 
 ```python
 class JobRepo:                   # app/db/repos/jobs.py
     async def insert(self, tx, job: NewJob) -> int | None: ...   # None: an active job has the dedupe_key
-    async def claim(self, tx, worker_id: str, lock_s: float = 90) -> JobRow | None: ...   # adds the attempt
+    async def claim(self, tx, worker_id: str, lock_s: float = 90, *, only=None, exclude=()) -> JobRow | None: ...   # adds the attempt
+    async def backlog(self, tx, waited_s: float) -> dict[str, tuple[int, float]]: ...   # kind -> (count, oldest wait s), §3.6
     async def kill_exhausted(self, tx) -> list[JobRow]: ...      # lost their worker with no attempt left
     async def complete(self, tx, job_id: int, worker_id: str) -> bool: ...
     async def fail(self, tx, job_id: int, worker_id: str, *, delay_s: float, last_error: str) -> JobRow | None: ...
@@ -61,8 +62,9 @@ class JobQueue:                  # app/jobs/queue.py
     def __init__(self, db: Database, recorder: Recorder, *, rng: random.Random | None = None) -> None: ...
     async def enqueue(self, tx: Tx, job: NewJob) -> int | None: ...
         """JobRepo.insert, then NOTIFY job_ready with the kind (heard after the commit)."""
-    async def claim(self, worker_id: str, lock_s: float = 90) -> JobRow | None: ...
-        """In one transaction: kill exhausted jobs (alerting each), then claim."""
+    async def claim(self, worker_id: str, lock_s: float = 90, *, only: Collection[str] | None = None,
+                    exclude: Collection[str] = ()) -> JobRow | None: ...
+        """In one transaction: kill exhausted jobs (alerting each), then claim a job of the lane's kinds."""
     async def complete(self, job: JobRow) -> None: ...
     async def fail(self, job: JobRow, error: BaseException) -> None: ...   # backoff, or dead + jobs_dead
     async def requeue(self, job: JobRow, delay_s: float) -> None: ...
@@ -74,7 +76,12 @@ class JobRunner:                 # app/jobs/runner.py
     def __init__(self, queue: JobQueue, handlers: Mapping[JobKind, Handler], *, concurrency: int = 8,
                  timeout_s: float = 75, poll_s: float = 1) -> None: ...   # timeout_s must be below the lock
     async def run(self, stop: asyncio.Event) -> None: ...   # returns once stop is set and handlers finished
-    async def run_one(self) -> bool: ...                    # claim and run one due job; False if none
+    async def run_one(self, lane: Lane = ANY) -> bool: ...  # claim and run one due job of the lane; False if none
+
+@dataclass(frozen=True)          # app/jobs/runner.py
+class Lane:
+    name: str; only: frozenset[JobKind] | None = None; exclude: frozenset[JobKind] = frozenset()
+def lanes_for(concurrency: int) -> list[Lane]: ...    # §3.2
 
 # app/jobs/handlers.py: the worker builds one dict[JobKind, Handler]
 def register_write_handlers(handlers, *, db, writeback, listener) -> None: ...   # write_retry, write_settled
@@ -112,8 +119,9 @@ UPDATE job SET status = 'running', locked_by = $1, attempts = attempts + 1,
                locked_until = now() + make_interval(secs => $2)
  WHERE id = (
    SELECT id FROM job
-    WHERE (status = 'queued' AND due_at <= now())
-       OR (status = 'running' AND locked_until < now() AND attempts < max_attempts)   -- a worker died mid-job
+    WHERE ((status = 'queued' AND due_at <= now())
+       OR (status = 'running' AND locked_until < now() AND attempts < max_attempts))  -- a worker died mid-job
+      AND ($3::text[] IS NULL OR kind = ANY($3)) AND NOT (kind = ANY($4))              -- the slot's lane
     ORDER BY priority, sort_at, id
     FOR UPDATE SKIP LOCKED
     LIMIT 1)
@@ -127,15 +135,15 @@ RETURNING *;
 ```text
 run(stop):
   LISTEN job_ready on a dedicated connection (wakes the slots)
-  start `concurrency` (8) slot tasks:
+  start `concurrency` slot tasks (WORKER_CONCURRENCY, 8), one per lane of lanes_for(concurrency):
     loop until stop:
       clear the wake flag                           # before the claim, so a NOTIFY during it is not lost
-      try: ran = run_one(); pause = 1 s
+      try: ran = run_one(lane); pause = 1 s
       except (the database is away): log job.runner_error; wait pause; pause = min(2 × pause, 30 s)
       if not ran: wait for a NOTIFY or 1 s, whichever comes first     # fallback poll
 
-run_one():
-  job = queue.claim(worker_id)                      # worker_id = "<pid>-<random hex>"
+run_one(lane):
+  job = queue.claim(worker_id, only=lane.only, exclude=lane.exclude)   # worker_id = "<pid>-<random hex>"
   if job is None: return False
   try:   await asyncio.wait_for(handlers[job.kind](job), timeout=75 s)  # below the 90 s lock; NoHandler if missing
   except Requeue as r: queue.requeue(job, r.delay_s)
@@ -150,6 +158,16 @@ queue.fail(job, e):
 
 job_backoff(attempts) = uniform(c/2, c), c = min(300 s, 2^min(attempts, 16) s)
 ```
+
+**Lanes** (`lanes_for`). With one priority order for every slot, a busy kind takes them all: customer replies (0) can keep every slot from first contacts (2), and write retries (1), which wait in the TMS rate limiter for up to a minute, can hold every slot at the TMS's pace. So each slot has a lane:
+
+| Lane | Slots of 8 | May claim |
+|---|---|---|
+| `follow_up` | 1 | only `first_contact`, `ndr_closed`, `reminder`, `handover` |
+| `any` | `concurrency // 4` (2) | every kind |
+| `general` | the rest (5) | every kind but `write_retry` |
+
+Inside a lane the claim order is unchanged. Below 4 slots every slot is `any`. A NOTIFY wakes all slots; a slot that cannot claim the new kind goes back to waiting, and the 1 s poll covers the slot that can.
 
 Each handler is idempotent and checks its guard first. A job that runs twice (after a crash, or after a lock expires while the handler is still running) therefore does no harm. Writes are covered by idempotency keys and the ledger. Messages are at least once (T19).
 
@@ -221,6 +239,7 @@ A chat gets at most one reminder. When the customer replies, nothing is cancelle
 
 - Each process upserts `process_heartbeat` (`'<role>:<host>:<pid>'`) every 15 s. A failed beat is logged and the loop goes on.
 - The web process (`WorkerMonitor`) checks every 30 s. If the newest worker heartbeat is older than 60 s, it raises `worker_stale` with `{age_s}`. If no worker has ever beaten, it waits 60 s from its own start before raising. It clears the alert when a fresh heartbeat appears. That keeps the alert within the 2-minute target (Arch §9.1).
+- In the same check, if any `queued` job has been due for more than 5 min (`BACKLOG_AFTER_S`), it raises `jobs_backlog` with the count of such jobs per kind and `oldest_s`, and updates them on each check. It clears the alert when none is left. Priority order alone does not stop this; it shows ops that the worker is not keeping up while `/readyz` stays green.
 - `/readyz` reports `worker_heartbeat_age_s` (10 §3.8).
 
 ### 3.7 Maintenance (worker, every 10 min)
@@ -263,6 +282,8 @@ Sweeps run in this order; one that fails is logged as `maintenance.failed` and d
 - Dedupe: while a job is active only; after it is `done`, a new one can be enqueued.
 - Failures back off, and a requeue counts no attempt.
 - A hung handler and a missing one are failures.
+- Lanes: 8 slots give one follow-up slot and two that may take `write_retry`; a lane claims only its kinds; 20 slow write retries hold 2 slots and a first contact still runs.
+- `jobs_backlog` is raised for a job due more than 5 min, with its kind count and `oldest_s`, and cleared once it runs.
 
 **Integration elsewhere**
 - Silence gets one reminder, then the desk (`test_conversation.py`, eval delays).

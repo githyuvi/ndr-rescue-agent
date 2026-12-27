@@ -2,6 +2,7 @@
 
 import logging
 import random
+from collections.abc import Collection
 
 from app.core.enums import AlertKind
 from app.core.records import JobRow, NewJob
@@ -52,11 +53,18 @@ class JobQueue:
             await self._recorder.notify(tx, JobReady(kind=job.kind))
         return job_id
 
-    async def claim(self, worker_id: str, lock_s: float = LOCK_S) -> JobRow | None:
+    async def claim(
+        self,
+        worker_id: str,
+        lock_s: float = LOCK_S,
+        *,
+        only: Collection[str] | None = None,
+        exclude: Collection[str] = (),
+    ) -> JobRow | None:
         async with self.db.tx() as tx:
             for dead in await self._jobs.kill_exhausted(tx):
                 await self._dead(tx, dead)
-            return await self._jobs.claim(tx, worker_id, lock_s)
+            return await self._jobs.claim(tx, worker_id, lock_s, only=only, exclude=exclude)
 
     async def complete(self, job: JobRow) -> None:
         async with self.db.tx() as tx:

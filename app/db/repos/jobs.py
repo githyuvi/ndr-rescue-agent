@@ -1,5 +1,6 @@
 """The job queue table (LLD 04). JobQueue adds NOTIFY, backoff and alerts on top."""
 
+from collections.abc import Collection
 from typing import Any
 
 from app.core.records import JobRow, NewJob
@@ -32,19 +33,41 @@ class JobRepo:
     async def get(self, tx: Tx, job_id: int) -> JobRow | None:
         return _row(await tx.fetchrow("SELECT * FROM job WHERE id = $1", job_id))
 
-    async def claim(self, tx: Tx, worker_id: str, lock_s: float = 90) -> JobRow | None:
-        """The next due job, or one whose worker died. ``attempts`` already counts this run."""
+    async def claim(
+        self,
+        tx: Tx,
+        worker_id: str,
+        lock_s: float = 90,
+        *,
+        only: Collection[str] | None = None,
+        exclude: Collection[str] = (),
+    ) -> JobRow | None:
+        """The next due job, or one whose worker died. ``attempts`` already counts this run.
+
+        ``only`` and ``exclude`` limit the kinds, for a runner slot's lane (LLD 04 §3.2)."""
         return _row(
             await tx.fetchrow(
                 "UPDATE job SET status = 'running', locked_by = $1, attempts = attempts + 1, "
                 "locked_until = now() + make_interval(secs => $2) WHERE id = ("
-                "SELECT id FROM job WHERE (status = 'queued' AND due_at <= now()) "
-                "OR (status = 'running' AND locked_until < now() AND attempts < max_attempts) "
+                "SELECT id FROM job WHERE ((status = 'queued' AND due_at <= now()) "
+                "OR (status = 'running' AND locked_until < now() AND attempts < max_attempts)) "
+                "AND ($3::text[] IS NULL OR kind = ANY($3::text[])) AND NOT (kind = ANY($4::text[])) "
                 "ORDER BY priority, sort_at, id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *",
                 worker_id,
                 float(lock_s),
+                None if only is None else sorted(only),
+                sorted(exclude),
             )
         )
+
+    async def backlog(self, tx: Tx, waited_s: float) -> dict[str, tuple[int, float]]:
+        """Queued jobs due more than ``waited_s`` ago: kind -> (count, oldest wait in seconds)."""
+        rows = await tx.fetch(
+            "SELECT kind, count(*) AS n, extract(epoch FROM now() - min(due_at)) AS oldest_s FROM job "
+            "WHERE status = 'queued' AND due_at <= now() - make_interval(secs => $1) GROUP BY kind",
+            float(waited_s),
+        )
+        return {r["kind"]: (int(r["n"]), float(r["oldest_s"])) for r in rows}
 
     async def kill_exhausted(self, tx: Tx) -> list[JobRow]:
         """Jobs that used every attempt and still lost their worker become 'dead'."""

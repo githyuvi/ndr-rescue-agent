@@ -6,6 +6,7 @@ import logging
 import os
 import secrets
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Protocol
 
 from app.core.enums import JobKind
@@ -18,6 +19,34 @@ log = logging.getLogger(__name__)
 HANDLER_TIMEOUT_S = 75.0  # below the 90 s job lock
 POLL_S = 1.0  # fallback when a NOTIFY is missed
 ERROR_BACKOFF_CAP_S = 30.0
+
+
+@dataclass(frozen=True)
+class Lane:
+    """Which kinds one slot may claim: ``only`` these (None: any), never those in ``exclude``."""
+
+    name: str
+    only: frozenset[JobKind] | None = None
+    exclude: frozenset[JobKind] = frozenset()
+
+
+ANY = Lane("any")
+# Kinds that a busy queue must never starve: the first message, the reminders and the handover.
+FOLLOW_UP = Lane(
+    "follow_up",
+    only=frozenset({JobKind.FIRST_CONTACT, JobKind.NDR_CLOSED, JobKind.REMINDER, JobKind.HANDOVER}),
+)
+# write_retry waits in the TMS rate limiter, so it may hold only some of the slots.
+NO_TMS_RETRY = Lane("general", exclude=frozenset({JobKind.WRITE_RETRY}))
+
+
+def lanes_for(concurrency: int) -> list[Lane]:
+    """One follow-up slot, a quarter of the slots open to every kind, the rest every kind but
+    write_retry. Below 4 slots every slot takes any kind."""
+    if concurrency < 4:
+        return [ANY] * concurrency
+    open_to_all = max(1, concurrency // 4)
+    return [FOLLOW_UP] + [ANY] * open_to_all + [NO_TMS_RETRY] * (concurrency - 1 - open_to_all)
 
 
 class Handler(Protocol):
@@ -42,7 +71,7 @@ class JobRunner:
             raise ValueError("the handler timeout must be below the job lock")
         self._queue = queue
         self._handlers = handlers
-        self._concurrency = concurrency
+        self._lanes = lanes_for(concurrency)
         self._timeout_s = timeout_s
         self._poll_s = poll_s
         self.worker_id = f"{os.getpid()}-{secrets.token_hex(4)}"
@@ -54,16 +83,16 @@ class JobRunner:
         try:
             await listener.add_listener(JOB_READY, lambda *_: self._wake.set())
             async with asyncio.TaskGroup() as slots:
-                for _ in range(self._concurrency):
-                    slots.create_task(self._slot(stop))
+                for lane in self._lanes:
+                    slots.create_task(self._slot(stop, lane))
                 await stop.wait()
                 self._wake.set()
         finally:
             await listener.close()
 
-    async def run_one(self) -> bool:
-        """Claim and run one due job. False when there is none."""
-        job = await self._queue.claim(self.worker_id)
+    async def run_one(self, lane: Lane = ANY) -> bool:
+        """Claim and run one due job of the lane's kinds. False when there is none."""
+        job = await self._queue.claim(self.worker_id, only=lane.only, exclude=lane.exclude)
         if job is None:
             return False
         try:
@@ -79,12 +108,12 @@ class JobRunner:
             await self._queue.complete(job)
         return True
 
-    async def _slot(self, stop: asyncio.Event) -> None:
+    async def _slot(self, stop: asyncio.Event, lane: Lane) -> None:
         pause = 1.0
         while not stop.is_set():
             self._wake.clear()  # before the claim, so a NOTIFY during it is not lost
             try:
-                ran = await self.run_one()
+                ran = await self.run_one(lane)
                 pause = 1.0
             except Exception as error:  # the database is away: wait longer each time
                 log.error("job.runner_error", extra={"code": type(error).__name__})

@@ -224,6 +224,7 @@ See [`.env.example`](.env.example).
 | `EVAL_TURN_TIME_LIMIT`, `EVAL_NO_REPLY_DELAY` | Eval turn limit and no-reply wait (`35s`, `5m`) |
 | `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY` | Live no-reply waits (`12h` each) |
 | `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | How often to look for new NDRs, and the shortest time between two full reads of the feed for closures (`60s`, `15m`) |
+| `WORKER_CONCURRENCY` | Job slots in the worker (`8`). One is kept for first contacts and no-reply timers; TMS write retries use at most a quarter |
 | `FRONTEND_DIST` | Folder of the built web pages (`frontend/dist`) |
 | `NDR_SKIP_FRONTEND` | Shell only: `1` stops the scripts building the frontend |
 | `POSTGRES_PASSWORD` | Docker Compose only |
@@ -339,3 +340,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Final doc cleanup (ACT-049) | Human asked for the fixes and the branch; AI edited the README and requirements checklist; human review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5 | PII tool bake-off and masker pattern fixes (ACT-050) | Human chose code-only masking for cost; AI ran the tests with subagents, wrote the patterns and docs; human review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | First full fake-TMS stress run, and fixes to the simulation skill (ACT-051) | Human chose the run settings and asked for the fixes; AI ran the run and fixed the skill; human review TBD |
+| 2026-12-27 | Claude Code / Opus 5.5 | Worker lanes and the `jobs_backlog` alert, after the stress run (ACT-053) | Human asked for the low-risk, high-impact fixes; AI chose them, wrote and tested them; human review TBD |

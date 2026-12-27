@@ -206,6 +206,7 @@ class Crypto:
 | `EVAL_NO_REPLY_DELAY` | Both no-reply waits of eval conversations (T17) | `5m` |
 | `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY` | Live no-reply waits (SD-12) | `12h`, `12h` |
 | `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | Ingestion (03) | `60s`, `15m` |
+| `WORKER_CONCURRENCY` | Job slots in one worker, split into lanes (04 §3.2) | `8` |
 | `POSTGRES_PASSWORD` | Docker Compose only; not read by `Settings` | — |
 
 Model prices are code, not configuration (06 §3.6). Sessions need no secret: they are random tokens stored hashed (10 §1.1).

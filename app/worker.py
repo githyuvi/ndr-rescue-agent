@@ -106,7 +106,12 @@ def build(
         )
         poller = Poller(db, own, store, recorder, clock, settings)
     return WorkerProcess(
-        turns, brands, JobRunner(queue, handlers), maintenance, Heartbeat(db, clock), poller
+        turns,
+        brands,
+        JobRunner(queue, handlers, concurrency=settings.worker_concurrency),
+        maintenance,
+        Heartbeat(db, clock),
+        poller,
     )
 
 

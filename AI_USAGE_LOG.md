@@ -1700,3 +1700,42 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-053: Worker lanes and a backlog alert, after the stress run
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+
+### Human Request
+
+- Make the fixes from the stress run that do not need heavy testing but have good impact; new branch, commit and PR
+
+### AI Execution
+
+- Read the kept `ndr_stress` database from the run (ACT-051). At the stop all 8 job slots held `write_retry` jobs waiting in the TMS rate limiter, 2,857 first contacts and 3,502 reminders were queued, and no first contact ran after the third minute
+- Added lanes to the job runner: one slot only for first contacts, NDR closed and the no-reply timers; `write_retry` on at most a quarter of the slots; priority order unchanged inside a lane (LLD 04 §3.2, T35)
+- Added the setting `WORKER_CONCURRENCY` (default 8, as before)
+- Added the alert `jobs_backlog`, raised by the web process when a due job waited more than 5 minutes, with counts per kind
+- Added 4 integration tests; updated LLD 04, LLD 01, the LLD config table, `ARCHITECTURE.md` §2.2 and T35, `README.md` and `.env.example`
+
+### AI Decisions / Recommendations
+
+- Left out, as they need heavier testing:
+  - re-queueing a write instead of waiting in the limiter inside a slot
+  - priority ageing, which sorts on every claim
+  - spending less of the TMS budget per write
+- Proposed by AI: the lane sizes and the 5-minute threshold
+- No business rule changed, so no SD entry is needed
+- Two tests fail or are flaky without these changes too:
+  - `test_demo_passwords_hash_with_argon2id` still expects 5 demo desk users (ACT-048 added 40)
+  - `test_a_process_that_dies_all_the_time` failed once and passed on a rerun, with and without the change
+
+### Human Decisions
+
+- Only low-risk, high-impact fixes; a new branch, commit and PR
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
