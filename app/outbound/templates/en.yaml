@@ -70,4 +70,8 @@ templates:
   wrong_number_notice: "Thank you for telling us, and sorry for the trouble. Our team has been told. You can ignore this chat."
   booking_stands: "What was confirmed earlier stays as it is. It can't be changed in this chat. For help, contact {ops_contact}."
   rto_override: "Your order is being returned to the seller; for help contact {ops_contact}."
+  condolence: "We are very sorry for your loss. Our team will take care of this order. If you need anything, please contact {ops_contact}."
+  received_notice: "Thank you for telling us. Our team will check our records. You can also reach us at {ops_contact}."
+  other_parcel_notice: "Your other parcel has its own chat. Please reply there for it."
+  day_not_chosen: "With a new address, the delivery day can't be chosen here."
   fallback_safe: "Sorry, something went wrong on our side. Please send your reply again."

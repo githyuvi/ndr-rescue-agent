@@ -17,13 +17,16 @@ from app.conversation.types import (
     Abuse,
     AddressGiven,
     AddressOk,
+    AlreadyReceived,
     AskWhy,
+    Bereaved,
     CallbackRequest,
     Cancel,
     CancelProposal,
     ChangeBooking,
     Decision,
     Discount,
+    LanguageRequest,
     No,
     NonText,
     Observation,
@@ -74,7 +77,7 @@ from app.domain.dates import (
 )
 from app.domain.pincode import BadFormat, CheckUnavailable, NotServiceable
 from app.understanding import rules
-from app.understanding.schema import Intent
+from app.understanding.schema import Also, Intent
 from app.understanding.schema import RefusalReason as Why
 
 MIN_CONFIDENCE = 0.5
@@ -89,7 +92,7 @@ class NoTransition(Exception):
 
 
 def map_clock(clock_time: str | None) -> Slot | None:
-    """"HH:MM" to a slot: before 12:00 morning, to 15:59 afternoon, later evening."""
+    """ "HH:MM" to a slot: before 12:00 morning, to 15:59 afternoon, later evening."""
     if not clock_time:
         return None
     hour = int(clock_time[:2])
@@ -147,6 +150,13 @@ def classify(obs: Observation) -> Sig:
             return OtherRequest()
         case Intent.OFF_TOPIC:
             return OffTopic()
+        case Intent.BEREAVEMENT:
+            return Bereaved()
+        case Intent.ALREADY_RECEIVED:
+            return AlreadyReceived()
+        case Intent.LANGUAGE_REQUEST:
+            # SD-71: for a language that is not one of ours, as for any request we cannot handle
+            return LanguageRequest() if u.wanted_language else OtherRequest()
         case Intent.CONFIRM_YES:
             return Yes()
         case Intent.CONFIRM_NO:
@@ -166,7 +176,15 @@ def classify(obs: Observation) -> Sig:
 # ---------------------------------------------------------------------------------------- the builder
 
 
-_WITH_CONTACT = ("abuse_close", "off_topic_close", "handover_notice", "booking_stands", "rto_override")
+_WITH_CONTACT = (
+    "abuse_close",
+    "off_topic_close",
+    "handover_notice",
+    "booking_stands",
+    "rto_override",
+    "condolence",
+    "received_notice",
+)
 
 
 def left_with_ops(conv: ConversationRow) -> bool:
@@ -343,7 +361,8 @@ class _Turn:
 
     # --- ending ---
 
-    def handover(self, reason: HandoverReason) -> None:
+    def handover(self, reason: HandoverReason, notice: str | None = None) -> None:
+        """``notice``: said instead of the usual message of this hand-over."""
         conv = self.ctx.conv
         self.set(
             state=State.HANDED_OVER,
@@ -357,6 +376,9 @@ class _Turn:
         if reason in (HandoverReason.NO_REPLY, HandoverReason.NOT_FIXABLE):
             return
         self.kind = "handover"
+        if notice:
+            self.say(notice)
+            return
         match reason:
             case HandoverReason.CHANGE_REQUEST:
                 self.say("booking_stands")
@@ -423,6 +445,34 @@ def not_fixable_decision(ctx: TurnContext) -> Decision:
     return t.done()
 
 
+def no_reply_decision() -> Decision:
+    """SD-12, SD-78: to ops, without a message to the customer."""
+    return Decision(
+        changes=ConversationChanges(
+            state=State.HANDED_OVER,
+            outcome=Outcome.HANDED_OVER,
+            outcome_reason=HandoverReason.NO_REPLY.value,
+            needs_ops=True,
+            needs_ops_reason=HandoverReason.NO_REPLY.value,
+        ),
+        timeline=(TimelineSpec(TimelineType.HANDED_OVER, {"reason": HandoverReason.NO_REPLY.value}),),
+    )
+
+
+def reminder_decision(ctx: TurnContext) -> Decision:
+    """SD-78: the reminder repeats the open question, so that a "yes" after it answers what was asked."""
+    t = _Turn(ctx)
+    state, question = t.state, t.current_question()
+    t.say("reminder")
+    if question is Question.CONFIRM:
+        t._confirm_template()
+    else:
+        t._question_template(question)
+    t.kind = "reminder"
+    t.set(state=state, reminder_sent_at=ctx.now)
+    return t.done()
+
+
 def stop_decision(ctx: TurnContext) -> Decision:
     """STOP opts out, confirms once, and writes nothing else (SD-41)."""
     conv = ctx.conv
@@ -447,19 +497,67 @@ def stop_decision(ctx: TurnContext) -> Decision:
     return t.done()
 
 
+def _doubtful_yes(ctx: TurnContext, obs: Observation, sig: Sig) -> Sig:
+    """No write without a yes. The model can read a yes into a repeated day or into a new address: with
+    no word for yes in the message, such a reading is not trusted and we ask again (LLD 05 §3.8)."""
+    proposal = ctx.draft.proposal
+    if not isinstance(sig, Yes) or obs.yes_word or proposal is None:
+        return sig
+    day, slot = _said_when(obs)
+    if isinstance(proposal, ReattemptProposal) and (day or slot):
+        return Schedule(day, slot)
+    return Unclear() if obs.holds_address else sig
+
+
+def _also(obs: Observation) -> Also | None:
+    u = obs.understanding
+    return u.also if u is not None and u.confidence >= MIN_CONFIDENCE else None
+
+
+def _with_prepaid(obs: Observation, sig: Sig) -> Sig:
+    """A day and online payment in one message: the day comes first (SD-70)."""
+    day, slot = _said_when(obs)
+    if _also(obs) is Also.PREPAID and isinstance(sig, PrepaidAccept) and (day or slot):
+        return Schedule(day, slot)
+    return sig
+
+
+def _heard(t: _Turn, obs: Observation) -> None:
+    """What holds for the rest of the chat: who is writing (SD-66)."""
+    u = obs.understanding
+    if u is not None and u.confidence >= MIN_CONFIDENCE and u.by_other:
+        t.update(by_other=True)
+
+
+def _not_theirs(t: _Turn, sig: Sig, obs: Observation) -> bool:
+    """SD-66: somebody else may book a new delivery day and nothing more."""
+    if not t.draft.by_other:
+        return False
+    if isinstance(sig, (Cancel, PrepaidAccept, AddressGiven)):
+        return True
+    if isinstance(sig, Reason):
+        return sig.reason in (Why.ADDRESS_WRONG, Why.NOT_ORDERED, Why.NO_CASH)
+    confirms = isinstance(sig, Yes) and t.state is State.CONFIRMING
+    if confirms and not isinstance(t.draft.proposal, (ReattemptProposal, type(None))):
+        return True
+    return _also(obs) is Also.NEW_ADDRESS
+
+
 def decide(ctx: TurnContext, obs: Observation) -> Decision:
-    sig = classify(obs)
+    sig = _with_prepaid(obs, _doubtful_yes(ctx, obs, classify(obs)))
     state = ctx.conv.state
     if isinstance(sig, Stop):
         return stop_decision(ctx)
     if state is State.NEW:  # nothing has been said to the customer yet
         return Decision()
-    if left_with_ops(ctx.conv):
+    if left_with_ops(ctx.conv) or ctx.draft.deceased:
         return _flag_abuse(ctx).done() if isinstance(sig, Abuse) else Decision()
     if isinstance(sig, Abuse):
         return _abuse(ctx)
     if isinstance(sig, CallbackRequest):
         return _callback(ctx)
+    if isinstance(sig, Bereaved):
+        return _bereaved(ctx)
     if state is State.CLOSED:
         return _closed(ctx, obs, sig)
     if state is State.STOPPING:
@@ -483,11 +581,32 @@ def decide(ctx: TurnContext, obs: Observation) -> Decision:
 
 def _handle(t: _Turn, sig: Sig, obs: Observation) -> None:
     """The interrupts, then the flow. The conversation is open."""
+    _heard(t, obs)
+    if _not_theirs(t, sig, obs):
+        t.update(proposal=None)
+        t.handover(HandoverReason.OTHER_REQUEST)
+        return
+    if _also(obs) is Also.NEW_ADDRESS and isinstance(sig, (Schedule, Reason, Redeliver, ChangeBooking)):
+        _address_instead_of_day(t)
+        return
+    if isinstance(sig, Schedule):
+        if _also(obs) is Also.PREPAID:
+            if t.draft.by_other:  # the switch is not theirs to decide (SD-66)
+                t.needs_ops(HandoverReason.OTHER_REQUEST.value)
+            else:
+                t.update(wants_prepaid=True)
+        elif _also(obs) is Also.OTHER_PARCEL:
+            t.say("other_parcel_notice")  # SD-75
     match sig:
         case WrongNumber():
             t.handover(HandoverReason.WRONG_NUMBER)
         case OtherRequest():
             t.handover(HandoverReason.OTHER_REQUEST)
+        case AlreadyReceived():  # SD-73: nothing is written, ops corrects the TMS
+            t.update(proposal=None)
+            t.handover(HandoverReason.OTHER_REQUEST, "received_notice")
+        case LanguageRequest():
+            _ask_in_language(t, obs)
         case AskWhy():
             _ask_why(t, obs)
         case Cancel(not_ordered=not_ordered):
@@ -522,6 +641,52 @@ def _handle(t: _Turn, sig: Sig, obs: Observation) -> None:
             t.ask_again("clarify")
         case _:
             _FLOWS[t.flow](t, sig, obs)
+
+
+def _address_instead_of_day(t: _Turn) -> None:
+    """SD-70: with a day and an address, the address is changed and the TMS plans the day (SD-11)."""
+    if not t.allowed("address"):
+        t.handover(HandoverReason.OTHER_REQUEST)
+        return
+    t.say("day_not_chosen")
+    if t.flow is not Flow.ADDRESS:
+        t.switch(Flow.ADDRESS)
+    t.ask(Question.ADDRESS)
+
+
+def _ask_in_language(t: _Turn, obs: Observation) -> None:
+    """SD-71: the same question again, in the language asked for. Asking for it once costs no try."""
+    wanted = obs.understanding.wanted_language
+    if t.draft.asked_language is wanted:
+        t.ask_again()
+        return
+    t.update(asked_language=wanted)
+    question = t.current_question()
+    if question is Question.CONFIRM:
+        t._confirm_template()
+    else:
+        t.ask(question)
+
+
+def _bereaved(ctx: TurnContext) -> Decision:
+    """SD-67: one short kind message, then ops. Nothing is written, and the agent says no more."""
+    conv = ctx.conv
+    closed = conv.state is State.CLOSED
+    silent = closed and conv.outcome not in RESCUED and not can_reopen(ctx)
+    if silent or conv.state is State.STOPPING:
+        return Decision()
+    t = _Turn(ctx)
+    t.tries.pop(OFF_TOPIC, None)
+    if can_reopen(ctx):
+        _reopen(t)
+    t.update(deceased=True, proposal=None, wants_prepaid=False)
+    reason = HandoverReason.OTHER_REQUEST
+    if t.state in (State.CLOSED, State.WRITING, State.HANDED_OVER):
+        t.needs_ops(reason.value)
+        t.say("condolence")
+    else:
+        t.handover(reason, "condolence")
+    return t.done()
 
 
 def _off_topic(t: _Turn) -> None:
@@ -671,19 +836,22 @@ def _callback(ctx: TurnContext) -> Decision:
     return t.done()
 
 
+REOPENABLE = (Outcome.OFF_TOPIC_CLOSED, Outcome.ABUSE_CLOSED)
+
+
 def can_reopen(ctx: TurnContext) -> bool:
-    """SD-63. Not when the NDR is over at the TMS or another conversation has taken it on."""
+    """SD-63, SD-76. Not when the NDR is over at the TMS or another conversation has taken it on."""
     conv = ctx.conv
-    off_topic = conv.state is State.CLOSED and conv.outcome is Outcome.OFF_TOPIC_CLOSED
-    return off_topic and not ctx.superseded and not ctx.ndr.closed_in_tms
+    closed = conv.state is State.CLOSED and conv.outcome in REOPENABLE
+    return closed and not ctx.superseded and not ctx.ndr.closed_in_tms
 
 
-def _after_off_topic(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
-    """SD-63: a message about the delivery reopens the conversation. Anything else gets no answer."""
+def _after_polite_close(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
+    """SD-63, SD-76: a message about the delivery reopens the conversation. Anything else gets no answer."""
     day, slot = _said_when(obs)
     if isinstance(sig, (Yes, No)) and (day or slot):
         sig = Schedule(day, slot)
-    silent = isinstance(sig, (OffTopic, Unclear, NonText, Yes, No))
+    silent = isinstance(sig, (OffTopic, Unclear, NonText, Yes, No, LanguageRequest))
     if silent or (isinstance(sig, Discount) and not (day or slot)) or not can_reopen(ctx):
         return Decision()
     t = _Turn(ctx)
@@ -693,51 +861,63 @@ def _after_off_topic(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
 
 
 def _closed(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
-    """D11: after a rescue, a change request is told the booking stands. After an off-topic close the
-    conversation can go on. Otherwise silence."""
-    if ctx.conv.outcome is Outcome.OFF_TOPIC_CLOSED:
-        return _after_off_topic(ctx, obs, sig)
+    """D11: after a rescue, a change request is told the booking stands. After a close for abuse or
+    off-topic messages the conversation can go on. Otherwise silence."""
+    if ctx.conv.outcome in REOPENABLE:
+        return _after_polite_close(ctx, obs, sig)
     if ctx.conv.outcome not in RESCUED:
         return Decision()
     if ctx.conv.outcome is Outcome.RESCUED_REATTEMPT:
-        return _after_booking(ctx, sig)
+        return _after_booking(ctx, obs, sig)
     new_address = (
         isinstance(sig, AddressGiven)
         and ctx.conv.outcome is Outcome.RESCUED_ADDRESS
         and obs.address is not None
         and bool(obs.address.added)
     )
-    if not (isinstance(sig, (ChangeBooking, Cancel, Schedule)) or new_address):
+    if not (isinstance(sig, _CHANGES) or _unread_address(obs, sig) or new_address):
         return Decision()
     t = _Turn(ctx)
-    t.say("booking_stands")
-    t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
+    _heard(t, obs)
+    _say_it_stands(t, sig)
     return t.done()
 
 
-# After a booked re-attempt, anything the customer asks for is a request for ops.
-_REQUESTS = (ChangeBooking, Cancel, Schedule, AddressGiven, Reason, PrepaidAccept)
+def _say_it_stands(t: _Turn, sig: Sig) -> None:
+    t.say("received_notice" if isinstance(sig, AlreadyReceived) else "booking_stands")
+    t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
 
 
-def _after_booking(ctx: TurnContext, sig: Sig) -> Decision:
+# After a rescue, anything the customer asks for is a request for ops.
+_CHANGES = (ChangeBooking, Cancel, Schedule, OtherRequest, Discount, AlreadyReceived)
+_REQUESTS = (*_CHANGES, AddressGiven, Reason, PrepaidAccept)
+
+
+def _unread_address(obs: Observation, sig: Sig) -> bool:
+    """The model saw only "[address]" and could not tell what is wanted. It is still about the delivery."""
+    return obs.holds_address and isinstance(sig, Unclear)
+
+
+def _after_booking(ctx: TurnContext, obs: Observation, sig: Sig) -> Decision:
     """SD-54: once a re-attempt is booked, the agent still makes a prepaid switch, confirmed first. Every
     other request goes to ops. The conversation stays CLOSED with ``rescued_reattempt`` throughout."""
     t = _Turn(ctx)
+    _heard(t, obs)
+    theirs = not t.draft.by_other  # SD-66
     offered = isinstance(t.draft.proposal, PrepaidProposal)
     if offered:
         t.update(proposal=None, question=None)
     match sig:
-        case Yes() if offered:
+        case Yes() if offered and theirs:
             t.write(Action.PAYMENT_MODE, {"mode": "prepaid"})
-        case PrepaidAccept() if t.can_prepay() and not _prepaid_done(ctx):
+        case PrepaidAccept() if theirs and t.can_prepay() and not _prepaid_done(ctx):
             t.update(proposal=PrepaidProposal(), question=Question.CONFIRM)
             t.say("confirm_prepaid")
             t.event(TimelineType.CONFIRM_REQUESTED, kind="prepaid")
         case No() | PrepaidDecline() if offered:
             pass  # the booking stands; nothing to say
-        case _ if isinstance(sig, _REQUESTS):
-            t.say("booking_stands")
-            t.needs_ops(HandoverReason.CHANGE_REQUEST.value)
+        case _ if isinstance(sig, _REQUESTS) or _unread_address(obs, sig):
+            _say_it_stands(t, sig)
     return t.done()
 
 
@@ -927,7 +1107,13 @@ def _prepaid(t: _Turn, sig: Sig, obs: Observation) -> None:
             else:
                 t.propose(PrepaidProposal())
         case No() | PrepaidDecline():
-            t.fallback("prepaid")
+            day, slot = _said_when(obs)
+            if (day or slot) and t.allowed("reattempt"):  # "no, cash only: come on Wednesday"
+                t.declined = tuple(dict.fromkeys((*t.declined, "prepaid")))
+                t.switch(Flow.RESCHEDULE)
+                _schedule(t, day, slot)
+            else:
+                t.fallback("prepaid")
         case _:
             _other(t, sig)
 
@@ -1072,6 +1258,8 @@ def _after(t: _Turn, settled: SettledWrite, live: bool) -> None:
                 t.say(_SUCCESS[action])
             t.update(proposal=None)
             t.close(OUTCOME[action])
+            if action is Action.REATTEMPT and not human:
+                _offer_wanted_prepaid(t)
         case Rejected(code="OPTED_OUT"):
             t.suppress = True
             t.needs_ops("tms_opted_out")
@@ -1110,6 +1298,15 @@ def _after(t: _Turn, settled: SettledWrite, live: bool) -> None:
             raise NoTransition(f"no rule for a write result of {action}")
 
 
+def _offer_wanted_prepaid(t: _Turn) -> None:
+    """SD-70: the second fix of the same message, with its own yes (SD-54)."""
+    if not t.draft.wants_prepaid or not t.can_prepay() or _prepaid_done(t.ctx):
+        return
+    t.update(proposal=PrepaidProposal(), question=Question.CONFIRM, wants_prepaid=False)
+    t.say("confirm_prepaid")
+    t.event(TimelineType.CONFIRM_REQUESTED, kind="prepaid")
+
+
 def _prepaid_after_booking(t: _Turn, result: WriteResult, human: bool, live: bool) -> None:
     """SD-54: the outcome stays ``rescued_reattempt``; a switch that does not go through goes to ops."""
     match result:
@@ -1132,6 +1329,7 @@ def _prepaid_after_booking(t: _Turn, result: WriteResult, human: bool, live: boo
 
 
 __all__ = [
+    "REOPENABLE",
     "NoTransition",
     "can_reopen",
     "classify",
@@ -1140,6 +1338,8 @@ __all__ = [
     "decide_refused",
     "left_with_ops",
     "map_clock",
+    "no_reply_decision",
     "not_fixable_decision",
+    "reminder_decision",
     "stop_decision",
 ]

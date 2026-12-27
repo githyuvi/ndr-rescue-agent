@@ -213,3 +213,90 @@ def test_outbound_confirm_back_carries_no_pii():
     out = str(Masker().mask_outbound(text, KNOWN))
     for secret in ("Asha", "302", "Shanti", "Sector", "Big Mall", "Pune", "411001"):
         assert secret not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Can you come on 30/12?",
+        "Make it 30/12 evening, I get home late",
+        "Please try again tomorrow at 9 am",
+        "my shift ends at 3, so Tuesday around 3.30 in the afternoon",
+        "நாளை காலை 10 மணிக்கு வாருங்கள்",
+        "वीடு பூட்டியிருந்தது",
+        "வீடு பூட்டியிருந்தது, யாரும் இல்லை",
+        "customer tried card swipe at the door, declined, no cash",
+        "us time doctor ke paas jana hai",
+        "I shifted to a new flat last week",
+        "होली की छुट्टियों में गाँव जा रहा हूँ, उसके बाद आइएगा",
+    ],
+)
+def test_talk_with_no_sign_of_a_place_stays_readable(text):
+    assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sharma House",
+        "12, Hadapsar",
+        "14 Shanti Kunj",
+        "14/2, Koramangala",
+        "B-17",
+        "मकान 7",
+        "Lodha Meadows Tower B",
+        "3rd Cross",
+        "Green Park Apartments",
+    ],
+)
+def test_a_short_address_is_still_hidden(text):
+    assert mask(text).startswith("[address]")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["main आशा testwala बोल रही", "ஆஷா டெஸ்ட்வாலா பேசுகிறேன்", "आशा के लिए कल आइए"],
+)
+def test_the_name_on_file_in_another_script(text):
+    out = mask(text)
+    assert "[customer name]" in out
+    assert not any(part in out for part in ("आशा", "ஆஷா", "டெஸ்ட்வாலா"))
+
+
+def test_a_name_on_file_with_invisible_characters():
+    known = replace(KNOWN, name_tokens=("Ra\u200bvi",))
+    assert str(Masker().mask("ravi here, रवि बोल रहा", known)[0]).count("[customer name]") == 2
+
+
+def test_a_common_word_that_sounds_near_a_name_stays():
+    assert mask("अच्छा, कल आइए") == "अच्छा, कल आइए"
+
+
+def test_a_name_given_with_here():
+    assert mask("It's Rita D'Souza here. Wednesday morning") == "It's [customer name] here. Wednesday morning"
+    assert mask("i am waiting here") == "i am waiting here"
+
+
+def test_a_name_that_is_also_a_day_word_stays_readable_alone():
+    known = replace(KNOWN, name_tokens=("Kal", "Testwala"))
+    assert str(Masker().mask("kal subah aana", known)[0]) == "kal subah aana"
+    assert str(Masker().mask("this is for Kal Testwala", known)[0]) == "this is for [customer name]"
+
+
+@pytest.mark.parametrize(
+    "text", ["main padosi bol raha hoon", "मैं इनका बेटा बोल रहा हूँ", "main unka beta bol raha hoon"]
+)
+def test_who_the_writer_is_stays_readable(text):
+    assert str(Masker().mask(text, KNOWN)[0]) == text
+
+
+def test_a_name_in_a_self_introduction_is_still_hidden():
+    assert str(Masker().mask("main Rohit bol raha hoon", KNOWN)[0]) == "main [customer name] bol raha hoon"
+
+
+@pytest.mark.parametrize(
+    "text", ["सुनिए, मेरे फ्लैट का नंबर 12 नहीं 21 है", "my flat no is 21 not 12", "house ka number to 45 hai"]
+)
+def test_a_corrected_flat_number_is_hidden(text):
+    masked = str(Masker().mask(text, KNOWN)[0])
+    assert "[address]" in masked and "21" not in masked and "45" not in masked

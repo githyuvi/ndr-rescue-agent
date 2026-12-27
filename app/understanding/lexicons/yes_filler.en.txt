@@ -1,0 +1,10 @@
+# Words that may stand beside a yes to a new address. Alone they are not a yes.
+this
+that
+is
+it
+the
+address
+sir
+madam
+all

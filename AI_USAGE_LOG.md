@@ -1460,3 +1460,39 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-045: The fixes recommended by the eval report
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.6
+
+### Human Request
+
+- Commit and open a pull request for the model work, then work on the recommended fixes of `docs/EVAL_REPORT.md`
+- While this ran: give links to the prompts used in the system
+
+### AI Execution
+
+- Built fixes 1 to 8 and 11, 13 and 14: no write on a doubtful yes, STOP inside a longer message while an address is collected, one rate-limit wait for writes and the pincode check, names in other scripts, less over-masking, a fuller yes, the day kept when online payment is declined, `cod` spelled any way, a better address parser, requests after a booking sent to ops, braces in item names
+- Fixes 10 and 12: new prompt versions `read_reason_v2` and `understand_v3`
+- Fix 9: built SD-66 to SD-76 and SD-78, with three new intents, three new fields in the model's answer, four new messages in four languages, and a check of the courier remark for a lost or damaged parcel
+- Checked with unit and integration tests and with chats whose readings were supplied by hand or by a stand-in. No real model was called, and the new wording is not reviewed by a native speaker
+- Artifacts: `app/`, `tests/`, `eval_harness/simulated/cases/`, `ARCHITECTURE.md`, `docs/lld/`, `docs/deviations.md`, `docs/EVAL_REPORT.md`, `docs/wording-review.md`, `STAKEHOLDERS_SIMULATION.md`, `README.md`
+
+### AI Decisions / Recommendations
+
+- Allow 35 s for the pincode check as well as for a write, and change the one chat that expected the old limit
+- The agent says no more after the message about a death (SD-80, proposed)
+- A request for a language we don't have still goes to ops (SD-81, proposed)
+- Five of the decided rules are not recognised while an address is being collected, because no model reads it (DEV-035, proposed)
+
+### Human Decisions
+
+- Asked for the report's fixes to be built
+- Reviewed the result and approved committing it. SD-80, SD-81, DEV-034 and DEV-035 are still proposed: the review did not decide them
+
+### Human Review
+
+- **Reviewed:** Yes, by the project owner
+- **Approval:** Approved to commit and open a pull request

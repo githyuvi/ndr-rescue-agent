@@ -432,6 +432,42 @@ Sent when an RTO from the TMS side overrides a re-attempt the customer asked for
 | Hindi | माफ़ कीजिए, हमारी तरफ़ से कोई गड़बड़ी हुई। कृपया अपना जवाब दोबारा भेजें। | |
 | Tamil | மன்னிக்கவும், எங்கள் பக்கத்தில் ஏதோ தவறு ஏற்பட்டது. உங்கள் பதிலை மீண்டும் அனுப்புங்கள். | |
 
+### `condolence`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | We are very sorry for your loss. Our team will take care of this order. If you need anything, please contact {ops_contact}. | |
+| Hinglish | Yeh sunkar humein bahut dukh hua. Is order ko hamari team dekh legi. Kuch bhi zaroorat ho to {ops_contact} par contact kijiye. | |
+| Hindi | यह सुनकर हमें बहुत दुख हुआ। इस ऑर्डर को हमारी टीम देख लेगी। कोई भी ज़रूरत हो तो कृपया {ops_contact} पर संपर्क करें। | |
+| Tamil | இதைக் கேட்டு மிகவும் வருந்துகிறோம். இந்த ஆர்டரை எங்கள் குழு கவனித்துக்கொள்ளும். ஏதேனும் தேவை என்றால் {ops_contact} என்ற எண்ணைத் தொடர்பு கொள்ளுங்கள். | |
+
+### `received_notice`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Thank you for telling us. Our team will check our records. You can also reach us at {ops_contact}. | |
+| Hinglish | Batane ke liye dhanyavaad. Hamari team record check karegi. Aap {ops_contact} par bhi baat kar sakte hain. | |
+| Hindi | बताने के लिए धन्यवाद। हमारी टीम रिकॉर्ड जाँचेगी। आप {ops_contact} पर भी संपर्क कर सकते हैं। | |
+| Tamil | தெரிவித்ததற்கு நன்றி. எங்கள் குழு பதிவுகளைச் சரிபார்க்கும். {ops_contact} என்ற எண்ணிலும் எங்களைத் தொடர்பு கொள்ளலாம். | |
+
+### `other_parcel_notice`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | Your other parcel has its own chat. Please reply there for it. | |
+| Hinglish | Aapke doosre parcel ki alag chat hai. Uske liye wahin reply kijiye. | |
+| Hindi | आपके दूसरे पार्सल की अलग चैट है। उसके लिए वहीं जवाब दें। | |
+| Tamil | உங்கள் மற்ற பார்சலுக்குத் தனி உரையாடல் உள்ளது. அதற்கு அங்கே பதில் அனுப்புங்கள். | |
+
+### `day_not_chosen`
+
+| Language | Text | OK? |
+|---|---|---|
+| English | With a new address, the delivery day can't be chosen here. | |
+| Hinglish | Naye address ke saath delivery ka din yahan nahi chuna ja sakta. | |
+| Hindi | नए पते के साथ डिलीवरी का दिन यहाँ नहीं चुना जा सकता। | |
+| Tamil | புதிய முகவரி கொடுக்கும்போது, டெலிவரி நாளை இங்கே தேர்வு செய்ய முடியாது. | |
+
 ## Words filled into messages
 
 | Group | Value | English | Hinglish | Hindi | Tamil | OK? |

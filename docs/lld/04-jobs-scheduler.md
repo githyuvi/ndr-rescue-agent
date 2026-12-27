@@ -16,6 +16,7 @@ Implements ARCHITECTURE.md §2.2 (what runs in the worker), §4.4 (timers), §8 
 | `first_contact` | Ingestion (03 §3.6) | 2 new, 4 backlog | now, `sort_at` = first-contact deadline | `TurnService.start` | `state = NEW` and agent mode (05 §3.2) | 6 | `first_contact:<conversation_id>` |
 | `ndr_closed` | Ingestion (03 §3.8) | 3 | now | `TurnService.on_ndr_closed` | Conversation not `CLOSED` or `STOPPING` | 8 | `ndr_closed:<conversation_id>` |
 | `reminder` | `TurnService.start`, with the opener (D2) | 3 | opener commit + `NO_REPLY_REMINDER_DELAY` (12 h), or `EVAL_NO_REPLY_DELAY` (5 min) for eval [SD-12, T17] | `TurnService.on_timer("reminder")` | §3.3 | 6 | `reminder:<conversation_id>` |
+| `reminder` or `handover` after a reply (SD-78) | A turn that leaves a question open (05 §3.5) | 3 | the turn + the same delays | `TurnService.on_timer(kind, message_id)` | §3.3 | 6 | `<kind>:<conversation_id>:<message_id>` |
 | `handover` | The reminder turn | 3 | reminder + `NO_REPLY_HANDOVER_DELAY` (12 h), or the eval delay | `TurnService.on_timer("handover")` | §3.3 | 6 | `handover:<conversation_id>` |
 
 Lower numbers run first. Inside one priority, jobs run in `sort_at` order, then by id. `sort_at` is `due_at` unless the creator sets it. For `first_contact` that is "new NDRs first, then by deadline" [Arch §4.1].
@@ -186,7 +187,19 @@ handover guard:
           no TMS write [Req], no customer message (D3)
 ```
 
-When the customer replies, nothing is cancelled. The guards simply fail when the jobs fire (T4).
+**After a reply** (SD-78). A reply that leaves a question open arms a timer for the customer's last message: the job carries its `message_id`, and its dedupe key ends in it.
+
+```text
+both: state in (COLLECTING, CONFIRMING), mode agent, contact not opted out,
+      and the job's message_id is still the customer's last message
+reminder (reminder_sent_at is null):
+→ action: post `reminder` with the open question again, set reminder_sent_at, enqueue handover;
+          the state does not change, so a "yes" answers the question
+handover (reminder_sent_at is set):
+→ action: as the handover above
+```
+
+A chat gets at most one reminder. When the customer replies, nothing is cancelled. The guards simply fail when the jobs fire (T4).
 
 ### 3.4 Delay chosen per conversation (T17)
 

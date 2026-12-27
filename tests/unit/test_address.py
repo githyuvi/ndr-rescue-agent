@@ -255,3 +255,32 @@ def test_a_long_odd_message_is_read_quickly(piece):
 @pytest.mark.parametrize("message", ["14", "2", "28/12", "3B", "flat", "room"])
 def test_a_short_message_without_a_clear_house_number_is_not_an_address(message):
     assert parse_address(message, AddressDraft()).added == frozenset()
+
+
+@pytest.mark.parametrize(
+    "text,line1",
+    [
+        ("The address was wrong. Flat 4B, Palm Court, 2nd Lane", "Flat 4B, Palm Court, 2nd Lane"),
+        ("ji pura pata ye hai: Flat 5B, Noor Residency, Park Road", "Flat 5B, Noor Residency, Park Road"),
+        ("पता गलत लिखा था। Flat 21, Orchid Heights, 4th Main", "Flat 21, Orchid Heights, 4th Main"),
+        ("Rose Apartments. Flat 12, MG Road", "Rose Apartments, Flat 12, MG Road"),
+        ("Orbit Park, Block A, 2nd Floor, Ring Road", "Orbit Park, Block A, 2nd Floor, Ring Road"),
+        ("ਮਕਾਨ 45, ਗੁਰੂ ਨਾਨਕ ਨਗਰ, ਗਲੀ 3", "ਮਕਾਨ 45, ਗੁਰੂ ਨਾਨਕ ਨਗਰ, ਗਲੀ 3"),
+        ("ఇంటి నంబర్ 5-21, గాంధీ నగర్, రెండో వీధి", "ఇంటి నంబర్ 5-21, గాంధీ నగర్, రెండో వీధి"),
+    ],
+)
+def test_line1_without_the_talk_around_it(text, line1):
+    assert parse_address(text, AddressDraft()).draft.line1 == line1
+
+
+def test_a_short_place_name_is_taken_when_only_the_landmark_is_missing():
+    previous = AddressDraft(line1="H-12, Sector 7", pincode="110075")
+    assert parse_address("Metro Station", previous).draft.landmark == "Metro Station"
+    for reply in ("thank you", "no landmark here sir", "call me", "Metro Station se aage jana hai"):
+        assert parse_address(reply, previous).draft.landmark is None
+    assert parse_address("Metro Station", AddressDraft()).draft.landmark is None
+
+
+@pytest.mark.parametrize("text", ["I shifted to a new flat last week", "I moved to my new house yesterday"])
+def test_news_of_a_move_is_not_a_line_of_the_address(text):
+    assert parse_address(text, AddressDraft()).draft.line1 is None

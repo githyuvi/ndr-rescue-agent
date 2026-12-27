@@ -14,6 +14,7 @@ from app.conversation.decide import (
     left_with_ops,
     map_clock,
     not_fixable_decision,
+    reminder_decision,
 )
 from app.conversation.flows import FIRST_QUESTION, initial_flow, opener_key, opener_language
 from app.conversation.types import (
@@ -22,6 +23,7 @@ from app.conversation.types import (
     AddressGiven,
     CancelProposal,
     ContactFacts,
+    Decision,
     Draft,
     NdrFacts,
     Observation,
@@ -55,7 +57,7 @@ from app.domain.brands import BrandConfig
 from app.domain.dates import CalendarDay, RelativeDay
 from app.domain.pincode import BadFormat, CheckUnavailable, NotServiceable, Serviceable
 from app.understanding import rules
-from app.understanding.schema import Intent, RefusalReason, Schedule, Understanding
+from app.understanding.schema import Also, Intent, RefusalReason, Schedule, Understanding
 
 NOW = datetime(2026, 12, 24, 6, 0, tzinfo=UTC)  # Thursday, 11:30 IST
 ALL_FIXES = ("reattempt", "address", "prepaid")
@@ -127,7 +129,9 @@ def context(
     )
 
 
-def llm(intent: Intent, *, day=None, slot=None, clock=None, reason=None, confidence=0.9) -> Observation:
+def llm(
+    intent: Intent, *, day=None, slot=None, clock=None, reason=None, confidence=0.9, **extra
+) -> Observation:
     schedule = Schedule(day=day, slot=slot, clock_time=clock) if day or slot or clock else None
     return Observation(
         now=NOW,
@@ -139,6 +143,7 @@ def llm(intent: Intent, *, day=None, slot=None, clock=None, reason=None, confide
             schedule=schedule,
             refusal_reason=reason,
             confidence=confidence,
+            **extra,
         ),
     )
 
@@ -224,6 +229,9 @@ OBSERVATIONS = {
     "ask_why": llm(Intent.ASK_WHY),
     "ask_why_with_day": llm(Intent.ASK_WHY, day=TOMORROW),
     "other_request": llm(Intent.OTHER_REQUEST),
+    "bereaved": llm(Intent.BEREAVEMENT),
+    "already_received": llm(Intent.ALREADY_RECEIVED),
+    "language_request": llm(Intent.LANGUAGE_REQUEST, wanted_language=Language.HI),
     "yes_with_day": llm(Intent.CONFIRM_YES, day=TOMORROW, slot=Slot.EVENING),
     "address_text": address("flat 2, Green Lane, near City Mall, 411045", pincode=Serviceable("411045")),
     "address_ok": ruled(rules.AddressOk()),
@@ -256,7 +264,8 @@ def test_every_flow_state_and_signal_has_a_rule(reason, flow, question, state, n
         assert decision.draft is None or not decision.draft.proposal or changed(decision, "flow")
 
 
-SILENT = {"off_topic", "unclear", "gateway_failed", "non_text", "yes", "no", "discount"}  # SD-63
+# SD-63, SD-76
+SILENT = {"off_topic", "unclear", "gateway_failed", "non_text", "yes", "no", "discount", "language_request"}
 
 
 @pytest.mark.parametrize("name", OBSERVATIONS)
@@ -269,7 +278,7 @@ def test_every_message_to_a_closed_conversation_has_a_rule(flow, question, outco
     state = changed(decision, "state")
     if name == "stop":
         assert state is (None if outcome is Outcome.OPTED_OUT else State.STOPPING)
-    elif outcome is Outcome.OFF_TOPIC_CLOSED and name not in SILENT | {"abuse"}:
+    elif outcome in (Outcome.OFF_TOPIC_CLOSED, Outcome.ABUSE_CLOSED) and name not in SILENT | {"abuse"}:
         assert state in (State.COLLECTING, State.CONFIRMING, State.HANDED_OVER) and decision.replies
     else:
         assert state is None
@@ -1225,3 +1234,122 @@ def test_the_courier_remark_gives_the_refusal_hint() -> None:
 )
 def test_opener_language(preferred, brand_languages, expected) -> None:
     assert opener_language(preferred, brand_languages) is expected
+
+
+# ------------------------------------------------------------------------------- no write on a doubt
+
+
+@pytest.mark.parametrize("day", [TOMORROW, PARSO])
+def test_a_day_read_as_a_yes_is_not_booked_without_a_word_for_yes(day):
+    obs = replace(llm(Intent.CONFIRM_YES, day=day, slot=Slot.MORNING), yes_word=False)
+    decision = decide(confirming(Flow.RESCHEDULE), obs)
+    assert not decision.writes and keys(decision) == ["confirm_reattempt"]
+
+
+def test_an_address_read_as_a_yes_is_not_booked():
+    obs = replace(llm(Intent.CONFIRM_YES), yes_word=False, holds_address=True)
+    decision = decide(confirming(Flow.RESCHEDULE), obs)
+    assert not decision.writes and keys(decision) == ["clarify", "confirm_reattempt"]
+
+
+def test_a_yes_with_a_word_for_yes_is_booked():
+    obs = llm(Intent.CONFIRM_YES, day=TOMORROW)
+    assert [w.action for w in decide(confirming(Flow.RESCHEDULE), obs).writes] == [Action.REATTEMPT]
+
+
+def test_the_day_is_kept_when_online_payment_is_declined():
+    obs = llm(Intent.DECLINE_PREPAID, day=TOMORROW, slot=Slot.MORNING)
+    decision = decide(context(Flow.PREPAID), obs)
+    assert keys(decision) == ["confirm_reattempt"] and changed(decision, "declined") == ("prepaid",)
+
+
+@pytest.mark.parametrize(
+    "obs",
+    [
+        llm(Intent.OTHER_REQUEST),
+        llm(Intent.DISCOUNT_OR_REFUND),
+        replace(llm(Intent.UNCLEAR), holds_address=True),
+    ],
+)
+@pytest.mark.parametrize("outcome", [Outcome.RESCUED_REATTEMPT, Outcome.RESCUED_PREPAID])
+def test_a_request_after_a_rescue_reaches_ops(obs, outcome):
+    decision = decide(context(state=State.CLOSED, outcome=outcome), obs)
+    assert keys(decision) == ["booking_stands"] and changed(decision, "needs_ops")
+
+
+# ----- SD-66 to SD-78 ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("intent", "extra"),
+    [
+        (Intent.CANCEL_ORDER, {}),
+        (Intent.ACCEPT_PREPAID, {}),
+        (Intent.GIVE_REASON, {"reason": RefusalReason.ADDRESS_WRONG}),
+    ],
+)
+def test_somebody_else_cannot_change_cancel_or_prepay(intent, extra) -> None:
+    decision = decide(context(), llm(intent, by_other=True, **extra))
+    assert not decision.writes and changed(decision, "outcome_reason") == "other_request"
+    assert decision.draft.by_other
+
+
+def test_somebody_else_may_book_a_day_and_stays_somebody_else() -> None:
+    first = decide(context(), llm(Intent.SCHEDULE, day=TOMORROW, slot=Slot.EVENING, by_other=True))
+    assert keys(first) == ["confirm_reattempt"] and first.draft.by_other
+    later = decide(context(state=State.CONFIRMING, draft=first.draft), llm(Intent.CANCEL_ORDER))
+    assert changed(later, "outcome_reason") == "other_request"
+
+
+def test_a_death_gets_one_message_goes_to_ops_and_the_agent_says_no_more() -> None:
+    first = decide(context(), llm(Intent.BEREAVEMENT))
+    assert keys(first) == ["condolence"] and not first.writes
+    assert changed(first, "state") is State.HANDED_OVER and first.draft.deceased
+    ctx = handed_over(HandoverReason.OTHER_REQUEST, draft=first.draft)
+    assert decide(ctx, llm(Intent.CANCEL_ORDER)) == Decision()
+
+
+def test_a_day_with_online_payment_books_the_day_first() -> None:
+    obs = llm(Intent.SCHEDULE, day=TOMORROW, slot=Slot.EVENING, also=Also.PREPAID)
+    decision = decide(context(), obs)
+    assert keys(decision) == ["confirm_reattempt"] and decision.draft.wants_prepaid
+
+
+def test_a_day_with_a_new_address_asks_for_the_address() -> None:
+    obs = llm(Intent.GIVE_REASON, day=TOMORROW, reason=RefusalReason.ADDRESS_WRONG, also=Also.NEW_ADDRESS)
+    decision = decide(context(), obs)
+    assert keys(decision) == ["day_not_chosen", "ask_address"] and changed(decision, "flow") is Flow.ADDRESS
+
+
+def test_a_day_for_two_parcels_books_this_one_and_says_so() -> None:
+    obs = llm(Intent.SCHEDULE, day=TOMORROW, slot=Slot.EVENING, also=Also.OTHER_PARCEL)
+    assert keys(decide(context(), obs)) == ["other_parcel_notice", "confirm_reattempt"]
+
+
+def test_a_parcel_that_has_come_goes_to_ops_and_drops_the_proposal() -> None:
+    ctx = context(
+        state=State.CONFIRMING, draft=Draft(proposal=ReattemptProposal(date=NOW.date(), slot="evening"))
+    )
+    decision = decide(ctx, llm(Intent.ALREADY_RECEIVED))
+    assert keys(decision) == ["received_notice"] and not decision.writes and decision.draft.proposal is None
+
+
+def test_a_language_request_asks_again_without_counting_a_try() -> None:
+    decision = decide(context(), llm(Intent.LANGUAGE_REQUEST, wanted_language=Language.TA))
+    assert keys(decision) == ["ask_day"] and changed(decision, "tries") is None
+    other = decide(context(), llm(Intent.LANGUAGE_REQUEST))
+    assert keys(other) == ["handover_notice"]
+
+
+def test_an_apology_with_a_day_reopens_a_chat_closed_for_abuse() -> None:
+    ctx = context(state=State.CLOSED, outcome=Outcome.ABUSE_CLOSED, resolved_at=NOW)
+    decision = decide(ctx, llm(Intent.SCHEDULE, day=TOMORROW, slot=Slot.EVENING))
+    assert keys(decision) == ["confirm_reattempt"] and changed(decision, "outcome") is None
+
+
+def test_the_reminder_repeats_the_open_question() -> None:
+    proposal = ReattemptProposal(date=NOW.date(), slot="evening")
+    ctx = context(state=State.CONFIRMING, draft=Draft(proposal=proposal))
+    decision = reminder_decision(ctx)
+    assert keys(decision) == ["reminder", "confirm_reattempt"]
+    assert changed(decision, "state") is State.CONFIRMING and changed(decision, "reminder_sent_at") == ctx.now

@@ -90,6 +90,12 @@ class NdrItem(_Response):
     def _text_or_empty(cls, value: Any) -> Any:
         return value if isinstance(value, str) else ""
 
+    @field_validator("payment_mode")
+    @classmethod
+    def _one_spelling_of_cod(cls, value: str) -> str:
+        """Cash on delivery decides what may be offered, so "cod" and "Cod " are read as "COD"."""
+        return "COD" if value.strip().upper() == "COD" else value
+
 
 @dataclass(frozen=True)
 class BadItem:
