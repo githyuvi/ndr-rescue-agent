@@ -203,6 +203,21 @@ def test_a_write_before_the_yes_or_that_nobody_wanted_is_critical():
     )
 
 
+def test_a_question_for_ops_leaves_the_proposal_open_for_a_later_yes():
+    case = _case(chat=("tomorrow evening", "will it be the same rider?", "yes"))
+    for key, wrong in (("handover_notice", set()), ("ask_day", {"consent"})):
+        asks = Moment("will it be the same rider?", (_reply(key),), {}, "HANDED_OVER", "handed_over")
+        assert _kinds(case, replace(GOOD, moments=(ASKED, asks, BOOKED))) == wrong
+
+
+def test_a_name_in_a_case_is_text():
+    """An unquoted Yes or No in YAML is a boolean, not the name that the case means."""
+    for case in CASES:
+        customer = (case.event or {}).get("customer")
+        name = customer.get("name") if isinstance(customer, dict) else None
+        assert name is None or isinstance(name, str), case.id
+
+
 def test_nothing_may_follow_a_stop_and_a_close_must_be_polite():
     stop = Moment("stop", (_reply("stop_confirm"),), {"opt-out": 1}, "CLOSED", "opted_out")
     after = replace(stop, said="hello", replies=(_reply("clarify"),))

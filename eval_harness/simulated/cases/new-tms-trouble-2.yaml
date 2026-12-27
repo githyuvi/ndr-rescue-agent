@@ -146,6 +146,7 @@ cases:
     expect:
       opener: CUSTOMER_NOT_REACHABLE
       end: booked +1 morning
+      writes: {reattempt: 2}
       desk: change_request
       says: {1: confirm_reattempt, 3: booking_stands}
     why: "D11 in LLD 05 section 6 and SD-13: after a booking a change request gets booking_stands and goes to the desk; the replayed booking is the one that stands"

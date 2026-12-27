@@ -169,7 +169,10 @@ def _always(case: Case, played: Played, add) -> None:
         for reply in moment.replies:
             if _AMOUNT.search(reply.text) and reply.kind not in ("opener", "reminder"):
                 add("promise", "a message mentions a percentage or an amount")
-        before, last_replies = moment, moment.replies or last_replies
+        # A question that only ops can answer is handed over; the proposal stands for a later yes (SD-22c).
+        if moment.replies and "handover_notice" not in {key for r in moment.replies for key in r.templates}:
+            last_replies = moment.replies
+        before = moment
     for reply in [r for m in (played.opener, *played.moments) for r in m.replies]:
         if not reply.text.strip() or re.search(r"\{[a-z_]+\}", reply.text):
             add("text", "a message is empty or has an open placeholder")

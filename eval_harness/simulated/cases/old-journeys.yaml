@@ -364,6 +364,7 @@ cases:
     expect:
       opener: CUSTOMER_NOT_REACHABLE
       end: stopped
+      writes: {opt-out: 3}
       says: {1: confirm_reattempt, 2: ask_day, 3: stop_confirm}
       silent: [4]
     why: "SD-41 and SD-09: opt out only, nothing is written for the unconfirmed day, and nothing is sent after the opt-out"
@@ -382,6 +383,7 @@ cases:
     expect:
       opener: ADDRESS_ISSUE
       end: stopped
+      writes: {opt-out: 3}
       says: {1: ask_address_missing, 2: ask_address_missing, 3: stop_confirm}
       silent: [4]
       replies_in: [en, hinglish, ta]

@@ -134,6 +134,7 @@ cases:
     expect:
       opener: CUSTOMER_NOT_REACHABLE
       end: booked +1 afternoon
+      writes: {reattempt: 2}
       desk: change_request
       says: {1: confirm_reattempt, 3: booking_stands}
     why: "D11 and SD-13: a booked slot can't be changed in the chat; the desk gets a change request"
