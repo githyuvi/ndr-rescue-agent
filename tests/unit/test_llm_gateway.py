@@ -135,7 +135,7 @@ async def test_valid_on_the_first_try(run):
     assert types(recorder) == [TimelineType.LLM_CALL, TimelineType.INTENT]
     assert recorder.events[0][1] == {
         "attempt": 1, "ok": True, "provider": "deepseek", "model": "fake-model",
-        "prompt": "understand_v3", "latency_ms": 12,
+        "prompt": "understand_v4", "latency_ms": 12,
     }  # fmt: skip
     assert recorder.events[1][1] == {"intent": "schedule", "language": "hinglish", "confidence": 0.9}
     assert recorder.costs == [

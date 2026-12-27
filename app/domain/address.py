@@ -324,6 +324,12 @@ def _line_segment(text: str, start: int, end: int) -> tuple[int, int, bool] | No
             following.casefold().strip(".") in numbering and word.casefold() in _HOUSE_UNITS
         ):
             return True
+        if word.casefold().strip(".") == "no" and index + 1 < len(
+            tokens
+        ):  # "No 7, Palm Grove": the house number
+            number = tokens[index + 1]
+            if _HOUSE_SHAPE.fullmatch(number[0]) and any(c.isdigit() for c in number[0]):
+                return not _DATE_OR_TIME.match(text, number.start(), end)
         pair = f"{word} {following}".strip(), f"{preceding} {word}".strip()
         return any(_KEYWORD.fullmatch(p) for p in pair)
 
@@ -397,6 +403,10 @@ def _find_line1(text: str) -> list[Span]:
     if first is not None:
         lead_ins = [(a, b) for a, b in segments if b <= first and _is_lead_in(text, a, b)]
         kept = [s for s in kept if not any(a <= s[0] < b for a, b in lead_ins)]
+        # "amar thikana bhul chilo, notun thikana: Flat 3A": talk before a label that ends in a colon
+        labels = [a for a, b in lead_ins if text[b : b + 1] == ":"]
+        if labels:
+            kept = [s for s in kept if s[0] > labels[-1]]
     if not any(address_like for _, _, address_like in kept):
         return []
     body = "".join(text[a:b] for a, b, _ in kept)

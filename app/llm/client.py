@@ -11,6 +11,7 @@ from app.llm.errors.base import ErrorMap
 from app.llm.limits.base import Limits
 from app.llm.pricing.base import Pricing
 from app.llm.prompts.base import Prompt
+from app.llm.rate_limit import RateLimited, RateLimiter
 from app.llm.retry.base import RetryPolicy
 from app.llm.types import ProviderError, ProviderResult
 from app.llm.usage.base import UsageReader
@@ -46,16 +47,37 @@ class LlmProvider(Protocol):
         ...
 
 
+def _retry_after(exc: Exception) -> float | None:
+    """Seconds named by the Retry-After header of a 429 (a count; the date form is ignored)."""
+    response = getattr(exc, "response", None)
+    if getattr(response, "status_code", None) != 429:
+        return None
+    try:
+        seconds = float(response.headers.get("retry-after"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return seconds if 0 <= seconds < float("inf") else None
+
+
 class LlmClient:
-    def __init__(self, spec: ModelSpec, api_key: SecretStr, *, client: Any = None) -> None:
+    def __init__(
+        self, spec: ModelSpec, api_key: SecretStr, *, client: Any = None, limiter: RateLimiter | None = None
+    ) -> None:
         self.spec = spec
         self.name, self.model = spec.provider, spec.id
         self._client = client or spec.completion.connect(api_key)
+        rpm = spec.limits.requests_per_minute
+        self._limiter = limiter or (RateLimiter(rpm) if rpm else None)
 
     async def complete_json(
         self, *, system: str, user: str, schema: dict[str, Any], timeout_s: float
     ) -> ProviderResult:
         spec = self.spec
+        if self._limiter:
+            try:
+                await self._limiter.acquire(timeout_s)  # the wait is part of the call's time
+            except RateLimited:
+                raise ProviderError("timeout") from None
         started = monotonic()
         try:
             response = await spec.completion.send(
@@ -70,7 +92,7 @@ class LlmClient:
             kind = spec.errors.from_exception(exc)
             if kind is None:
                 raise
-            raise ProviderError(kind) from None
+            raise ProviderError(kind, retry_after_s=_retry_after(exc)) from None
 
         text = spec.completion.text(response)
         if text is None:

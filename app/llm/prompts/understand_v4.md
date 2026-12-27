@@ -20,17 +20,17 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 - `schedule`: gives or changes a delivery day, time or time of day, including "I will be home tomorrow".
 - `confirm_yes`: agrees to what the agent just asked (yes, correct, go ahead).
 - `confirm_no`: says no to what the agent just asked, without giving a new value.
-- `accept_prepaid`: agrees to pay online now instead of cash on delivery.
+- `accept_prepaid`: agrees to pay online now instead of cash on delivery, also when the same message asks how (which app, how the link arrives).
 - `decline_prepaid`: will not pay online.
 - `give_reason`: says why the delivery was refused or missed. Set `refusal_reason`.
 - `cancel_order`: wants to cancel, or does not want the parcel.
 - `not_ordered`: says they never ordered it.
-- `discount_or_refund`: asks for a discount, refund, cashback, waiver, compensation or other offer.
+- `discount_or_refund`: asks for a discount, refund, cashback, waiver, compensation or other offer, also by asking whether something would cost less (for example if they pay online).
 - `change_booking`: asks to change a booking that is already confirmed, without it being a new answer to a question.
 - `callback_request`: wants a phone call instead of chat messages ("call me", "don't text, ring me").
 - `wrong_number`: we have reached the wrong person: the number is wrong, or the order belongs to somebody else.
 - `ask_why`: asks why the parcel was not delivered or what went wrong.
-- `other_request`: a request or complaint about THIS delivery that no other intent covers: pick it up at the hub, hand it to a neighbour, change the phone number, wrong items listed, "I already paid online", a complaint about the courier. Also any question about charges, returns, change, card payment at the door, when the courier will arrive, or what the courier can do on arrival.
+- `other_request`: a request or complaint about THIS delivery that no other intent covers: pick it up at the hub, hand it to a neighbour, change the phone number, wrong items listed, "I already paid online", a complaint about the courier. Also any plain question about charges, returns, change, card payment at the door, when the courier will arrive, or what the courier can do on arrival.
 - `bereavement`: says that the person the order belongs to has died.
 - `already_received`: says that this parcel has already reached them.
 - `language_request`: asks us to write in another language, and says nothing else about the delivery.
@@ -75,11 +75,11 @@ Rules when several fit:
 
 # Who writes, and a second wish
 
-`speaker`: `other` when the writer says they are somebody other than the customer (a child, a helper, a guard, a relative, a neighbour), otherwise `customer`. When they do not know the customer at all, the intent is `wrong_number`.
+`speaker`: `other` only when the writer says they are somebody other than the customer (a child, a helper, a guard, a relative, a neighbour). It is who writes, not who pays or who ordered: a customer who talks about a family member or colleague is `customer`. When they do not know the customer at all, the intent is `wrong_number`.
 
 `also`: a second wish in the same message, otherwise null.
 - `prepaid`: a delivery day or time, and they will pay online. Intent `schedule`.
-- `new_address`: a delivery day or time, and the address has changed or must be changed. Intent `give_reason`, `refusal_reason` address_wrong, and fill the day fields.
+- `new_address`: a delivery day or time, and the message gives a different address or says the delivery address must change (moved house, send it to the office or another place). Intent `give_reason`, `refusal_reason` address_wrong, and fill the day fields. Mentioning the home, the gate, a lane, a landmark, being away, or that the old address is right is not a new address: that is just `schedule`.
 - `other_parcel`: the same day or time for another parcel of theirs as well. Intent `schedule`.
 
 `wanted_language`: only for `language_request`: `en`, `hinglish`, `hi` or `ta`, or null for any other language. Always null when the intent is not `language_request`. `hi` for a request for Hindi, `ta` for Tamil.
@@ -142,6 +142,11 @@ Each line is a `message` (with context where it matters) and the fields that dif
 - "hmm" -> en, unclear, confidence 0.3
 - "என்னன்னு புரியல" -> ta, unclear
 - "my uncle is away, I am his nephew" -> en, unclear, speaker other, confidence 0.8
+- "will it be cheaper if I pay online?" -> en, discount_or_refund
+- (expecting acceptance) "okay, online is fine, which app should I use?" -> en, accept_prepaid
+- "my sister will pay by card online, send it Monday" -> en, schedule, weekday mon, also prepaid
+- "I was out of town, my house is near the temple, come Thursday evening" -> en, schedule, weekday thu, slot evening
+- "I have moved, send it to my office on Station Road, Saturday" -> en, give_reason, refusal_reason address_wrong, weekday sat, also new_address
 - "friday dedo aur paytm se abhi de deta hu" -> hinglish, schedule, weekday fri, also prepaid
 - "सामान हमें पहले ही मिल चुका है" -> hi, already_received
 - "எங்க தாத்தா காலமாயிட்டாரு" -> ta, bereavement

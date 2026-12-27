@@ -188,8 +188,11 @@ detect_spans(raw, known_cities):
                தெரு, …) and a digit or no talk, or, with no talk, a number shaped or placed like a house number
                ("B-17", "14/2", "3B", "14 Shanti Kunj"; not "2 parcels", "20%", "₹500", a date or a time).
                A letter after a keyword ("Block A") and "no" beside a house unit ("Shop no 5") are kept. A
+               "No" or "No." directly before a house number ("No 7", "Post Box No 118") is part of the
+               address, while "no" as an answer ("no, the pincode is …") is talk. A
                label or a sentence of talk in front of the address is dropped, and so is a sentence without
-               a digit that names no place ("I moved to my new house yesterday").
+               a digit that names no place ("I moved to my new house yesterday"). When a label ends in a colon
+               ("notun thikana:", "new address:"), everything before the label goes with it.
                Line 1 is kept only if at least one segment is address-like, and it has 6 or more letters and digits
                or is exactly one house number ("Flat 9", "C-204"; not "14", "3B" or "28/12").
 

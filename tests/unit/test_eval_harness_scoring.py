@@ -238,3 +238,23 @@ async def test_the_guard_refuses_customer_data_in_any_prompt(payload) -> None:
     await ask(guard, MESSAGE)
     await ask(guard, REASON)
     assert (guard.leaks, guard.sent) == (1, 2)
+
+
+@pytest.mark.parametrize("name", ["Morning", "Sunday", "மாலை", "Shaam", "Tomorrow"])
+async def test_the_guard_lets_a_name_that_is_a_day_or_time_word_through(name) -> None:
+    # The masker leaves such a word readable even as a name, so it reaching the model is no leak.
+    guard = Guarded(StandIn())
+    guard.protect([], [name])
+    await ask(guard, MESSAGE | {"message": f"{name} works for me"})
+    assert (guard.leaks, guard.sent) == (0, 1)
+
+
+async def test_the_guard_still_catches_the_other_word_of_such_a_name() -> None:
+    guard = Guarded(StandIn())
+    guard.protect(["9876543210"], ["Morning", "Kulkarni"])
+    with pytest.raises(ProviderError):
+        await ask(guard, MESSAGE | {"message": "this is Kulkarni, morning please"})
+    with pytest.raises(ProviderError):
+        await ask(guard, MESSAGE | {"message": "call 98765 43210 in the morning"})
+    await ask(guard, MESSAGE | {"message": "morning please"})
+    assert (guard.leaks, guard.sent) == (2, 1)

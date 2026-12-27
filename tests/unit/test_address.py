@@ -284,3 +284,47 @@ def test_a_short_place_name_is_taken_when_only_the_landmark_is_missing():
 @pytest.mark.parametrize("text", ["I shifted to a new flat last week", "I moved to my new house yesterday"])
 def test_news_of_a_move_is_not_a_line_of_the_address(text):
     assert parse_address(text, AddressDraft()).draft.line1 is None
+
+
+@pytest.mark.parametrize(
+    ("message", "line1", "landmark"),
+    [
+        (
+            "No 7, Palm Grove Layout, 2nd Main, opp Lakshmi school, pin 560076",
+            "No 7 Palm Grove Layout 2nd Main",
+            "Lakshmi school",
+        ),
+        (
+            "No 45, 3rd Cross, 6th Main, Lakeview Layout, near Raju bakery, pin 999999",
+            "No 45 3rd Cross 6th Main Lakeview Layout",
+            "Raju bakery",
+        ),
+        (
+            "Post Box No 118, Rajpur Road, near Head Post Office, 500020",
+            "Post Box No 118 Rajpur Road",
+            "Head Post Office",
+        ),
+        ("No. 12/3 Gandhi Road, 560001", "No. 12/3 Gandhi Road", None),
+        # a label ending in a colon: the talk before it goes too, and so does "thikana" (address)
+        (
+            "amar thikana bhul chilo, notun thikana: Flat 3A, Lake View Apartments, "
+            "Gariahat Road, near Hari Mandir, 700029",
+            "Flat 3A Lake View Apartments Gariahat Road",
+            "Hari Mandir",
+        ),
+        (
+            "Sorry for the trouble, new address: Flat 3A, Lake View Apartments, 700029",
+            "Flat 3A Lake View Apartments",
+            None,
+        ),
+    ],
+)
+def test_no_before_a_number_is_part_of_the_house_number(message, line1, landmark):
+    assert parsed(message)[:2] == (norm(line1), norm(landmark))
+
+
+@pytest.mark.parametrize(
+    "message", ["no, the pincode is 560076", "no 5 pm works", "No, please do not change it"]
+)
+def test_no_as_an_answer_is_not_a_line1(message):
+    assert parse_address(message, AddressDraft()).draft.line1 is None

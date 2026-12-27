@@ -17,6 +17,7 @@ from typing import Any
 from app.core.enums import ReasonReading
 from app.llm.registry import DEEPSEEK_FLASH
 from app.llm.types import ProviderError, ProviderResult
+from app.understanding.masker import DAY_WORDS
 from app.understanding.script import detect_script
 
 
@@ -127,8 +128,14 @@ class Guarded:
 
     def protect(self, values: list[str], words: list[str] = ()) -> None:
         """The customer data of the conversation now running. Short values would match by chance, and
-        ``words`` (such as names) count only as whole words."""
-        self._words = frozenset(w.casefold() for w in words if len(w) >= 4)
+        ``words`` (such as names) count only as whole words. A name word that is also a day or time word
+        ("Morning", "Sunday", "மாலை") is left out: the masker keeps those readable on purpose, so the
+        customer's own "morning" must reach the model (LLD 06 §3.4)."""
+        self._words = frozenset(
+            w.casefold()
+            for w in words
+            if len(w) >= 4 and unicodedata.normalize("NFC", w).casefold() not in DAY_WORDS
+        )
         self._secrets = tuple(s for v in values if v and len(s := _squash(v)) >= 4)
 
     async def complete_json(self, *, system: str, user: str, schema: dict, timeout_s: float):

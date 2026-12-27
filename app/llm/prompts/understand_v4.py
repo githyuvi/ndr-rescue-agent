@@ -3,8 +3,8 @@
 from app.llm.prompts.base import prompt_text
 
 
-class UnderstandV3:
-    version = "understand_v3"
+class UnderstandV4:
+    version = "understand_v4"
 
     def __init__(self) -> None:
         self.system = prompt_text(__file__)
