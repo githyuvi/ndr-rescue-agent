@@ -206,7 +206,7 @@ Demo-only accounts with fake credentials.
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
 | Phase 03: TMS client | ✅ | Tested against a fake TMS; the live sandbox was read in phase 09, writes to it are untested |
-| Phase 04: LLM gateway | ✅ | DeepSeek checked with synthetic messages; accuracy on hard messages unmeasured |
+| Phase 04: LLM gateway | ✅ | DeepSeek Flash in production, Claude Haiku 5.5 at medium effort as the fallback (T33). On 2,000 simulated chats: 97.2% strict pass, 99.0% right outcome, $0.00021 per rescued shipment (`docs/EVAL_REPORT.md`) |
 | Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
 | Phase 06: channels and outbound | ✅ | Web chat and eval providers, templates in 4 languages, send gate; wording awaits native-speaker review ([list](docs/wording-review.md)) |
 | Phase 07: conversation engine | ✅ | All five reason flows and the general flow, STOP, reminder and handover, desk actions; after a booked re-attempt only a prepaid switch stays with the agent (SD-54); the customer is told when a TMS-side RTO overrides a re-attempt (SD-53); tested with a fake TMS and a scripted model |
@@ -276,3 +276,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Opus 5.6, Sonnet 5.6 | More LLM models and 500 cases for comparing them (ACT-044) | Human chose the models and provided the keys; AI researched them, built the model modules and the cases, checked each real API once except OpenAI's; review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.6 | The fixes recommended by the eval report, including SD-66 to SD-78 (ACT-045) | Human asked for the fixes; AI built and tested them without calling a real model; review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | Comparing DeepSeek, Haiku and Sarvam, and the first fixes from it (ACT-046) | Human asked for the comparison and the fixes; AI compared the runs, and three subagents built the fixes without calling a real model; review TBD |
+| 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | The rerun of three models, the rate limiter fixed, prompt understand_v5 (ACT-047) | Human ran the models; AI compared them, fixed the limiter and the prompt without calling a model; review TBD |

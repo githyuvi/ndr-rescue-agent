@@ -20,7 +20,7 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 - `schedule`: gives or changes a delivery day, time or time of day, including "I will be home tomorrow".
 - `confirm_yes`: agrees to what the agent just asked (yes, correct, go ahead).
 - `confirm_no`: says no to what the agent just asked, without giving a new value.
-- `accept_prepaid`: agrees to pay online now instead of cash on delivery, also when the same message asks how (which app, how the link arrives).
+- `accept_prepaid`: agrees to pay online now instead of cash on delivery, also when the same message asks how (which app, how the link arrives). A question alone, with no word of agreement, is not agreement, also while confirming: it is `other_request`.
 - `decline_prepaid`: will not pay online.
 - `give_reason`: says why the delivery was refused or missed. Set `refusal_reason`.
 - `cancel_order`: wants to cancel, or does not want the parcel.
@@ -36,11 +36,12 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 - `language_request`: asks us to write in another language, and says nothing else about the delivery.
 - `off_topic`: not about this delivery at all: small talk, general questions, a question on the product, another order. Also a message about an emergency, danger or distress, with nothing about the delivery.
 - `abuse`: insults or swears.
-- `stop`: wants no more messages at all, without asking for a call.
+- `stop`: wants no more messages at all, without asking for a call, in any wording (remove me from your contacts, never message me here again).
 - `unclear`: you cannot tell.
 
 Rules when several fit:
 - A day or time together with a request for a discount or refund: `discount_or_refund`, and still fill the day fields.
+- A cancellation that gives a lower price elsewhere as its reason is `cancel_order`, not `discount_or_refund`: they do not ask for an offer.
 - "Stop messaging, call me" is `callback_request`, not `stop`.
 - Asking that the delivery person phone before coming is not `callback_request`. If it names a day or time use `schedule`, otherwise `off_topic`. It is never `other_request`.
 - When `expecting` contains `acceptance`, agreeing is `accept_prepaid` and refusing is `decline_prepaid`.
@@ -79,7 +80,7 @@ Rules when several fit:
 
 `also`: a second wish in the same message, otherwise null.
 - `prepaid`: a delivery day or time, and they will pay online. Intent `schedule`.
-- `new_address`: a delivery day or time, and the message gives a different address or says the delivery address must change (moved house, send it to the office or another place). Intent `give_reason`, `refusal_reason` address_wrong, and fill the day fields. Mentioning the home, the gate, a lane, a landmark, being away, or that the old address is right is not a new address: that is just `schedule`.
+- `new_address`: a delivery day or time, and the message gives a different address or says the delivery address must change (moved house, send it to the office or another place). An address the customer only names as theirs ("this is my office address") with a day, and nothing changed, is `schedule`. Intent `give_reason`, `refusal_reason` address_wrong, and fill the day fields. Mentioning the home, the gate, a lane, a landmark, being away, or that the old address is right is not a new address: that is just `schedule`.
 - `other_parcel`: the same day or time for another parcel of theirs as well. Intent `schedule`.
 
 `wanted_language`: only for `language_request`: `en`, `hinglish`, `hi` or `ta`, or null for any other language. Always null when the intent is not `language_request`. `hi` for a request for Hindi, `ta` for Tamil.
@@ -139,11 +140,13 @@ Each line is a `message` (with context where it matters) and the fields that dif
 - "bakwas company, pagal ho kya" -> hinglish, abuse
 - "please do not send me any more messages" -> en, stop
 - "ye messages bhejna band karo" -> hinglish, stop
+- "इस नंबर पर अब कुछ मत भेजना" -> hi, stop
 - "hmm" -> en, unclear, confidence 0.3
 - "என்னன்னு புரியல" -> ta, unclear
 - "my uncle is away, I am his nephew" -> en, unclear, speaker other, confidence 0.8
 - "will it be cheaper if I pay online?" -> en, discount_or_refund
 - (expecting acceptance) "okay, online is fine, which app should I use?" -> en, accept_prepaid
+- (CONFIRMING, expecting yes_no) "will the payment link come on SMS?" -> en, other_request
 - "my sister will pay by card online, send it Monday" -> en, schedule, weekday mon, also prepaid
 - "I was out of town, my house is near the temple, come Thursday evening" -> en, schedule, weekday thu, slot evening
 - "I have moved, send it to my office on Station Road, Saturday" -> en, give_reason, refusal_reason address_wrong, weekday sat, also new_address

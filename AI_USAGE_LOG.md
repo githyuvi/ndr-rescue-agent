@@ -1531,3 +1531,36 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - **Reviewed:** TBD
 - **Approval:** TBD
 
+## ACT-047: The rerun of three models, a fix of the rate limiter, and prompt understand_v5
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.5 (lead), Sonnet 5.5 (three subagents)
+
+### Human Request
+
+- The owner reran the three models; Sarvam failed again. Find out why, compare each model with its older run, find regressions, and estimate the cost of Haiku at medium effort. No runs by the AI
+
+### AI Execution
+
+- Subagents compared the DeepSeek and Haiku runs with the older ones, and fixed the rate limiter, which let a minute's calls go in a burst
+- Wrote prompt `understand_v5`: a question alone is not agreeing to pay online (two chats wrote a switch without a yes), an address named as theirs is not a new one, a cancellation because it is cheaper elsewhere is a cancellation, more wordings of STOP
+- Added section 9 to the eval report. No real model was called
+- After the owner's fourth run (DeepSeek on `understand_v5`, Haiku at medium effort), three subagents read the failures, and section 10 of the eval report gives the result, the causes and fixes 22 to 29
+
+### AI Decisions / Recommendations
+
+- The first limiter (a sliding window) let 60 calls go at once and then refused the rest for nearly a minute; it now spaces calls one every 60 / limit seconds, and the harness lowers `--parallel` to fit the call timeout
+- Only the prompt is changed for the write without a yes. The code still takes `accept_prepaid` while confirming as the yes
+- A word list for STOP in other words is left to the owner, because it opts customers out without a model
+
+### Human Decisions
+
+- The owner runs the models
+- DeepSeek Flash in production, Claude Haiku 5.5 at medium effort as the fallback (T33), on the AI's recommendation from the fourth run
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
+

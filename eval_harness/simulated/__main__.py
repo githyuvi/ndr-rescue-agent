@@ -84,6 +84,21 @@ def _arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _parallel_for(provider, wanted: int) -> int:
+    """Fewer chats at once for a rate-limited model, so that no queued call waits out its timeout.
+
+    The client starts one call every 60/limit seconds, so ``n`` chats each waiting on a call queue for up
+    to (n - 1) intervals. Two intervals are kept free for the call itself and for the turn's other work.
+    """
+    rpm = provider.spec.limits.requests_per_minute
+    if not rpm:
+        return wanted
+    fits = max(1, int(provider.spec.retry.call_timeout_s * rpm / 60) - 2)
+    if wanted > fits:
+        print(f"--parallel {wanted} lowered to {fits}: {provider.model} allows {rpm} calls a minute")
+    return min(wanted, fits)
+
+
 def _chosen(cases: list[Case], args: argparse.Namespace) -> list[Case]:
     if args.only:
         names = set(args.only.split(","))
@@ -222,6 +237,8 @@ def main() -> None:
     # the feed repeats its reasons; a chat that is played again must ask the model again
     provider = Budget(inner, args.max_calls, reuse=args.what == "feed")
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.what == "chats":
+        args.parallel = _parallel_for(provider, args.parallel)
     if args.what == "feed":
         result = asyncio.run(load(args, catalogue, provider, monday))
     else:

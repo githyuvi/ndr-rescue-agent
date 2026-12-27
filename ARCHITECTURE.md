@@ -519,7 +519,7 @@ Chosen by the project owner on 2026-12-24. Library choices are in the [LLD READM
 | Database, queue and timers | PostgreSQL 18 | One store for data, durable jobs, locks and notifications; no broker needed |
 | Frontend | One React 19 app (TypeScript, Vite), served by the backend | One deploy for the console and the chat |
 | Live updates | Server-Sent Events | Updates only flow from server to browser |
-| LLM | DeepSeek `deepseek-flash` (SD-49) | Low cost per call. It does not enforce a schema, so our own validation does. |
+| LLM | DeepSeek `deepseek-flash`; fallback Claude Haiku 5.5 at medium effort (T33, SD-49) | The most accurate and the cheapest of the models measured on the eval harness. It does not enforce a schema, so our own validation does. |
 | Testing | pytest, a fault-injecting fake TMS, Vitest | TMS integration is graded under failures |
 | Hosting | Railway: container services built from the repo `Dockerfile`, managed PostgreSQL (chosen by the project owner on 2026-12-26) | Public HTTPS URL, always-on processes, deploys from the CLI. Its edge keeps a request open for up to 5 minutes without data, enough for 35 s eval turns. |
 
@@ -554,6 +554,7 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | T29 | Customer channel | A provider-neutral port with declared capabilities | Call the chat code directly | Another provider can be added without touching the engine or the gate. One more layer. |
 | T30 | Model integration | One module per model, prices included (DEV-031) | One port switched by configuration | Prices, limits and errors differ by model. A price change needs a release. |
 | T31 | Reading an unfamiliar reason code | Exact match in code, then one LLM call that must pick from a fixed list | A synonym table; LLM for every NDR | The TMS accepts any text, so a table is never complete. Known codes stay free and work without the LLM. In doubt it answers "unknown", because a wrong guess would state a false cause to the customer. |
+| T33 | Production LLM (chosen by the project owner on 2026-12-27) | DeepSeek Flash, prompts `understand_v5` and `read_reason_v2`; Claude Haiku 5.5 at medium effort as the fallback, switched by `LLM_MODEL` | Claude Haiku 5.5 at low or medium effort; Sarvam 105B; Claude Sonnet; GPT-6 Luna | Measured on the same 2,000 simulated chats: 97.2% strict pass against 96.7% for Haiku medium, $0.00021 per rescued shipment against $0.00052, 677 ms a call against 1,464 ms (`docs/EVAL_REPORT.md`). Haiku medium broke no rule where DeepSeek broke two arguable ones. Sarvam, Sonnet and Luna are not measured. Costs: data retention and location are open (Q2), and DeepSeek's peak price is twice the off-peak one. |
 | T11 | Live updates | PostgreSQL notifications with ids only, then SSE | Polling; Redis; WebSockets | No new service and no PII in events. |
 | T17 | No-reply waits | Chosen per conversation | One switch per environment | Graders and pilot customers can share a deployment. |
 | T18 | Eval traffic | One web process; the grader's key stored encrypted | Key in memory only; shared counts | Restarts are expected during grading. Graders' keys are in the database and its backups. |
