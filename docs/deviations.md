@@ -412,7 +412,7 @@ Differences found between the documents and the code: `PRD → Architecture → 
 - **Actual:** as designed since phase 14 was built (2026-12-27). Before that, the code ran an ID cursor with a common prefix, a forward sweep with closure lookups, and a check of the TMS total against our open count, and write-back also set `tms_status`.
 - **Reason:** the change takes several sessions (phase 14). The documents describe the target so that each session can build from them.
 - **Alternatives:** change the documents step by step with the code.
-- **Impact:** none left in the code. The unused columns of the earlier poller stay in the database until migration `0008` (LLD 01 §1.11).
+- **Impact:** none left. Migration `0008` drops the columns of the earlier poller (LLD 01 §1.11).
 - **Files:** `app/ingestion/`, `app/tms/`, `app/writeback/executor.py`, `app/conversation/turn_service.py`, `app/db/`.
 - **Status:** Approved by the project owner with phase 14 (2026-12-27). Closed: the code follows the design.
 - **Resolved in:** phase 14.

@@ -159,7 +159,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]]
         assert await migrate(first) == []
         assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -189,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005, 0006, 0007"
+    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005, 0006, 0007, 0008"
     assert run() == "migrations: up to date"
 
 

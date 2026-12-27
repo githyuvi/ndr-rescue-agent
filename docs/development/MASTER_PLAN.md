@@ -1,6 +1,6 @@
 # Master plan: NDR Rescue Agent
 
-**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–10 approved and built on 2026-12-24; 11–12 built on 2026-12-24. Phase 13 built on 2026-12-24. Phase 14 approved and built on 2026-12-27; its clean-up migration `0008` follows after the deploy.
+**Status:** Phases 00–03 approved by the project owner and built on 2026-12-24. Phases 04–10 approved and built on 2026-12-24; 11–12 built on 2026-12-24. Phase 13 built on 2026-12-24. Phase 14 approved and built on 2026-12-27.
 **Sources:** [`PROJECT_REQUIREMENTS.md`](../../PROJECT_REQUIREMENTS.md) → [`ARCHITECTURE.md`](../../ARCHITECTURE.md) → [`docs/lld/`](../lld/README.md). Business decisions: [`STAKEHOLDERS_SIMULATION.md`](../../STAKEHOLDERS_SIMULATION.md).
 **Progress:** [`CURRENT_STATE.md`](CURRENT_STATE.md). **Differences from the design:** [`docs/deviations.md`](../deviations.md) (DEV-xx).
 
@@ -24,7 +24,7 @@ If the documents and the code disagree, no level wins automatically: follow [`CL
 | [11](phases/phase-11-frontend.md) | Frontend | React app: customer chat and ops console | 10 | M5 |
 | [12](phases/phase-12-verification.md) | System verification | Gold replay (G1), fault soak, PII canary, live sandbox run, final docs | all | G1, all |
 | [13](phases/phase-13-llm-modules.md) | Model modules and USD cost | `app/llm/`, pricing ranges, migration `0002` | 04, 10, 12 | G1, §2.1 |
-| [14](phases/phase-14-ingestion-redesign.md) | Ingestion redesign (4 steps, one session each) | One bad record never blocks a page; tail poll, backward sweep, catch-up after downtime; migrations `0006` and `0007`, later `0008` | 09, PR #25 | M2, M3 |
+| [14](phases/phase-14-ingestion-redesign.md) | Ingestion redesign (4 steps, one session each) | One bad record never blocks a page; tail poll, backward sweep, catch-up after downtime; migrations `0006` to `0008` | 09, PR #25 | M2, M3 |
 
 The eval hooks come before the console because they carry the hidden-conversation, TMS and write-back scoring, and they exercise the whole core without a browser.
 
