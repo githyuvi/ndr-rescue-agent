@@ -10,6 +10,10 @@
 #   Write   : only paths under the run dir.
 # Anything else is blocked, so the team cannot read the codebase, run git/grep, or
 # reach the repo. A payload the guard cannot parse is blocked too.
+#
+# Optional arguments: --also <bin-dir>/<script>, repeatable, allows one more script from
+# that bin dir (a path ending in .claude/skills/<skill>/bin/<script>). Used by
+# stress-test-with-fake-tms-simulation for tms.sh; without arguments nothing changes.
 exec python3 -I -c '
 import json, re, sys
 
@@ -18,6 +22,15 @@ BIN = "/.claude/skills/stress-test/bin"
 SCRIPTS = {"api.sh", "board.sh"}
 PLAIN = {"sleep", "date", "echo", "true", ":"}
 FILES = {"cat", "head", "tail", "ls", "mkdir", "wc"}
+ALSO = set()  # (bin-dir suffix, script name)
+_args = sys.argv[1:]
+while _args:
+    if _args[0] != "--also" or len(_args) < 2 or not re.fullmatch(r"/\.claude/skills/[A-Za-z0-9_-]+/bin/[A-Za-z0-9_.-]+", _args[1]):
+        print("stress-test guard: bad guard arguments", file=sys.stderr)
+        sys.exit(2)
+    _folder, _, _name = _args[1].rpartition("/")
+    ALSO.add((_folder, _name))
+    _args = _args[2:]
 
 
 def block(why):
@@ -124,6 +137,8 @@ if tool == "Bash":
         folder, _, name = prog.rpartition("/")
         if name in SCRIPTS and (not folder or ("/" + folder).endswith(BIN)) and ".." not in folder:
             continue
+        if any(name == n and ("/" + folder).endswith(f) for f, n in ALSO) and ".." not in folder:
+            continue
         if prog in PLAIN:
             continue
         if prog in FILES:
@@ -140,4 +155,4 @@ elif tool in {"Read", "Write", "Edit", "NotebookEdit"}:
         block("path \"%s\" is outside the run dir; the team may only read and write under .stress-test/runs/<run>/" % path)
 elif tool in {"Grep", "Glob", "Agent", "Task"}:
     block(tool + " is not available to the stress-test team (black-box, SD-52)")
-'
+' "$@"
