@@ -126,7 +126,7 @@ async def test_cost_and_timeline_rows_of_an_unfamiliar_reason(db):
     assert [tuple(c) for c in costs] == [("llm", Decimal("0.00027000"))]
     events = await rows(db, "SELECT type, details FROM timeline_event ORDER BY id")
     assert [e["type"] for e in events] == ["LLM_CALL", "REASON_READ"]
-    assert events[0]["details"]["prompt"] == "read_reason_v1"
+    assert events[0]["details"]["prompt"] == "read_reason_v2"
     assert events[1]["details"] == {"reading": "NOT_FIXABLE", "confidence": 0.9}
 
 

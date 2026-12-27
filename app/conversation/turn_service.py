@@ -13,13 +13,17 @@ from typing import Any, ClassVar, Literal, Protocol
 
 from app.config import Settings
 from app.conversation.decide import (
+    MIN_CONFIDENCE,
+    REOPENABLE,
     can_reopen,
     classify,
     decide,
     decide_after_write,
     decide_refused,
     left_with_ops,
+    no_reply_decision,
     not_fixable_decision,
+    reminder_decision,
     stop_decision,
 )
 from app.conversation.flows import FIRST_QUESTION, RESCUED, initial_flow, opener_key, opener_language
@@ -98,6 +102,7 @@ from app.domain.dates import RTO_REASON, validate_concrete
 from app.domain.dates import Rejected as DateRejected
 from app.domain.pincode import Serviceable, check_pincode, pincode_format
 from app.domain.reasons import known_reason
+from app.domain.remark import parcel_is_gone
 from app.jobs.queue import JobQueue
 from app.outbound.composer import ComposeContext, ReplyComposer, record_guardrail_trip
 from app.outbound.gate import OutboundGate
@@ -108,8 +113,8 @@ from app.understanding import rules as rule_types
 from app.understanding.gateway import LlmGateway
 from app.understanding.masker import KnownPII, MaskedText, Masker
 from app.understanding.rules import Rules, derive_language
-from app.understanding.schema import GatewayError, ReasonInput, Understanding, UnderstandInput
-from app.understanding.script import detect_script
+from app.understanding.schema import GatewayError, Intent, ReasonInput, Understanding, UnderstandInput
+from app.understanding.script import Script, detect_script
 from app.writeback import reads
 from app.writeback.executor import WriteBack
 
@@ -119,8 +124,9 @@ TimerKind = Literal["reminder", "handover"]
 DeskAction = Literal["reattempt", "address", "prepaid", "rto", "opt_out"]
 
 LLM_BUDGET_S = 12.0
-PINCODE_BUDGET_S = 8.0
-WRITE_BUDGET_S = 20.0
+# The TMS can ask for up to 33 s after a 429. Both allow one such wait; the turn's own deadline caps them.
+PINCODE_BUDGET_S = 35.0
+WRITE_BUDGET_S = 35.0
 
 _EXPECTING: dict[Question, tuple[str, ...]] = {
     Question.DAY: ("day", "slot"),
@@ -137,6 +143,7 @@ _LLM_FLOW = {Flow.RESCHEDULE: "reschedule", Flow.PREPAID: "prepaid", Flow.REFUSA
              Flow.CANCEL: "cancel"}  # fmt: skip
 _LLM_STATE = (State.OPENED, State.REMINDED, State.COLLECTING, State.CONFIRMING, State.CLOSED)
 _REOPENED = (State.COLLECTING, State.CONFIRMING, State.HANDED_OVER)
+_ASKING = (State.COLLECTING, State.CONFIRMING)  # a question of ours is open
 
 
 class NotAssigned(AppError):
@@ -252,14 +259,19 @@ class TurnService:
             await self._turn(lease, ctx, message, deadline, done)
             return await self._result(conversation_id, done)
 
-    async def on_timer(self, conversation_id: str, kind: TimerKind) -> TurnResult:
-        """The reminder and the handover, with the guards of LLD 04 §3.3."""
+    async def on_timer(self, conversation_id: str, kind: TimerKind, after: str | None = None) -> TurnResult:
+        """The reminder and the handover, with the guards of LLD 04 §3.3.
+
+        ``after``: the customer message that the unanswered question replied to (SD-78), or None for a
+        customer who has never written (SD-12)."""
         done = _Sent()
         async with self.leases.hold(conversation_id) as lease:
             ctx = await self._load(conversation_id)
             conv = ctx.conv
             silent = conv.last_inbound_at is None and conv.mode is Mode.AGENT
-            if kind == "reminder":
+            if after is not None:
+                await self._on_silence(lease, ctx, kind, after, done)
+            elif kind == "reminder":
                 if (
                     silent
                     and conv.state is State.OPENED
@@ -274,18 +286,32 @@ class TurnService:
                     )
                     await self._apply(lease, ctx, reminder, done=done)
             elif silent and conv.state is State.REMINDED:
-                handover = Decision(
-                    changes=ConversationChanges(
-                        state=State.HANDED_OVER,
-                        outcome=Outcome.HANDED_OVER,
-                        outcome_reason="no_reply",
-                        needs_ops=True,
-                        needs_ops_reason="no_reply",
-                    ),
-                    timeline=(TimelineSpec(TimelineType.HANDED_OVER, {"reason": "no_reply"}),),
-                )
-                await self._apply(lease, ctx, handover, done=done)
+                await self._apply(lease, ctx, no_reply_decision(), done=done)
             return await self._result(conversation_id, done)
+
+    async def _on_silence(
+        self, lease: LeaseGrant, ctx: TurnContext, kind: TimerKind, after: str, done: _Sent
+    ) -> None:
+        """SD-78: the customer replied and then left a question unanswered. One reminder, then ops."""
+        conv = ctx.conv
+        if conv.mode is not Mode.AGENT or conv.state not in _ASKING or ctx.contact.opted_out:
+            return
+        async with self._db.tx() as tx:
+            latest = await self._last_inbound(tx, conv.id)
+        if latest != after:  # they have written since
+            return
+        if kind == "handover":
+            if conv.reminder_sent_at is not None:
+                await self._apply(lease, ctx, no_reply_decision(), done=done)
+            return
+        if conv.reminder_sent_at is None:
+            reminder = reminder_decision(ctx)
+            jobs = (self._timer_job(conv, JobKind.HANDOVER, ctx, after=after),)
+            await self._apply(lease, ctx, replace(reminder, jobs=jobs), done=done)
+
+    async def _last_inbound(self, tx: Tx, conversation_id: str) -> str | None:
+        rows = await self._messages.list_for_conversation(tx, conversation_id)
+        return next((m.id for m in reversed(rows) if m.direction == "in"), None)
 
     async def on_write_settled(self, conversation_id: str, write_id: str) -> TurnResult:
         """Applies a background result. Safe to call twice and for a result already applied."""
@@ -419,7 +445,8 @@ class TurnService:
     ) -> None:
         """``reading``: what the model made of the reason code, or None for one of our own codes."""
         ndr = ctx.ndr
-        if reading is ReasonReading.NOT_FIXABLE:
+        # SD-74: a lost or damaged parcel goes to ops even when the code names a fixable reason
+        if reading is ReasonReading.NOT_FIXABLE or parcel_is_gone(ndr.courier_remark):
             decision = not_fixable_decision(ctx)
         else:
             flow, draft = initial_flow(ndr.reason_code, ndr.courier_remark, ctx.brand)
@@ -478,9 +505,7 @@ class TurnService:
         done.writes[write.id] = WriteStatusView(write.id, write.action, write.status, write.reject_code)
         return result
 
-    async def _apply_results(
-        self, lease: LeaseGrant, results: list[SettledWrite], done: _Sent
-    ) -> None:
+    async def _apply_results(self, lease: LeaseGrant, results: list[SettledWrite], done: _Sent) -> None:
         ctx = await self._load(lease.conversation_id)
         live = ctx.conv.channel != "eval"
         await self._apply(lease, ctx, decide_after_write(ctx, results, live=live), done=done)
@@ -565,6 +590,7 @@ class TurnService:
         rule = self._rules.check(text, state=rule_state, flow=conv.flow, language=conv.language)
         understanding: Understanding | None = None
         failed = False
+        holds_address = False
         address = None
         pincode = None
         llm_allowed = (
@@ -573,7 +599,7 @@ class TurnService:
             and (conv.state is not State.CLOSED or conv.outcome in RESCUED or can_reopen(ctx))
         )
         if isinstance(rule, rule_types.NeedsLLM) and llm_allowed:
-            understanding, failed = await self._understand(ctx, message, deadline)
+            understanding, failed, holds_address = await self._understand(ctx, message, deadline)
         if isinstance(rule, rule_types.AddressText):
             address = parse_address(text, ctx.draft.address)
             if (
@@ -585,7 +611,7 @@ class TurnService:
                 pincode = await self._check_pincode(
                     conv, address.pincode_candidate, self._capped(deadline, PINCODE_BUDGET_S)
                 )
-        language = derive_language(detect_script(text), understanding, text, conv.language, self._rules)
+        language = self._reply_language(ctx, text, understanding)
         return Observation(
             now=ctx.now,
             language=language,
@@ -594,16 +620,31 @@ class TurnService:
             gateway_failed=failed,
             address=address,
             pincode=pincode,
+            yes_word=self._rules.has_yes(text),
+            holds_address=holds_address,
         )
+
+    def _reply_language(self, ctx: TurnContext, text: str, understanding: Understanding | None) -> Language:
+        """SD-25, and SD-71: a language asked for stays while the customer types in Latin letters."""
+        script = detect_script(text)
+        u = understanding
+        if u is not None and u.intent is Intent.LANGUAGE_REQUEST and u.confidence >= MIN_CONFIDENCE:
+            if u.wanted_language is not None:
+                return u.wanted_language
+        if ctx.draft.asked_language is not None and script in (Script.LATIN, Script.NONE):
+            return ctx.draft.asked_language
+        return derive_language(script, u, text, ctx.conv.language, self._rules)
 
     async def _understand(
         self, ctx: TurnContext, message: MessageRow, deadline: Deadline
-    ) -> tuple[Understanding | None, bool]:
+    ) -> tuple[Understanding | None, bool, bool]:
+        """The reading, whether the gateway failed, and whether the message holds an address."""
         conv = ctx.conv
         _, known = await self._known_pii(ctx)
         async with self._db.tx() as tx:
             recent = await self._messages.recent_visible(tx, conv.id, 5)
-        masked, _ = self._masker.mask(message.text or "", known)
+        masked, hidden = self._masker.mask(message.text or "", known)
+        holds_address = "[address]" in hidden
         turns = tuple(
             (
                 "customer" if m.direction == "in" else "agent",
@@ -627,7 +668,9 @@ class TurnService:
         result = await self._gateway.understand(
             inp, conversation=self._ref(ctx), deadline=self._capped(deadline, LLM_BUDGET_S)
         )
-        return (None, True) if isinstance(result, GatewayError) else (result, False)
+        if isinstance(result, GatewayError):
+            return None, True, holds_address
+        return result, False, holds_address
 
     async def _known_pii(self, ctx: TurnContext) -> tuple[NdrRow, KnownPII]:
         async with self._db.tx() as tx:
@@ -689,7 +732,7 @@ class TurnService:
             if changes.get("state") is State.CLOSED and changes.get("outcome") is not Outcome.CLOSED_IN_TMS:
                 # SD-55: we are done with this NDR; tms_status still mirrors the TMS
                 await self._ndrs.set_handled_by_us(tx, conv.tenant_ref, conv.ndr_id)
-            elif conv.outcome is Outcome.OFF_TOPIC_CLOSED and changes.get("state") in _REOPENED:
+            elif conv.outcome in REOPENABLE and changes.get("state") in _REOPENED:
                 await self._ndrs.set_handled_by_us(tx, conv.tenant_ref, conv.ndr_id, False)
             if decision.suppress_contact:
                 await self._contacts.set_opted_out(tx, ctx.contact.id)
@@ -707,7 +750,7 @@ class TurnService:
                     source=source,
                     details=entry.details,
                 )
-            jobs = list(decision.jobs)
+            jobs = list(decision.jobs) + await self._watch_for_silence(tx, ctx, decision, changes)
             if changes.get("state") is State.STOPPING and conv.channel != "eval":
                 jobs.append(
                     NewJob(
@@ -832,7 +875,23 @@ class TurnService:
             rows = await self._messages.list_for_conversation(tx, conversation_id)
         return any(m.kind == "opener" and m.delivery in ("sent", "delivered", "read") for m in rows)
 
-    def _timer_job(self, conv: ConversationRow, kind: JobKind, ctx: TurnContext) -> NewJob:
+    async def _watch_for_silence(
+        self, tx: Tx, ctx: TurnContext, decision: Decision, changes: Mapping[str, Any]
+    ) -> list[NewJob]:
+        """SD-78: a question asked after the customer has written starts the wait again."""
+        conv = ctx.conv
+        asks = changes.get("state", conv.state) in _ASKING and decision.replies
+        if not asks or conv.mode is not Mode.AGENT or any(r.kind == "reminder" for r in decision.replies):
+            return []
+        after = await self._last_inbound(tx, conv.id)
+        if after is None:
+            return []
+        kind = JobKind.REMINDER if conv.reminder_sent_at is None else JobKind.HANDOVER
+        return [self._timer_job(conv, kind, ctx, after=after)]
+
+    def _timer_job(
+        self, conv: ConversationRow, kind: JobKind, ctx: TurnContext, *, after: str | None = None
+    ) -> NewJob:
         s = self._settings
         if conv.channel == "eval":
             delay = s.eval_no_reply_delay  # SD-12
@@ -845,7 +904,8 @@ class TurnService:
             priority=Priority.P3,
             due_at=ctx.now + delay,
             conversation_id=conv.id,
-            dedupe_key=f"{kind.value}:{conv.id}",
+            message_id=after,
+            dedupe_key=f"{kind.value}:{conv.id}" + (f":{after}" if after else ""),
             max_attempts=6,
         )
 
@@ -903,9 +963,7 @@ class TurnService:
             if w.created_at == asked_at and ctx.writes.applied(w.action)
         ]
 
-    def _settled(
-        self, write: WriteRow, result: WriteResult, source: str | None = None
-    ) -> SettledWrite:
+    def _settled(self, write: WriteRow, result: WriteResult, source: str | None = None) -> SettledWrite:
         body = reads.write_body(write, self._crypto).model_dump(mode="json")
         return SettledWrite(write.action, result, source or write.source, body)
 

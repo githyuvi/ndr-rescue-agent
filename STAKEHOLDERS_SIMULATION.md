@@ -677,7 +677,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) treat them as the customer; (b) let them book a new day only, and send an address change, a prepaid switch or a cancellation to ops; (c) always hand over to ops.
 - **Recommendation:** (b). A new delivery day does little harm, the other three are not theirs to decide.
 - **Decision (stakeholder reply):** (b), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-67: The customer has died
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -686,7 +686,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) one short, kind message, then ops, with nothing written; (b) carry on and offer the cancellation; (c) ops, with no message.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-68: A message from somebody who may be in danger
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -695,7 +695,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) one fixed, reviewed message with an emergency number, and an urgent hand-over to ops; (b) hand over to ops without such a message; (c) leave it as it is.
 - **Recommendation:** (a). A person must check the wording and the number before use.
 - **Decision (stakeholder reply):** None of the three as such. This is out of scope for the agent: it steers back to the delivery, like any other off-topic message (SD-61).
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-69: Private items in the first message
 - **Date:** 2026-12-27. **Stakeholder:** Client. **Status:** Decided.
@@ -713,7 +713,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) a day and online payment are both made, one after the other, each with its own yes; with a day and an address, the address is made and the customer is told that the day can't be chosen; (b) make the first one and say what was not done; (c) leave it as it is.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-71: A request for another language
 - **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -722,7 +722,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) if it is one of our four languages, ask the question again in it; otherwise carry on as now; (b) hand over to ops.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-72: The courier is to blame, but a new day could work
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -731,7 +731,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) straight to ops, like the other courier trouble; (b) ask the customer for a new day.
 - **Recommendation:** (b), only when the parcel is fine and the customer could have taken it.
 - **Decision (stakeholder reply):** (b), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-73: The customer says that the parcel has already come
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -740,7 +740,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) thank them, write nothing, and hand over to ops to correct the TMS; (b) close politely without telling ops; (c) ask for a new day all the same.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `eval_harness/simulated/cases/`. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-74: A clear fixable code with a remark that the parcel is lost or damaged
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -749,7 +749,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) the clear code wins; (b) lost, damaged or stolen in the remark always goes to ops.
 - **Recommendation:** (b). The agent must never book a lost parcel.
 - **Decision (stakeholder reply):** (b), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-75: "Same day for both parcels"
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
@@ -758,7 +758,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) book this parcel and say that the other one has its own chat; (b) book both; (c) hand over to ops.
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** (a), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-76: An apology after a close for abuse
 - **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Decided.
@@ -767,7 +767,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) stay silent, as now; (b) carry on when the message is about the delivery, as after an off-topic close.
 - **Recommendation:** (b).
 - **Decision (stakeholder reply):** (b), as recommended.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; chat N-GIBBERISH-073 of the simulated eval. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; chat N-GIBBERISH-073 of the simulated eval. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-77: The lead of the fake-TMS stress simulation owns the TMS side
 - **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
@@ -785,7 +785,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Options:** (a) as now: the chat stays open; (b) as SD-12: one reminder, then ops, with the waits counted from the agent's last unanswered question; (c) no reminder, straight to ops after the wait.
 - **Recommendation:** (b), with at most one reminder in a chat. The customer is one word away from a booking, and ops learns of the rest.
 - **Decision (stakeholder reply):** (b): one reminder, then ops. Not to be built now.
-- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; chat E-SHAPE-026 of the simulated eval. Not built in the agent yet (DEV-034).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; chat E-SHAPE-026 of the simulated eval. Built: `app/conversation/`, `app/understanding/`, `docs/lld/05-conversation-engine.md`.
 
 ### SD-79: Load and customer behaviour in the fake-TMS stress simulation
 - **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
@@ -795,3 +795,21 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a).
 - **Decision (stakeholder reply):** Up to 16,000 new NDRs, sent through the batch API, at 500 a minute by default so they are all in within about half an hour. 60% of customers answer the agent or ops; the other 40% may answer or ignore. One Sonnet customer agent with a persona plays many customers, and (a) a scripted crowd plays the rest. The waits before the reminder and the handover are shortened for the simulation (2026-12-27). The values 2 minutes and 3 minutes, and splitting the 40% into 20% late and 20% never, were proposed by Claude and can be changed per run.
 - **Applied in:** `.claude/skills/stress-test-with-fake-tms-simulation/` (`bin/tms_actors.py` `--create-per-min 500 --max-new 16000`, `bin/customer_crowd.py`, `bin/up.sh` `--reminder 2m --handover 3m`, `SKILL.md`), `.claude/agents/stress-customer-crowd.md`. The live waits in `.env.example` do not change.
+
+### SD-80: A message after the customer has died
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
+- **Question asked:** SD-67 sends one kind message and hands over to ops. The relative writes again. Does the agent answer?
+- **Context and evidence:** After a hand-over the agent normally resumes on a reply (SD-22c). Here it would ask for a delivery day, or take a later "cancel" and offer it, while SD-67 says that nothing is written.
+- **Options:** (a) the agent stays silent and the desk has the chat; (b) resume, as after other hand-overs.
+- **Recommendation:** (a). Built this way until decided.
+- **Decision (stakeholder reply):** TBD.
+- **Applied in:** `docs/lld/05-conversation-engine.md`, `ARCHITECTURE.md` §4.4, `app/conversation/decide.py`.
+
+### SD-81: A request for a language we don't have
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Question asked:** SD-71 says to carry on "as now" for a language that is not one of our four. Does that mean a hand-over, or the same chat in the current language?
+- **Context and evidence:** Before SD-71 was built such a message was read as a request the agent can't handle, and went to ops.
+- **Options:** (a) hand over to ops, as before; (b) ask the question again in the current language.
+- **Recommendation:** (a). A person may speak the language. Built this way until decided.
+- **Decision (stakeholder reply):** TBD.
+- **Applied in:** `docs/lld/05-conversation-engine.md`, `app/conversation/decide.py`.

@@ -35,6 +35,9 @@ class Intent(StrEnum):
     WRONG_NUMBER = "wrong_number"  # SD-62: we reached somebody else
     ASK_WHY = "ask_why"  # SD-62: "why was it not delivered?"
     OTHER_REQUEST = "other_request"  # SD-60: about this delivery, and nothing the agent can do
+    BEREAVEMENT = "bereavement"  # SD-67: the customer has died
+    ALREADY_RECEIVED = "already_received"  # SD-73: the parcel has come
+    LANGUAGE_REQUEST = "language_request"  # SD-71
     OFF_TOPIC = "off_topic"
     ABUSE = "abuse"
     STOP = "stop"
@@ -48,6 +51,14 @@ class RefusalReason(StrEnum):
     NO_CASH = "no_cash"
     CHANGED_MIND = "changed_mind"
     OTHER = "other"
+
+
+class Also(StrEnum):
+    """A second wish in the same message."""
+
+    PREPAID = "prepaid"  # SD-70: a delivery day, and to pay online
+    NEW_ADDRESS = "new_address"  # SD-70: a delivery day, and another address
+    OTHER_PARCEL = "other_parcel"  # SD-75: the same day for another parcel too
 
 
 class _Frozen(BaseModel):
@@ -87,7 +98,8 @@ class Schedule(_Frozen):
 
 
 class _Wire(_Frozen):
-    """The flat object the model returns. Every key is required, as in WIRE_SCHEMA."""
+    """The flat object the model returns. WIRE_SCHEMA requires every key; the last three have a default,
+    for a model without a schema mode that leaves one out."""
 
     language: Language
     intent: Intent
@@ -100,6 +112,9 @@ class _Wire(_Frozen):
     clock_time: str | None = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     refusal_reason: RefusalReason | None
     confidence: StrictFloat = Field(ge=0, le=1)
+    speaker: Literal["customer", "other"] = "customer"  # SD-66
+    also: Also | None = None
+    wanted_language: Language | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
@@ -128,6 +143,9 @@ class Understanding(_Frozen):
     schedule: Schedule | None = None
     refusal_reason: RefusalReason | None = None
     confidence: float = Field(ge=0, le=1)
+    by_other: bool = False  # the writer says they are not the customer
+    also: Also | None = None
+    wanted_language: Language | None = None
 
     @classmethod
     def from_wire(cls, data: Any) -> Self:
@@ -149,6 +167,9 @@ class Understanding(_Frozen):
             schedule=schedule,
             refusal_reason=wire.refusal_reason,
             confidence=wire.confidence,
+            by_other=wire.speaker == "other",
+            also=wire.also,
+            wanted_language=wire.wanted_language,
         )
 
 
@@ -203,6 +224,9 @@ def _build_wire_schema() -> dict[str, Any]:
         "clock_time": _nullable("string"),
         "refusal_reason": _nullable("string", [v.value for v in RefusalReason]),
         "confidence": {"type": "number"},
+        "speaker": {"type": "string", "enum": ["customer", "other"]},
+        "also": _nullable("string", [v.value for v in Also]),
+        "wanted_language": _nullable("string", [v.value for v in Language]),
     }
     return _object(properties)
 

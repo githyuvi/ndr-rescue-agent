@@ -22,9 +22,11 @@ Words in square brackets such as [customer name], [phone number], [address], [pi
 
 # How to decide
 
-1. If the code names a cause, read the code and the remark together. The remark can add detail. If they disagree, the code wins.
-2. If the code only says that something failed ("OTHER", "DELIVERY_FAILED"), or is gibberish or a test value, use the remark alone.
-3. If the remark is then null, empty or says nothing about the cause, answer `UNKNOWN`.
+1. A remark that the parcel is lost, damaged or stolen is `NOT_FIXABLE`, whatever the code says.
+2. If the code names a cause, read the code and the remark together. The remark can add detail. If they disagree, the code wins.
+3. If the code only says that something failed ("OTHER", "DELIVERY_FAILED"), or is gibberish or a test value, use the remark alone.
+4. If the remark is then null, empty or says nothing about the cause, answer `UNKNOWN`.
+5. `NOT_FIXABLE` is only for a cause that neither a new day nor anything else the customer does can change. A closure that ends (a holiday, a festival, repair work), the rules of a building or a housing society, or a courier who did not call, climb up or find a place to stop, is not `NOT_FIXABLE`: the customer can name a day or come to meet the courier. Answer `CUSTOMER_NOT_REACHABLE` if nobody took the parcel, otherwise `UNKNOWN`.
 
 The customer is told what you answer, so a wrong guess tells them something false. `UNKNOWN` costs only one question to the customer. When in doubt, answer `UNKNOWN`.
 
@@ -50,6 +52,9 @@ Each line is `reason_code` + `courier_remark` -> `reading`.
 - "PARCEL_DAMAGED" + "Phone switched off, no answer at door" -> NOT_FIXABLE
 - "OUT_OF_DELIVERY_AREA" + null -> NOT_FIXABLE
 - "OTHER" + "gaadi kharab ho gayi" -> NOT_FIXABLE
+- "CUSTOMER_UNAVAILABLE" + "box mila hi nahi, hub se gum ho gaya" -> NOT_FIXABLE
+- "OTHER" + "office closed for Pongal" -> CUSTOMER_NOT_REACHABLE
+- "DELIVERY_FAILED" + "gate pass needed, guard did not allow entry" -> UNKNOWN
 - "xqzt-77" + null -> UNKNOWN
 - "OTHER" + null -> UNKNOWN
 - "DELIVERY_FAILED" + "could not deliver" -> UNKNOWN

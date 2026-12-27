@@ -254,7 +254,7 @@ stateDiagram-v2
   HANDED_OVER --> CLOSED: desk marks it resolved
   CLOSED --> WRITING: prepaid switch after a booking (SD-54)
   CLOSED --> STOPPING: STOP after closing
-  CLOSED --> COLLECTING: about the delivery, after an off-topic close
+  CLOSED --> COLLECTING: about the delivery, after an off-topic or abuse close
   OPENED --> STOPPING: STOP
   STOPPING --> CLOSED: opt-out settled
   CLOSED --> [*]
@@ -286,15 +286,19 @@ The general opener may reach a stranger, because the phone number can be wrong. 
 | **Callback request** | Code, LLM as backup | Hand over to the desk. Not an opt-out (SD-34). |
 | **Wrong number** | LLM | Hand over to the desk, no write (SD-62). |
 | **Other request about this delivery** | LLM | Hand over to the desk (SD-60). |
+| **The customer has died** | LLM | One short kind message, then the desk. No write, and the agent says no more (SD-67). |
+| **The parcel has already come** | LLM | Thank them and hand over to the desk, no write (SD-73). |
+| **Somebody else writes** | LLM | They may book a new day only. Anything else goes to the desk (SD-66). |
+| **Another language asked for** | LLM | Ask the question again in it (SD-71). |
 | **Cancel, "not ordered"** | LLM, or code in the address flow | Confirm the cancellation, then RTO (SD-04). |
 | **Discount or refund ask** | LLM, or code in the address flow | Decline, then offer the allowed options. |
 | **Change after a booking** | LLM | The booking stands and the desk is told (SD-13). A prepaid switch is still made, confirmed first (SD-54). |
 | **"Why was it not delivered?"** | LLM | If the reason is unknown, say so and offer a new delivery day. Never invent a reason (SD-62). |
 | **Off-topic** | LLM | Steer back and ask the question again. The third in a row closes the chat politely, with the ops contact (SD-61). |
 
-**Writing again.** After a hand-over the agent resumes when the customer replies (SD-22). There are three exceptions (SD-63): a reason the customer can't fix and a wrong number stay with the desk, and an off-topic close is reopened only by a message about the delivery.
+**Writing again.** After a hand-over the agent resumes when the customer replies (SD-22). The exceptions: a reason the customer can't fix and a wrong number stay with the desk (SD-63), as does a chat where the customer has died (SD-67), and an off-topic or abuse close is reopened only by a message about the delivery (SD-63, SD-76).
 
-**Timers.** One reminder after the opener, then a handover to the desk; the waits are configurable (SD-12). A reply does not cancel a timer: the timer checks its condition when it fires and does nothing if it no longer holds.
+**Timers.** One reminder, then a handover to the desk; the waits are configurable (SD-12). They run from the opener, and again from each question the customer leaves unanswered after replying, with at most one reminder in a chat (SD-78). A reply does not cancel a timer: the timer checks its condition when it fires and does nothing if it no longer holds.
 
 **Takeover.** `agent` or `human` mode is separate from the state. In `human` mode customer messages are stored and shown, and every agent message is blocked at the gate. Desk messages pass the same gate and guardrail, and desk writes the same ledger (SD-24).
 

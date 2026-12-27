@@ -43,7 +43,7 @@ app/
   conversation/             turn_service.py, lease.py, types.py, decide.py, flows.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py, lexicons/
   llm/                      types.py, client.py, registry.py, completion/, usage/, errors/, retry/,
-                            prompts/ (understand_v2.md, read_reason_v1.md), limits/, pricing/
+                            prompts/ (understand_v3.md, read_reason_v2.md), limits/, pricing/
   domain/                   dates.py, address.py, pincode.py, brands.py, reasons.py, data/
   writeback/                ledger.py, keys.py, executor.py, reconcile.py, reads.py
   channels/                 port.py, registry.py, inbound.py, webchat/, eval/
@@ -144,7 +144,7 @@ Every I/O call takes a `Deadline`. Turn deadlines:
 |---|---|
 | Eval turn | `EVAL_TURN_TIME_LIMIT`, 35 s [Arch §4.5]; the lease wait is 10 s less |
 | Turn in the worker (`process_inbound`, `first_contact`, `stop_plan`) | 60 s, the same as the lease (T2), below the job runner's 75 s handler timeout |
-| Inside a turn | the LLM call at most 12 s, the pincode check 8 s, each write 20 s, all capped by the turn's deadline (05 §2) |
+| Inside a turn | the LLM call at most 12 s, the pincode check and each write 35 s, all capped by the turn's deadline (05 §2) |
 | Desk action | 20 s, with a 5 s lease wait |
 | Background write retry | 60 s (08 §3.3) |
 | TMS set-up calls (`register_webhook`, `create_test_ndr`) | 60 s |
