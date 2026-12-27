@@ -84,6 +84,46 @@ def test_other_values(text, expected):
 @pytest.mark.parametrize(
     "text,expected",
     [
+        ("watchman ka number 8100 000 494 hai", "watchman ka number [phone number] hai"),
+        ("call 91 7000 051 213", "call [phone number]"),
+        ("office landline 011 3527 5162, Monday se", "office landline [phone number], Monday se"),
+        ("ghar ka 040-2947-2647 pe shaam ko", "ghar ka [phone number] pe shaam ko"),
+        ("வேற நம்பர் ९७०० ०२० २५७", "வேற நம்பர் [phone number]"),
+    ],
+)
+def test_a_phone_in_any_grouping_and_a_landline(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("my PAN is ABCPE1234F", "my PAN is [number]"),
+        ("mera pan abcpe1234f hai", "mera pan [number] hai"),
+        ("GSTIN 27ABCPE1234F1Z5 for the invoice", "GSTIN [number] for the invoice"),
+        ("aadhaar 2345 6789 0123", "aadhaar [number]"),
+    ],
+)
+def test_tax_and_id_numbers(text, expected):
+    assert mask(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "come on 28.12.2026 after 10.30",
+        "COD 499 and 1299 ready",
+        "between 2 and 4 pm, slot 2 of 3",
+        "code ABCD1234",
+    ],
+)
+def test_dates_amounts_and_codes_are_not_taken_for_a_phone_or_pan(text):
+    assert mask(text) == text
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
         ("Asha here", "[customer name] here"),
         ("this is testwala", "this is [customer name]"),
         ("my name is Ravi Kumar", "my name is [customer name]"),

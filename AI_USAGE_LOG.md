@@ -1629,3 +1629,36 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-050: A bake-off of PII detection tools, and pattern fixes in the masker
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code, with Sonnet subagents
+- **Model:** Opus 5.5 (lead), Sonnet 5.5 (subagents)
+
+### Human Request
+
+- Find open-source PII tools that could mask Indian customer data better than our own masker, test the promising ones, and give an opinion
+- A trade-off table with the current masker as one option, including size and cost, and what Railway would need
+
+### AI Execution
+
+- Subagents built 489 invented messages (English, Hinglish, Hindi, Tamil, mixed) with 505 labelled PII spans and a scorer, all outside the repo
+- Scored the current masker, Presidio, GLiNER PII models, IndicNER and xlm-roberta NER, each alone and after our masker
+- Added patterns to `app/understanding/masker.py` for phones in any grouping, landlines, PAN and GSTIN, with unit tests: leaked spans fell from 15.0% to 11.9% with no more plain words hidden
+- Recorded T34 and Q13 in `ARCHITECTURE.md` and updated `docs/lld/06-understanding-llm.md` §3.4
+
+### AI Decisions / Recommendations
+
+- No tool alone beats our masker; a name model after it (xlm-roberta or GLiNER) cut leaks to 4.8% or 2.8% but hides more plain words and adds 0.6 to 2.2 GB of memory to each process
+- PAN and GSTIN go to `[number]`, so the prompt needs no new placeholder
+- The test set is from templates and the tools were tuned on it, so the model figures are optimistic
+
+### Human Decisions
+
+- Code-only masking (option B), for cost; no name model (T34)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
