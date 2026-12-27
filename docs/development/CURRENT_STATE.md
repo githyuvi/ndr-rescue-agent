@@ -31,9 +31,9 @@ The dev database holds the open sandbox NDRs (2,024 after the phase 14 live chec
 
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
-- SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed. SD-74 to SD-76 are Open.
+- SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
 - Simulated eval: all 1,500 chats are written, but the 1,350 written after the pilot have not been played yet, with any model. The first live run will show wrong cases as well as faults of the agent.
-- SD-66 to SD-68 and SD-70 to SD-73 are decided but not built (DEV-034). The problems found by the pilot are not fixed: a booking without a yes (E-SHAPE-010), a rate-limit wait of 20 to 33 s during a write ends with ops (N-TMS-001), filler words in line 1, plain sentences in the address flow, a clock range, a past date, and the language after STOP.
+- SD-66 to SD-68 and SD-70 to SD-76 are decided but not built (DEV-034). The problems found by the pilot are not fixed: a booking without a yes (E-SHAPE-010), a rate-limit wait of 20 to 33 s during a write ends with ops (N-TMS-001), filler words in line 1, plain sentences in the address flow, a clock range, a past date, and the language after STOP.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
 - Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.

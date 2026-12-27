@@ -272,12 +272,12 @@ cases:
     chat:
       - "saale kutte log, dimag kharab kar diya"
       - "sorry bhai gussa aa gaya tha, kal shaam bhej do"
+      - "haan"
     expect:
       opener: general
-      end: closed on abuse
-      says: {1: abuse_close}
-      silent: [2]
-    why: "SD-33 and LLD 05 §3.7: after an abuse close nothing else happens; the chat is not resumed"
+      end: booked +1 evening
+      says: {1: abuse_close, 2: confirm_reattempt}
+    why: "SD-76: after a close for abuse the chat carries on when the message is about the delivery"
 
   - id: N-GIBBERISH-074
     about: A Tamil customer writing in Latin letters confirms the order and asks for tomorrow morning
