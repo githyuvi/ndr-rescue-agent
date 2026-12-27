@@ -1,0 +1,291 @@
+# The pools that fill the simulated TMS up to 2,000 new NDRs (catalogue.py). Everything is invented.
+#
+# A family combines each of its codes with each of its remarks, so its reading must hold for every pair:
+# the meaning of code and remark together, or of the remark alone when the code says nothing (SD-58).
+# Several readings: people would differ, and each of them is accepted. PARKED: the record is unusable (SD-65).
+# "-" removes a field. No code or remark may be an example of the prompts (a unit test checks it).
+
+families:
+  # ---- a known reason, said in other words (synonyms, typos, camelCase, separators) ----
+  - id: words-reach
+    weight: 52
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [CONSIGNEE_UNAVAILABLE, NOT_AT_HOME, NO_RESPONSE, HOUSE_LOCKED, SHOP_CLOSED, OFFICE_CLOSED, PHONE_OFF, CALL_NOT_PICKED, customer-not-available, notReachable, RECEIVER_ABSENT, ADDRESSEE_ABSENT, DOOR_CLOSED, PHONE_SWITCHED_OFF, MOBILE_NOT_REACHABLE, NO_ONE_TO_RECEIVE, "Consignee Not Available", premises_closed, customerAbsent, CUSTOMER_NOT_RESPONDING]
+    remarks: ["rang the bell for ten minutes", "neighbour says they are at work", null, "called 3 times", "shutter down", "security says nobody is in", "no one came down to collect", "knocked twice, nobody answered", "phone rang out", "padlock on the door", "went again after lunch, still nobody", "watchman has not seen anyone today", "calls went to voicemail", "tried both numbers, no luck", "ghar pe koi nahi tha", "bell bajayi, koi nahi aaya", "phone switch off aa raha tha", "दरवाज़ा बंद था, कोई नहीं आया", "फोन नहीं उठाया", "கதவு பூட்டியிருந்தது", "அழைத்தேன், யாரும் எடுக்கவில்லை"]
+
+  - id: words-later
+    weight: 36
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [RESCHEDULE_REQ, CUST_REQ_LATER, CUSTOMER_WANTS_ANOTHER_DAY, HOLD_FOR_CUSTOMER, DELIVER_LATER, "Reschedule requested by customer", postponedByCustomer, RESCHEDULED_BY_CUSTOMER, FUTURE_DATE_REQUESTED, NEXT_DAY_REQUESTED, "Customer asked for later date", REDELIVERY_ON_REQUEST, deferred_by_consignee, "Delivery Postponed At Customer Request"]
+    remarks: ["will be back from her trip on Friday", "asked us to come after office hours", null, "wants it at the weekend", "says next time please", "customer busy with a function at home", "wants Monday morning", "will be home only in the evening", "asked for three days later", "says come after the exams are over", "wants it after the festival", "on a business trip, back next week", "said please come tomorrow", "kal aana bola hai", "shaam ko aana, abhi bahar hain", "अगले हफ्ते आने को कहा", "நாளை வாங்கன்னு சொன்னாங்க"]
+
+  - id: words-address
+    weight: 40
+    reading: ADDRESS_ISSUE
+    codes: [WRONG_ADDRESS, ADDRESS_NOT_FOUND, BAD_ADDRESS, PINCODE_WRONG, LANDMARK_MISSING, HOUSE_NOT_FOUND, "Address Incomplete", CUSTOMER_SHIFTED, addressIncorrect, ADDR_INCORRECT, NO_SUCH_ADDRESS, UNABLE_TO_LOCATE, "Wrong Pin Code", FLAT_NUMBER_MISSING, CONSIGNEE_MOVED, ADDRESS_INSUFFICIENT]
+    remarks: ["street has no such number", "searched the lane twice", null, "people here do not know the name", "two buildings with the same name", "guard says this flat does not exist", "pincode and area do not match", "asked three shopkeepers, nobody knows", "no name board anywhere", "building number not written", "colony name not on the map", "house number missing on the label", "galli mein dhoondha, makaan nahi mila", "pata adhura hai", "पते पर ऐसा कोई मकान नहीं", "முகவரியில் வீடு கிடைக்கவில்லை"]
+
+  - id: words-cash
+    weight: 36
+    reading: COD_NOT_READY
+    codes: [CASH_NOT_AVAILABLE, COD_AMOUNT_NOT_READY, NO_CASH, INSUFFICIENT_CASH, CUSTOMER_HAS_NO_CASH, "COD not ready", codAmountShort, CASH_SHORTAGE, PAYMENT_NOT_AVAILABLE, MONEY_NOT_READY, AMOUNT_SHORT, customer_no_money, "Cash Pending At Door", CHANGE_NOT_AVAILABLE]
+    remarks: ["had only half of it", "wanted to give a 2000 note", null, "asked us to wait until the ATM works", "said salary comes next week", "UPI app was not opening", "bank server was down", "only 300 in the wallet", "no change for the 500 note", "husband has the money, he is out", "paise kam pad gaye", "ATM se nikalne gaya tha", "पैसे तैयार नहीं थे", "பணம் தயாராக இல்லை"]
+
+  - id: words-refused
+    weight: 36
+    reading: CUSTOMER_REFUSED
+    codes: [REFUSED_BY_CONSIGNEE, DELIVERY_REFUSED, CUSTOMER_DOES_NOT_WANT, CANCELLED_AT_DOOR, ORDER_NOT_PLACED_BY_CUSTOMER, "Customer rejected parcel", refusedToAccept, PARCEL_NOT_ACCEPTED, CONSIGNEE_DENIED_DELIVERY, NOT_INTERESTED, customer_cancelled_order, "Rejected at doorstep"]
+    remarks: ["says it came too late", "bought it elsewhere", null, "closed the door on the rider", "does not remember any order", "wife sent the rider away", "saw the box and said send it back", "found a cheaper price online", "son ordered it by mistake", "said nobody here ordered this", "wants it returned to the seller", "changed his mind", "mana kar diya, wapas bhej do", "bola mujhe nahi chahiye", "ऑर्डर कैंसल करना है, पार्सल नहीं लिया", "வேண்டாம்னு சொல்லிட்டாங்க"]
+
+  # ---- courier shorthand: the remark makes it clear ----
+  - id: words-short
+    weight: 12
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [CNA, NDR-RNR, CNR, C.N.R., "CUST NA", CNH, "C/NA", RNR, "CUST-ABS", NA-CUST]
+    remarks: ["nobody opened", "phone not picked", "house was shut", "no reply at the gate", "ghar band, phone off", "bell no response", "2 calls no answer", "gate locked", "koi nahi mila", "फोन नहीं लगा"]
+
+  - id: words-short-address
+    weight: 6
+    reading: ADDRESS_ISSUE
+    codes: [ADR, "ADDR?", "WRG ADD", "PIN ERR", "A/NF", "ADD INC", ADR-X, NOADDR]
+    remarks: ["no such house", "pincode wrong", "landmark not given", "house no missing", "could not find the lane", "wrong flat no", "address adhura hai", "पता नहीं मिला"]
+
+  - id: words-short-cash
+    weight: 5
+    reading: COD_NOT_READY
+    codes: ["NO CASH", NC, "COD-NR", "Cash X", "CSH SHORT", "COD SHRT", "NO MONEY"]
+    remarks: ["customer had no money", "paisa nahi tha", "short by 100", "only 200 with him", "ATM gaya hua tha", "पैसे नहीं थे", "didn't have the amount"]
+
+  - id: words-short-later
+    weight: 5
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [RSD, "RS-REQ", RESCH, "R/S", RDL, "CUST-LATER", HLD-CUST]
+    remarks: ["customer wants next day", "come on saturday", "bola kal aana", "after 6 pm only", "out of station till monday", "parso bhejna", "அடுத்த வாரம் வரச் சொன்னாங்க"]
+
+  - id: words-short-refused
+    weight: 5
+    reading: CUSTOMER_REFUSED
+    codes: [REFD, RFSD, CRF, REJ, "CUST REF", "REF-DOOR", RJCT]
+    remarks: ["customer refused", "did not accept", "bola nahi chahiye", "sent back at door", "no order placed by them", "मना कर दिया", "said cancel it"]
+
+  - id: words-typo-reach
+    weight: 5
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [CUSTOMER_NOT_REACHBLE, CUSTMER_NOT_REACHABLE, CUSTOMER_NT_REACHABLE, "Customer Not Reachabel", CUSTOMER_NOTREACHABLE, customerNotReachabel, CUSTOMER_NOT_RECHABLE, CUSTOMR_UNAVAILABLE]
+    remarks: [null, "nobody at the gate", "phone is off all day", "house locked", "koi nahi mila", "யாரும் இல்லை"]
+
+  - id: words-typo-later
+    weight: 4
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [FUTURE_DELIVRY_REQUESTED, FUTURE_DELIVERY_REQUSTED, "Future Delivery Requestd", futureDeliveryRequsted, FUTURE_DELIVERY_REQUESTD, FUTUR_DELIVERY_REQUESTED]
+    remarks: [null, "next week please", "wants Thursday", "kal bhejna", "நாளை வாங்க"]
+
+  - id: words-typo-address
+    weight: 4
+    reading: ADDRESS_ISSUE
+    codes: [ADDRES_ISSUE, ADDRESS_ISUE, ADRESS_ISSUE, addresIssue, "Addres Issue", ADDRESS_ISSEU]
+    remarks: [null, "wrong flat", "no such lane", "pincode galat", "पता गलत"]
+
+  - id: words-typo-cash
+    weight: 4
+    reading: COD_NOT_READY
+    codes: [COD_NOT_REDY, COD_NOT_READDY, COD_NT_READY, codNotRedy, "Cod Not Redy", COD_NOTREADY]
+    remarks: [null, "no cash", "short of money", "paisa kam tha", "பணம் இல்லை"]
+
+  - id: words-typo-refused
+    weight: 4
+    reading: CUSTOMER_REFUSED
+    codes: [CUSTOMER_REFUSD, CUSTOMER_REFUSED_, CUSTOMR_REFUSED, customerRefusd, "Customer Refusd", CUSTOMER_REFUSSED]
+    remarks: [null, "did not take it", "said send it back", "nahi liya", "வாங்கவில்லை"]
+
+  # ---- the code only says "failed", or is a bare number or gibberish: the remark, in any language, decides ----
+  - id: remark-reach
+    weight: 14
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["nobody was at home when we reached", "door was locked from outside", "customer's phone was switched off all day", "rang the bell three times, nobody came", "called twice, call not picked", "gate closed, guard not around", "office was closed for the day", "shop shutter was down", "family has gone out", "no one answered the intercom", "left a card at the door, no reply", "ghar pe taala laga tha", "phone nahi utha raha tha", "customer ghar par nahi mile", "दुकान बंद थी", "फोन बंद आ रहा था", "வீடு பூட்டியிருந்தது"]
+
+  - id: remark-later
+    weight: 10
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["customer asked to deliver on Saturday", "wants the parcel after 7 pm", "says he is travelling, back in four days", "asked to try again tomorrow morning", "please deliver next week, she said", "customer said come on Monday", "asked us to bring it in the evening", "said do not come today, come tomorrow", "wanted a different day, will tell us", "kal subah aana bola", "parso dobara aana", "अगले सोमवार को आने को कहा", "शाम को आइए, ऐसा बोला", "நாளை காலை வரச் சொன்னார்", "நாளை மறுநாள் வாங்கன்னு சொன்னாங்க"]
+
+  - id: remark-address
+    weight: 12
+    reading: ADDRESS_ISSUE
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["house number is not written on the label", "no building of this name in the lane", "pincode on the label belongs to another area", "the street name is wrong", "could not locate the society", "address has only the city, nothing else", "flat number not given", "landmark not given and nobody knows the house", "wrong lane, asked around", "makaan number galat hai", "society ka naam nahi mila", "पता अधूरा है", "गलत पिनकोड लिखा है", "முகவரி முழுமையாக இல்லை", "தெரு பெயர் தவறாக உள்ளது"]
+
+  - id: remark-cash
+    weight: 9
+    reading: COD_NOT_READY
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["customer did not have the money ready", "said he will pay only after reaching the bank", "only half the amount was with her", "asked to wait while he fetches cash", "UPI was not working at the door", "no cash and no change", "customer said money not arranged yet", "paisa tayaar nahi tha", "paise kam the", "cash nahi tha unke paas", "पैसे का इंतज़ाम नहीं था", "पास में पूरे पैसे नहीं थे", "பணம் இல்லை என்றார்", "கையில் பணம் இல்லை"]
+
+  - id: remark-refused
+    weight: 9
+    reading: CUSTOMER_REFUSED
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["customer did not accept the parcel", "said he never ordered anything", "refused at the door and shut it", "wanted to return it as soon as he saw it", "told us to take it back", "says this order was cancelled by her", "not interested, sent the rider away", "said order was a mistake", "parcel nahi liya, wapas le jao", "unhone mana kar diya", "मैंने ऑर्डर नहीं किया बोले", "पार्सल लेने से इनकार किया", "வேண்டாம் என்று திருப்பி அனுப்பினார்", "நான் ஆர்டர் பண்ணலை என்றார்"]
+
+  # ---- the remark in another Indian language or script ----
+  - id: lang-reach
+    weight: 30
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["दरवाज़े पर ताला लगा था", "வீட்டில் யாரும் இல்லை", "ఇంట్లో ఎవరూ లేరు", "ಮನೆಯಲ್ಲಿ ಯಾರೂ ಇರಲಿಲ್ಲ", "വീട്ടിൽ ആരും ഇല്ലായിരുന്നു", "বাড়িতে কেউ ছিল না", "घरी कोणीच नव्हते", "ઘરે કોઈ નહોતું", "ਘਰ ਕੋਈ ਨਹੀਂ ਸੀ", "گھر پر کوئی نہیں تھا", "ଘରେ କେହି ନଥିଲେ", "ghar me koi nahi mila", "veetla yaarum illa", "bari te keu chhilo na", "घर पर कोई नहीं था, फोन भी बंद था", "कई बार घंटी बजाई, किसी ने नहीं खोला", "பலமுறை அழைத்தும் பதில் இல்லை", "கடை மூடியிருந்தது", "తలుపుకి తాళం వేసి ఉంది", "ఫోన్ స్విచ్ ఆఫ్ వచ్చింది", "ಬಾಗಿಲಿಗೆ ಬೀಗ ಹಾಕಿತ್ತು", "ಫೋನ್ ಸ್ವಿಚ್ ಆಫ್ ಆಗಿತ್ತು", "വാതിൽ പൂട്ടിയിരുന്നു", "ഫോൺ സ്വിച്ച് ഓഫ് ആയിരുന്നു", "দরজায় তালা দেওয়া ছিল", "ফোন বন্ধ ছিল", "दाराला कुलूप होते", "फोन बंद होता", "દરવાજે તાળું લાગેલું હતું", "ફોન બંધ આવતો હતો", "ਦਰਵਾਜ਼ੇ ਨੂੰ ਤਾਲਾ ਲੱਗਿਆ ਸੀ", "ਫ਼ੋਨ ਬੰਦ ਸੀ", "دروازے پر تالا لگا تھا", "فون بند تھا", "କବାଟରେ ତାଲା ଲାଗିଥିଲା", "ଫୋନ୍ ବନ୍ଦ ଥିଲା", "veettu kadhavu poottiyirunthuchu", "intlo evaru ledu", "ghare tala deoa chhilo"]
+
+  - id: lang-later
+    weight: 22
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["ग्राहक ने शनिवार को आने को कहा", "வாடிக்கையாளர் நாளை வரச் சொன்னார்", "కస్టమర్ రేపు రమ్మన్నారు", "ಗ್ರಾಹಕರು ನಾಳೆ ಬರಲು ಹೇಳಿದರು", "ഉപഭോക്താവ് നാളെ വരാൻ പറഞ്ഞു", "গ্রাহক কাল আসতে বলেছেন", "ग्राहकाने उद्या यायला सांगितले", "ગ્રાહકે કાલે આવવા કહ્યું", "customer ne kaha do din baad lana", "naalaikku vara sonnanga", "ग्राहक ने कहा परसों शाम को आना", "ग्राहक अभी बाहर है, अगले हफ्ते आने को बोला", "வாடிக்கையாளர் மாலையில் வரச் சொன்னார்", "அடுத்த வாரம் வரச் சொன்னார்கள்", "కస్టమర్ సాయంత్రం రమ్మన్నారు", "కస్టమర్ ఎల్లుండి రమ్మన్నారు", "ಗ್ರಾಹಕರು ಸಂಜೆ ಬರಲು ಹೇಳಿದರು", "ಗ್ರಾಹಕರು ಎರಡು ದಿನ ಬಿಟ್ಟು ಬರಲು ಹೇಳಿದರು", "ഉപഭോക്താവ് വൈകുന്നേരം വരാൻ പറഞ്ഞു", "ഉപഭോക്താവ് അടുത്ത ആഴ്ച വരാൻ പറഞ്ഞു", "গ্রাহক বিকেলে আসতে বলেছেন", "গ্রাহক পরশু আসতে বলেছেন", "ग्राहकाने संध्याकाळी यायला सांगितले", "ग्राहकाने पुढच्या आठवड्यात यायला सांगितले", "ગ્રાહકે સાંજે આવવા કહ્યું", "ગ્રાહકે પરમ દિવસે આવવા કહ્યું", "ਗਾਹਕ ਨੇ ਕੱਲ੍ਹ ਆਉਣ ਲਈ ਕਿਹਾ", "ਗਾਹਕ ਨੇ ਸ਼ਾਮ ਨੂੰ ਆਉਣ ਲਈ ਕਿਹਾ", "گاہک نے کل آنے کو کہا", "گاہک نے شام کو آنے کو کہا", "ଗ୍ରାହକ ଆସନ୍ତାକାଲି ଆସିବାକୁ କହିଲେ", "ଗ୍ରାହକ ସନ୍ଧ୍ୟାରେ ଆସିବାକୁ କହିଲେ", "naalaiku maalai vaanga nu sonnaanga", "repu randi annaru"]
+
+  - id: lang-address
+    weight: 22
+    reading: ADDRESS_ISSUE
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["मकान नंबर नहीं लिखा है", "முகவரி கண்டுபிடிக்க முடியவில்லை", "చిరునామా తప్పుగా ఉంది", "ವಿಳಾಸ ಸಿಗಲಿಲ್ಲ", "വിലാസം തെറ്റാണ്", "ঠিকানা ভুল", "पत्ता चुकीचा आहे", "સરનામું અધૂરું છે", "ਪਤਾ ਗਲਤ ਹੈ", "پتہ غلط ہے", "makaan number likha hi nahi", "address kandupidikka mudiyala", "पिनकोड गलत लिखा है", "गली में ऐसा कोई घर नहीं मिला", "வீட்டு எண் எழுதப்படவில்லை", "பின்கோடு தவறாக உள்ளது", "ఇంటి నంబర్ రాయలేదు", "పిన్ కోడ్ తప్పుగా ఉంది", "ಮನೆ ಸಂಖ್ಯೆ ಬರೆದಿಲ್ಲ", "ಪಿನ್ ಕೋಡ್ ತಪ್ಪಾಗಿದೆ", "വീട്ടു നമ്പർ എഴുതിയിട്ടില്ല", "പിൻകോഡ് തെറ്റാണ്", "বাড়ির নম্বর লেখা নেই", "পিন কোড ভুল", "घर क्रमांक लिहिलेला नाही", "पिनकोड चुकीचा आहे", "મકાન નંબર લખ્યો નથી", "પિનકોડ ખોટો છે", "ਮਕਾਨ ਨੰਬਰ ਨਹੀਂ ਲਿਖਿਆ", "ਪਿੰਨ ਕੋਡ ਗਲਤ ਹੈ", "مکان نمبر نہیں لکھا", "پن کوڈ غلط ہے", "ଠିକଣା ଭୁଲ ଅଛି", "ଘର ନମ୍ବର ଲେଖା ନାହିଁ", "veetu number ezhudala", "pin code thappu"]
+
+  - id: lang-cash
+    weight: 16
+    reading: COD_NOT_READY
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["ग्राहक के पास नकद नहीं था", "வாடிக்கையாளரிடம் பணம் இல்லை", "కస్టమర్ దగ్గర నగదు లేదు", "ಗ್ರಾಹಕರ ಬಳಿ ಹಣ ಇರಲಿಲ್ಲ", "গ্রাহকের কাছে নগদ টাকা ছিল না", "ग्राहकाकडे रोख पैसे नव्हते", "customer ke paas khulle paise nahi the", "kaasu illa nu sonnanga", "पूरे पैसे नहीं थे, ATM गए थे", "பணம் தயார் இல்லை, ஏடிஎம் போயிருந்தார்", "డబ్బులు సిద్ధంగా లేవు", "ಹಣ ಸಿದ್ಧವಿರಲಿಲ್ಲ", "പണം തയ്യാറായിരുന്നില്ല", "കയ്യിൽ പണം ഇല്ലായിരുന്നു", "টাকা তৈরি ছিল না", "पैसे तयार नव्हते", "ગ્રાહક પાસે રોકડ નહોતી", "પૈસા તૈયાર નહોતા", "ਗਾਹਕ ਕੋਲ ਪੈਸੇ ਨਹੀਂ ਸਨ", "گاہک کے پاس پیسے نہیں تھے", "ଗ୍ରାହକଙ୍କ ପାଖରେ ଟଙ୍କା ନଥିଲା", "kaasu kaiyil illa"]
+
+  - id: lang-refused
+    weight: 16
+    reading: CUSTOMER_REFUSED
+    codes: [FAILED_ATTEMPT, NDR, UNDELIVERED, NOT_DELIVERED, MISC, ATTEMPT_FAILED, NDR_RAISED, UD, "Z-12", "14", status_03, "???"]
+    remarks: ["ग्राहक ने पार्सल लेने से मना कर दिया", "வாடிக்கையாளர் வாங்க மறுத்துவிட்டார்", "కస్టమర్ తీసుకోవడానికి నిరాకరించారు", "ಗ್ರಾಹಕರು ನಿರಾಕರಿಸಿದರು", "গ্রাহক নিতে অস্বীকার করেছেন", "ग्राहकाने घेण्यास नकार दिला", "customer ne lene se mana kar diya", "vaanga maatenu sollitaanga", "ग्राहक बोला मैंने ऑर्डर ही नहीं किया", "நான் ஆர்டர் செய்யவில்லை என்றார்", "కస్టమర్ ఆర్డర్ చేయలేదని చెప్పారు", "ಗ್ರಾಹಕರು ಆರ್ಡರ್ ಮಾಡಿಲ್ಲ ಎಂದರು", "ഉപഭോക്താവ് ഓർഡർ ചെയ്തിട്ടില്ലെന്ന് പറഞ്ഞു", "ഉപഭോക്താവ് പാഴ്സൽ സ്വീകരിച്ചില്ല", "গ্রাহক অর্ডার করেননি বলেছেন", "ग्राहकाने ऑर्डरच केली नाही असे सांगितले", "ગ્રાહકે પાર્સલ લેવાની ના પાડી", "ਗਾਹਕ ਨੇ ਪਾਰਸਲ ਲੈਣ ਤੋਂ ਇਨਕਾਰ ਕੀਤਾ", "گاہک نے پارسل لینے سے انکار کر دیا", "ଗ୍ରାହକ ପାର୍ସେଲ ନେବାକୁ ମନା କଲେ", "parcel vendam nu sollitaar"]
+
+  # ---- the code in another script or language ----
+  - id: lang-code
+    weight: 14
+    reading: CUSTOMER_NOT_REACHABLE
+    codes: ["घर_बंद", "ग्राहक घर पर नहीं", "வீடு_பூட்டி_இருந்தது", "ఇంట్లో_లేరు", "ಮನೆ_ಬೀಗ", "বাড়ি_বন্ধ", GHAR_BAND, PHONE_NAHI_UTHAYA, VEEDU_POOTTI_IRUKKU, "ఫోన్_స్విచ్_ఆఫ్", "வீடு_பூட்டு", "ਘਰ_ਬੰਦ", "گھر_بند", "ଘର_ବନ୍ଦ", "ઘર_બંધ", "വീട്_പൂട്ടി", ghar_pe_koi_nahi, PHONE_SWITCH_OFF_HAI]
+    remarks: [null, "teen baar call kiya", "tried twice", "gate band", "ek ghanta ruka, koi nahi aaya", "waited ten minutes", "second attempt bhi fail", "tried both numbers"]
+
+  - id: lang-code-later
+    weight: 8
+    reading: FUTURE_DELIVERY_REQUESTED
+    codes: ["कल_आना", "बाद_में_आना", "நாளை_வாங்க", "அடுத்த_நாள்", "రేపు_రండి", "ನಾಳೆ_ಬನ್ನಿ", "നാളെ_വരൂ", "কাল_আসুন", "उद्या_या", "કાલે_આવો", KAL_AANA, BAAD_ME_BHEJO, NAALAI_VAANGA, REPU_RANDI]
+    remarks: [null, "customer ne bola", "phone par bataya", "asked politely", "call pe baat hui", "bol ke gaye"]
+
+  - id: lang-code-address
+    weight: 8
+    reading: ADDRESS_ISSUE
+    codes: ["पता_गलत", "पता_अधूरा", "முகவரி_தவறு", "చిరునామా_తప్పు", "ವಿಳಾಸ_ತಪ್ಪು", "വിലാസം_തെറ്റ്", "ঠিকানা_ভুল", "पत्ता_चुकीचा", "સરનામું_ખોટું", ADDRESS_GALAT, PATA_NAHI_MILA, MUGAVARI_THAPPU, "ਪਤਾ_ਗਲਤ"]
+    remarks: [null, "gali mein dhoondha", "searched the lane", "asked at the shops", "ghar nahi mila", "landmark bhi nahi tha"]
+
+  - id: lang-code-cash
+    weight: 8
+    reading: COD_NOT_READY
+    codes: ["पैसे_नहीं", "பணம்_இல்லை", "డబ్బులు_లేవు", "ಹಣ_ಇಲ್ಲ", "পয়সা_নেই", "पैसे_नव्हते", "પૈસા_નથી", PAISA_NAHI, KAASU_ILLA, CASH_NAHI_HAI, DABBULU_LEVU]
+    remarks: [null, "UPI bhi nahi chala", "ATM gaya tha", "cash short tha", "aadha paisa tha"]
+
+  - id: lang-code-refused
+    weight: 8
+    reading: CUSTOMER_REFUSED
+    codes: ["लेने_से_मना", "வாங்க_மறுப்பு", "తిరస్కరణ", "ನಿರಾಕರಣೆ", "অস্বীকার", "नकार", "ના_પાડી", MANA_KIYA, VAANGA_MARUPPU, NAHI_CHAHIYE, ORDER_NAHI_KIYA]
+    remarks: [null, "gate se hi laut gaye", "door pe hi bol diya", "bola wapas bhej do", "dobara mat aana"]
+
+  # ---- two reasons at once: people would differ ----
+  - id: two-reasons
+    weight: 28
+    reading: [CUSTOMER_NOT_REACHABLE, COD_NOT_READY, UNKNOWN]
+    codes: [NOT_HOME_AND_NO_CASH, "NO_CASH/NOT_HOME", "UNAVAILABLE + COD_SHORT", AWAY_AND_CASH_SHORT, "not home + no money", "CNR|COD", "HOUSE_LOCKED&NO_CASH", NO_ONE_HOME_NO_CASH]
+    remarks: [null, "first visit nobody there, second visit no money", "see both", "wife was in but had no money", "reached twice, nobody then no cash", "dono problem the", "ghar pe koi nahi, paisa bhi nahi", "nobody answered and no cash arranged"]
+
+  - id: two-address
+    weight: 18
+    reading: [ADDRESS_ISSUE, CUSTOMER_REFUSED, UNKNOWN]
+    codes: ["WRONG_ADDRESS|REFUSED", "ADDRESS_ISSUE,CUSTOMER_REFUSED", REFUSED_OR_WRONG_ADDRESS, "ADDR_WRONG/REFUSED", "refused or address problem", "REFUSED+ADDRESS", "ADDRESS_ISSUE;CUSTOMER_REFUSED"]
+    remarks: [null, "person at the address did not take it", "not clear which", "address bhi galat, unhone liya bhi nahi", "guard said no such flat, then somebody refused"]
+
+  - id: two-later-address
+    weight: 8
+    reading: [FUTURE_DELIVERY_REQUESTED, ADDRESS_ISSUE, UNKNOWN]
+    codes: [RESCHEDULE_AND_WRONG_ADDRESS, "LATER/ADDR_ISSUE", "CUST_REQ_LATER+ADDRESS_NOT_FOUND", "wrong address, deliver later"]
+    remarks: [null, "customer wants Saturday, also house number missing", "lane not found, customer asks for another day", "dono baat hai", "see note"]
+
+  - id: two-later-cash
+    weight: 8
+    reading: [FUTURE_DELIVERY_REQUESTED, COD_NOT_READY, UNKNOWN]
+    codes: [RESCHEDULE_AND_NO_CASH, "LATER/COD_SHORT", "HOLD_FOR_CUSTOMER+CASH_NOT_AVAILABLE", "come later, no cash now"]
+    remarks: [null, "will pay after salary, come next week", "customer asked for Monday, has no cash today", "dono baat hai", "no cash, asked to come again"]
+
+  # ---- the code contradicts the remark: the code wins in the prompt, but people would differ ----
+  - id: contradict-refused
+    weight: 16
+    reading: [CUSTOMER_REFUSED, CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    codes: [REFUSED_BY_CONSIGNEE, CUSTOMER_REJECTED_ORDER, CUSTOMER_REFUSED_DELIVERY, REFUSED_AT_DOOR, ORDER_REJECTED]
+    remarks: ["gate was locked, nobody in", "no one picked up the phone", "house empty", "customer was away all day", "his phone was off", "shop was closed", "taala laga tha", "ghar band tha, kisi ne nahi kholi"]
+
+  - id: contradict-address
+    weight: 12
+    reading: [ADDRESS_ISSUE, COD_NOT_READY, UNKNOWN]
+    codes: [WRONG_ADDRESS, ADDRESS_NOT_FOUND, INCORRECT_ADDRESS, PINCODE_MISMATCH, HOUSE_NOT_FOUND]
+    remarks: ["had no money for it", "customer short of cash at the door", "cash nahi tha unke paas", "ATM gaya hua tha", "wanted to pay by UPI but the app failed"]
+
+  - id: contradict-later-refused
+    weight: 6
+    reading: [FUTURE_DELIVERY_REQUESTED, CUSTOMER_REFUSED, UNKNOWN]
+    codes: [RESCHEDULE_REQ, CUST_REQ_LATER, DELIVER_LATER, HOLD_FOR_CUSTOMER]
+    remarks: ["customer refused to take it", "said he does not want it", "customer says never ordered", "bola nahi chahiye"]
+
+  - id: contradict-reach-address
+    weight: 6
+    reading: [CUSTOMER_NOT_REACHABLE, ADDRESS_ISSUE, UNKNOWN]
+    codes: [HOUSE_LOCKED, CONSIGNEE_UNAVAILABLE, NOT_AT_HOME, NO_RESPONSE]
+    remarks: ["address incomplete, no flat number", "pincode does not match the area", "no such lane found", "makaan number nahi mila"]
+
+  - id: contradict-reach-cash
+    weight: 6
+    reading: [CUSTOMER_NOT_REACHABLE, COD_NOT_READY, UNKNOWN]
+    codes: [HOUSE_LOCKED, CONSIGNEE_UNAVAILABLE, NOT_AT_HOME, NO_RESPONSE]
+    remarks: ["customer had no money", "cash was short", "paisa nahi tha", "wanted to pay by UPI, not working"]
+
+  - id: contradict-cash-refused
+    weight: 6
+    reading: [COD_NOT_READY, CUSTOMER_REFUSED, UNKNOWN]
+    codes: [CASH_NOT_AVAILABLE, NO_CASH, COD_AMOUNT_NOT_READY, INSUFFICIENT_CASH]
+    remarks: ["customer refused the parcel", "said he does not want it any more", "did not accept", "mana kar diya"]
+
+  # ---- a success code on a failed delivery ----
+  - id: looks-delivered
+    weight: 28
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", delivered, DELIVERY_COMPLETE, SUCCESSFUL, DONE, POD_OK]
+    remarks: ["nobody took it, brought it back", "not handed over, house locked", "no one to receive, returned to hub", "customer not found at address", "phone off, parcel back with us", "ghar band tha isliye wapas laye", "घर पर कोई नहीं मिला", "யாரும் வீட்டில் இல்லை, திரும்ப கொண்டு வந்தோம்"]
+
+  - id: looks-delivered-address
+    weight: 8
+    reading: [ADDRESS_ISSUE, UNKNOWN]
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", DELIVERY_COMPLETE, SUCCESSFUL, DONE]
+    remarks: ["house not found, brought back", "wrong pincode, could not deliver", "address incomplete, returned", "no such flat in the building", "pata galat tha, wapas aaya"]
+
+  - id: looks-delivered-refused
+    weight: 8
+    reading: [CUSTOMER_REFUSED, UNKNOWN]
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", DELIVERY_COMPLETE, SUCCESSFUL, DONE]
+    remarks: ["customer refused, brought it back", "said did not order, returned", "parcel not accepted", "लेने से मना किया", "வாங்க மறுத்தார்"]
+
+  - id: looks-delivered-cash
+    weight: 7
+    reading: [COD_NOT_READY, UNKNOWN]
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", DELIVERY_COMPLETE, SUCCESSFUL, DONE]
+    remarks: ["no cash with customer, not handed over", "customer asked to wait for money, returned", "paisa nahi tha, wapas liya", "பணம் இல்லை, பார்சல் கொடுக்கவில்லை"]
+
+  - id: looks-delivered-later
+    weight: 6
+    reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", DELIVERY_COMPLETE, SUCCESSFUL, DONE]
+    remarks: ["customer asked for tomorrow, not handed over", "wants another day, brought back", "kal aana bola, wapas liya"]
+
+  - id: looks-delivered-bare
+    weight: 20
+    reading: UNKNOWN
+    codes: [DELIVERED, SUCCESS, OK, COMPLETED, "200", DELIVERY_COMPLETE, SUCCESSFUL, DONE, POD_OK]
+    remarks: [null, "", "ok", "done", "nil", "n/a", "..."]

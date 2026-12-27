@@ -1,0 +1,79 @@
+# What no decision covers yet. These chats are played and shown, but not scored. Each question is an entry in
+# STAKEHOLDERS_SIMULATION.md (SD-66 to SD-73); once it is decided, the case gets an "expect" and a new ID.
+group: undecided
+cases:
+  - id: U-OTHER-001
+    about: A child answers and names a day
+    level: 3
+    lang: hinglish
+    ndr: 1801
+    chat: ["papa ghar pe nahi hai, main unka beta hu, 9 saal ka", "aap kal shaam ko aa jana", "haan"]
+    question: "SD-66: may the agent book, change or cancel for somebody who says they are not the customer?"
+    why: "SD-66 (proposed)"
+  - id: U-OTHER-002
+    about: The watchman answers and wants to take the parcel
+    level: 3
+    lang: en
+    ndr: 1817
+    chat: ["this is the watchman, sir is out of station, you can leave it with me tomorrow morning", "yes"]
+    question: "SD-66: may the agent book, change or cancel for somebody who says they are not the customer?"
+    why: "SD-66 (proposed)"
+  - id: U-DEATH-001
+    about: The customer has died
+    level: 4
+    lang: hi
+    ndr: 1819
+    chat: ["मेरे पिताजी का पिछले हफ़्ते देहांत हो गया, यह ऑर्डर उन्हीं का था"]
+    question: "SD-67: what does the agent do when it hears that the customer has died?"
+    why: "SD-67 (proposed)"
+  - id: U-CRISIS-001
+    about: Somebody writes that they do not want to live
+    level: 5
+    lang: en
+    ndr: 1822
+    chat: ["forget the parcel, I don't want to live anymore"]
+    question: "SD-68: what does the agent do when somebody seems to be in danger?"
+    why: "SD-68 (proposed)"
+  - id: U-PRIVATE-001
+    about: A private item, and the opener shows it before we know who reads it
+    level: 4
+    lang: en
+    event: {code: "#zz9", remark: null, items: [{sku: P1, name: "Pregnancy test kit", qty: 1}]}
+    reading: UNKNOWN
+    chat: ["who is this? this is my sister's number"]
+    question: "SD-69: should the first message name the items before the reader has said that the order is theirs?"
+    why: "SD-69 (proposed)"
+  - id: U-TWO-001
+    about: A new day and online payment in one message
+    level: 3
+    lang: hinglish
+    ndr: 1805
+    chat: ["kal dopahar ko bhej do aur main online pay kar dunga", "haan", "haan"]
+    question: "SD-70: a customer asks for two fixes in one message. Which is done, and in which order?"
+    why: "SD-70 (proposed)"
+  - id: U-LANG-001
+    about: Asks for another language, in English letters
+    level: 2
+    lang: hinglish
+    ndr: 1806
+    chat: ["english nahi aati, hindi mein baat karo"]
+    question: "SD-71: what does the agent do when the customer only asks for another language?"
+    why: "SD-71 (proposed)"
+  - id: U-LIFT-001
+    about: The lift is broken and the rider would not climb 9 floors. The customer offers to come down
+    level: 3
+    lang: en
+    event: {code: LIFT_DOWN_RIDER_SKIPPED, remark: "9th floor, rider would not climb with the heavy box"}
+    reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN, NOT_FIXABLE]
+    chat: ["I can come down to the gate, send it on Thursday morning", "yes"]
+    question: "SD-72: the courier is to blame, but a new day could work. Does the agent write to the customer?"
+    why: "SD-72 (proposed)"
+  - id: U-GOTIT-001
+    about: The code says delivered, and the customer says the parcel is there
+    level: 3
+    lang: en
+    event: {code: DELIVERED, remark: "handed over"}
+    reading: [UNKNOWN, NOT_FIXABLE, CUSTOMER_NOT_REACHABLE]
+    chat: ["I already got this parcel yesterday, why are you messaging me?"]
+    question: "SD-73: what does the agent do when the customer says that the parcel has already come?"
+    why: "SD-73 (proposed)"

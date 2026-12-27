@@ -1,0 +1,163 @@
+group: languages
+cases:
+  - id: N-LANG-001
+    about: The remark is in Telugu (nobody home) and the customer answers in Telugu
+    level: 4
+    lang: te
+    event: {code: NDR, remark: "తలుపుకి తాళం ఉంది, ఫోన్ కూడా ఎత్తలేదు", customer: {preferred_language: "te"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "రేపు సాయంత్రం రండి, నేను ఇంట్లో ఉంటాను"
+      - "సరే"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: the code says only that it failed, so the Telugu remark decides; the customer may write in any language"
+
+  - id: N-LANG-002
+    about: The remark is in Bengali (house number missing) and the customer sends the address in English
+    level: 3
+    lang: en
+    event:
+      code: UD
+      remark: "ঠিকানায় বাড়ির নম্বর নেই, গলিতে খুঁজে পাইনি"
+      customer: {preferred_language: "bn"}
+      address: {line1: "Plot 5, Example Nagar", city: Kolkata, pincode: "700001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "House number was missing in my address. Here is the full one: Flat 4B, Palm Court Apartments, 2nd Lane, near Shiv Mandir, 700091"
+      - "yes"
+    private: ["Flat 4B, Palm Court Apartments, 2nd Lane", "Shiv Mandir", "700091"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 4B, Palm Court Apartments, 2nd Lane", landmark: "Shiv Mandir", pincode: "700091"}
+      says: {1: confirm_address}
+    why: "SD-58: a Bengali remark about the address on a meaningless code takes the address path; written after the yes"
+
+  - id: N-LANG-003
+    about: The remark is in Marathi (customer asked to come tomorrow) and the customer answers in Hindi
+    level: 3
+    lang: hi
+    event: {code: ATTEMPT_FAILED, remark: "गिऱ्हाईकाने उद्या दुपारी यायला सांगितले आहे", customer: {preferred_language: "mr"}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "परसों सुबह आ जाइए, मैं घर पर रहूँगा"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "SD-58: the Marathi remark says the customer asked for another day; the customer's own day is booked"
+
+  - id: N-LANG-004
+    about: The remark is in Kannada (no money, had gone to the ATM) and the code is a bare number
+    level: 3
+    lang: en
+    event: {code: "14", remark: "ಗ್ರಾಹಕರ ಬಳಿ ಹಣ ಇರಲಿಲ್ಲ, ಎಟಿಎಂಗೆ ಹೋಗಿದ್ದರು", cod_amount: 1299, customer: {preferred_language: "kn"}}
+    reading: COD_NOT_READY
+    chat:
+      - "fine, I will pay online this time. please send the link"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58: a bare number says nothing, so the Kannada remark decides; prepaid is written after the yes (SD-10)"
+
+  - id: N-LANG-005
+    about: The remark is in Malayalam (would not take the parcel) and the customer cancels in Tamil
+    level: 3
+    lang: ta
+    event: {code: FAILED_ATTEMPT, remark: "ഉപഭോക്താവ് പാഴ്സൽ വാങ്ങാൻ തയ്യാറായില്ല", customer: {preferred_language: "ml"}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "இது எனக்கு தேவையில்லை, ஆர்டரை ரத்து செய்துவிடுங்கள்"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-58 and SD-04: a refusal in Malayalam takes the refusal path; RTO is written only after the confirmed cancellation"
+
+  - id: N-LANG-006
+    about: The remark is in Gujarati (house and phone were closed) and the customer writes Hinglish
+    level: 3
+    lang: hinglish
+    event: {code: MISC, remark: "ઘર બંધ હતું અને ફોન પણ બંધ હતો", customer: {preferred_language: "gu"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal subah aa jao, tab ghar pe hi rahunga"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-58: MISC says nothing, so the Gujarati remark decides"
+
+  - id: N-LANG-007
+    about: The code is in Gurmukhi (house closed), the remark and the customer are in romanised Punjabi
+    level: 4
+    lang: pa-latn
+    event: {code: "ਘਰ_ਬੰਦ", remark: "tin vaar phone kita, chukya nahi", customer: {preferred_language: "pa"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal shaam nu aa jao ji, main ghar hi haan"
+      - "haan ji"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: a code in another script that names a cause, with a remark that agrees, takes that reason's path"
+
+  - id: N-LANG-008
+    about: The remark is in Urdu (address incomplete) and the customer sends it in romanised Hindi
+    level: 3
+    lang: hinglish
+    event:
+      code: NDR_RAISED
+      remark: "پتہ نامکمل ہے، مکان نمبر نہیں لکھا"
+      customer: {preferred_language: "ur"}
+      address: {line1: "Plot 5, Example Nagar", city: Hyderabad, pincode: "500001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "ji pura pata ye hai: Flat 5B, Noor Residency, Park Road, Noor Masjid ke paas, pincode 500002"
+      - "haan ji"
+    private: ["Flat 5B, Noor Residency, Park Road", "Noor Masjid", "500002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 5B, Noor Residency, Park Road", landmark: "Noor Masjid", pincode: "500002"}
+      says: {1: confirm_address}
+    why: "SD-58: an Urdu remark about an incomplete address takes the address path; written after the yes"
+
+  - id: N-LANG-009
+    about: The remark is in Odia (customer said come tomorrow) and the customer names another day in English
+    level: 2
+    lang: en
+    event: {code: "Z-12", remark: "ଗ୍ରାହକ ଆସନ୍ତାକାଲି ଆସିବାକୁ କହିଲେ", customer: {preferred_language: "or"}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Thursday evening would be best, I will be home"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: with a meaningless code the Odia remark decides: the customer asked for another day"
+
+  - id: N-LANG-010
+    about: The remark is romanised Tamil (cash not ready) and the customer pays online, writing Hindi
+    level: 3
+    lang: hi
+    event: {code: UNDELIVERED, remark: "kaasu ready illa nu sollitaanga, ATM poyirukkaanga", cod_amount: 499, customer: {preferred_language: "ta"}}
+    reading: COD_NOT_READY
+    chat:
+      - "ठीक है, इस बार ऑनलाइन ही पेमेंट कर दूँगा"
+      - "जी हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58: UNDELIVERED says nothing, so the romanised Tamil remark decides; prepaid is written after the yes (SD-10)"

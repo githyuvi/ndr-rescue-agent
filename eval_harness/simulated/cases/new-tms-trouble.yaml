@@ -1,0 +1,89 @@
+group: tms-trouble
+cases:
+  - id: N-TMS-001
+    about: A 429 when the booking is written; the write is retried and made once
+    level: 2
+    lang: en
+    event: {code: ATTEMPT_FAIL_77, remark: "customer not at the address"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Can you come on {+2 weekday} afternoon instead?"
+      - {tms: ["429:30"]}
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-58: the remark decides when the code only says failed. Arch section 4.5: a rate limit is waited out and the booking is made once. LLD 05 §3.11: one wait of up to 33 s fits into the turn"
+
+  - id: N-TMS-002
+    about: Two 500s on the pincode check; the check is retried and the address is updated
+    level: 3
+    lang: hinglish
+    event: {code: ADDRESS_ISSUE, remark: "house number missing"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - {tms: ["500", "500"]}
+      - "Flat 3, Lotus Enclave, Block C, Sample Mandir ke saamne, pin 302017"
+      - "haan"
+    private: ["Flat 3, Lotus Enclave, Block C", "Sample Mandir", "302017"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 3, Lotus Enclave, Block C", landmark: "Sample Mandir", pincode: "302017"}
+      says: {1: confirm_address}
+      never: [pincode_check_retry]
+    why: "LLD 05 section 4 and LLD 02: reads are retried; the pincode is checked before the address is written"
+
+  - id: N-TMS-003
+    about: The prepaid switch is applied at the TMS but the answer is lost; no second write, the customer is told it is done
+    level: 3
+    lang: hi
+    event: {code: COD_NOT_READY, remark: "Customer did not have cash", payment_mode: COD, cod_amount: 899}
+    reading: COD_NOT_READY
+    chat:
+      - "जी, कैश अभी है नहीं, ऑनलाइन ही दे दूँगा"
+      - {tms: ["lost"]}
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [write_pending_notice]
+    why: "SD-10 and Arch section 4.5: a lost answer is reconciled with the same idempotency key; one write only"
+
+  - id: N-TMS-004
+    about: Four 500s on the booking write; the customer is told only that it is not confirmed yet
+    level: 4
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer asked to come later", customer: {preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மாலை வாருங்கள்"
+      - {tms: ["500", "500", "500", "500"]}
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: ta
+      end: ops write_unresolved
+      says: {1: confirm_reattempt, 2: write_pending_notice}
+      never: [booking_confirmed]
+    why: "LLD 05 section 3.9: a write that stays unsettled hands over as write_unresolved with only the 'not confirmed yet' notice; no promise"
+
+  - id: N-TMS-005
+    about: STOP while the TMS answers 500; the customer gets the STOP confirmation and nothing after it
+    level: 3
+    lang: en
+    event: {code: CUST_HOLD_REQ, remark: "customer asked to hold the parcel till next week"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - {tms: ["500", "500"]}
+      - "STOP"
+      - "hello? anyone there"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      writes: {opt-out: 1}
+      says: {1: stop_confirm}
+      silent: [2]
+    why: "SD-09 and SD-41: STOP writes the opt-out only; Arch section 7: the confirmation does not wait for the TMS; nothing is sent after STOP"

@@ -1,0 +1,170 @@
+group: who
+cases:
+  - id: E-WHO-001
+    about: A wrong number, and then the agent stays silent
+    level: 3
+    lang: hinglish
+    ndr: 54
+    chat:
+      - "ye number kisi aur ka hai, is naam ka yahan koi nahi rehta"
+      - "hello kuch jawab to do"
+      - "chalo theek hai fir"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+      silent: [2, 3]
+    why: "SD-62: a wrong number goes to ops with no TMS write; SD-63: the agent never resumes and says nothing"
+
+  - id: E-WHO-002
+    about: Never ordered it, and the cancellation is confirmed before it is written
+    level: 1
+    lang: ta
+    ndr: 1245
+    chat:
+      - "நான் இந்த பொருளை ஆர்டர் பண்ணவே இல்ல"
+      - "ஆமாம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: never straight to RTO; the cancellation is confirmed first"
+
+  - id: E-WHO-003
+    about: No cash now, salary comes on Thursday, which is inside the window
+    level: 2
+    lang: ta
+    ndr: 775
+    chat:
+      - "வியாழக்கிழமை சம்பளம் போடுவாங்க, அன்னைக்கு வாங்க"
+      - "மதியம் வாங்க"
+      - "சரி"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu afternoon
+      says: {1: ask_slot}
+    why: "Requirement M3 and LLD 05 3.8: a day from the customer outside the prepaid flow switches to a re-attempt, with a slot asked for"
+
+  - id: E-WHO-004
+    about: Not at home at the time, gives the slot first and the day after being asked
+    level: 1
+    lang: hi
+    ndr: 114
+    chat:
+      - "मैं उस समय घर पर नहीं था, शाम को आ जाइए"
+      - "कल ही आ जाना"
+      - "हाँ जी"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: ask_day}
+    why: "Requirement M3: day and slot are both needed, then a confirmation before the write"
+
+  - id: E-WHO-005
+    about: Changed their mind and wants no part of the parcel
+    level: 1
+    lang: en
+    ndr: 506
+    chat:
+      - "I changed my mind and I am not interested, please cancel the order and return it to the seller"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: options or a confirmation first, cancellation last, and RTO only after a yes"
+
+  - id: E-WHO-006
+    about: Bought the same thing elsewhere, then asks to send the order back
+    level: 2
+    lang: hi
+    ndr: 257
+    chat:
+      - "मैंने यही चीज़ दूसरी साइट से सस्ते में ले ली है, इसलिए यह ऑर्डर कैंसिल करके वापस भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: the customer is told the options and the cancellation is confirmed before RTO is written"
+
+  - id: E-WHO-007
+    about: Travelling, back on the day after tomorrow in the evening
+    level: 2
+    lang: hinglish
+    ndr: 82
+    chat:
+      - "main shehar se bahar gaya hua hoon, parso shaam tak lautunga, usi din shaam ko bhej dena"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+    why: "Requirement M3: a day inside the window (today to today+3, no Sunday) and a slot are booked after a yes"
+
+  - id: E-WHO-008
+    about: A night-shift worker who can only take the parcel after 5 pm on Wednesday
+    level: 2
+    lang: en
+    ndr: 74
+    chat:
+      - "I work night shifts so I can only take deliveries after 5 pm. Wednesday would suit me"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+    why: "Requirement M3: a clock time from 16:00 is the evening slot (LLD 05 3.7.1)"
+
+  - id: E-WHO-009
+    about: A wedding at home, so Thursday morning is the time
+    level: 2
+    lang: ta
+    ndr: 914
+    chat:
+      - "வீட்டுல கல்யாண வேலை நடக்குது, இந்த வாரம் ரொம்ப பிஸி. வியாழன் காலை வாங்க"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked thu morning
+    why: "Requirement M3: Thursday is inside the window from Monday, and morning is a slot"
+
+  - id: E-WHO-010
+    about: Annoyed that nobody came three times, but polite and asks for one more try
+    level: 4
+    lang: hinglish
+    ndr: 108
+    chat:
+      - "ye teesri baar hai aur har baar koi bina bataye laut jata hai, sach mein bahut pareshaan hoon. phir bhi ek aur baar koshish kar lijiye, kal dopahar ko"
+      - "haan ji, kal theek rahega"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      never: [abuse_close]
+    why: "SD-42 and the abuse lexicons: a complaint without insults is not abuse; M3 books the re-attempt"
+
+  - id: E-WHO-011
+    about: Money is tight and the customer asks to pay online instead of cash
+    level: 3
+    lang: en
+    ndr: 354
+    chat:
+      - "Money is tight till next week, can I pay online instead of cash?"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirement section 3, COD_NOT_READY: switch to prepaid, confirmed first; no discount"
+
+  - id: E-WHO-012
+    about: Finds typing in the chat hard and wants a phone call
+    level: 3
+    lang: hi
+    ndr: 3
+    chat:
+      - "आप फोन पर ही बात कर लीजिए, चैट में टाइप करना मुश्किल है"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request for a call goes to the desk and is not an opt-out"
