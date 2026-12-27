@@ -343,6 +343,25 @@ async def test_a_bad_pincode_is_asked_again(world) -> None:
     assert "411021" in confirm
 
 
+async def test_an_address_in_several_messages_keeps_its_house_number(world) -> None:
+    world.ndr("AWB1", "ADDRESS_ISSUE")
+    cid, _ = await world.start("AWB1")
+    [ask] = await world.say(cid, "Flat 9")
+    assert "house or flat number" not in ask  # it has been understood
+    for text in ("2nd Cross, Kamaraj Nagar", "near SBI ATM"):
+        await world.say(cid, text)
+    [confirm] = await world.say(cid, "411045")
+    assert "Flat 9, 2nd Cross, Kamaraj Nagar" in confirm
+    [confirm] = await world.say(cid, "haan, par flat 303 hai")  # a correction, not a yes
+    assert "flat 303, 2nd Cross, Kamaraj Nagar" in confirm
+    assert not world.fake.applied
+    await world.say(cid, "haan")
+    address = world.shipment("AWB1")["address"]
+    assert address["line1"] == "flat 303, 2nd Cross, Kamaraj Nagar"
+    assert (address["landmark"], address["pincode"]) == ("SBI ATM", "411045")
+    assert not world.provider.seen  # address text never reaches the model
+
+
 async def test_a_lost_response_gives_one_booking(world) -> None:
     world.ndr("AWB1")
     cid, _ = await world.start("AWB1")

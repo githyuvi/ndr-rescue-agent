@@ -84,6 +84,7 @@ def _load_yaml(name: str) -> dict[str, list[str]]:
 
 _MARKERS = _load_yaml("landmark_markers.yaml")
 _WORDS = _load_yaml("address_keywords.yaml")
+_HOUSE_UNITS = {word: kind for kind, words in _load_yaml("house_units.yaml").items() for word in words}
 KNOWN_CITIES = frozenset(
     _nfc(line.strip())
     for line in (_DATA / "known_cities.txt").read_text(encoding="utf-8").splitlines()
@@ -341,6 +342,29 @@ def _line_segment(text: str, start: int, end: int) -> tuple[int, int, bool] | No
     return a, b, address_like
 
 
+# "Flat 9", "House no 14", "Sector 21", "Block B": a number with the word that says what it counts. Not
+# "2nd Cross", which is a name. Customers write this text, so no repeat may stand inside another without a
+# separator between them: a long message would take for ever.
+_NUMBERED = re.compile(
+    rf"(?P<word>{_alternation([*_WORDS['keywords'], *_WORDS['before_a_number'], *_HOUSE_UNITS])}){_END}"
+    rf"[ .]{{0,3}}(?:(?:no|number|नंबर|எண்){_END}[ .]{{0,3}})?[:#\-]?[ ]{{0,3}}(?!\d+(?:st|nd|rd|th){_END})"
+    rf"(?:(?:[a-z]{{1,2}}[/\-]?)?\d[a-z0-9]{{0,7}}(?:[/\-][a-z0-9]{{1,4}})*|[a-z]){_END}",
+    re.IGNORECASE,
+)
+_LETTER_NUMBER = re.compile(r"[a-z]{1,2}[/\-]\d{1,4}", re.IGNORECASE)  # "C-204", but not "28/12"
+
+
+def _is_house_number(body: str) -> bool:
+    """The whole text is one house number: "Flat 9", "C-204". Not a bare number, which can mean anything."""
+    match = _NUMBERED.fullmatch(body)
+    return bool(match and _unit_of(match) in _HOUSE_UNITS.values()) or bool(_LETTER_NUMBER.fullmatch(body))
+
+
+def _unit_of(match: re.Match[str]) -> str:
+    word = " ".join(match["word"].casefold().split())
+    return _HOUSE_UNITS.get(word, word)
+
+
 def _find_line1(text: str) -> list[Span]:
     """The segments that make up line 1, or nothing if none of them reads like an address."""
     text = _PHONE.sub(lambda m: "\n" * len(m[0]), text)
@@ -348,6 +372,8 @@ def _find_line1(text: str) -> list[Span]:
     if not any(address_like for _, _, address_like in kept):
         return []
     body = "".join(text[a:b] for a, b, _ in kept)
+    if len(kept) == 1 and _is_house_number(body):
+        return [Span(kept[0][0], kept[0][1], "line1")]
     if sum(c.isalnum() or unicodedata.category(c).startswith("M") for c in body) < 6:
         return []
     return [Span(a, b, "line1") for a, b, _ in kept]
@@ -379,6 +405,52 @@ def _value(text: str, start: int, end: int) -> str:
     return " ".join(text[start:end].split()).strip(" ,;:-–.।")
 
 
+MAX_LINE1 = 300
+
+
+@dataclass(frozen=True)
+class _Part:
+    text: str
+    unit: str | None = None  # what its number counts: "flat", "sector"; "" for "C-204"; None without one
+
+    @property
+    def is_house(self) -> bool:
+        return self.unit == "" or self.unit in _HOUSE_UNITS.values()
+
+
+def _line_parts(line: str) -> list[_Part]:
+    """Line 1 split at commas and after each number that has its own word."""
+    parts: list[_Part] = []
+    for piece in line.split(","):
+        rest = piece.strip()
+        while rest:
+            head, unit = rest, None
+            if match := _NUMBERED.match(rest):
+                head, unit = match[0], _unit_of(match)
+            elif _HOUSE_SHAPE.fullmatch(word := rest.split()[0]) and any(c.isdigit() for c in word):
+                head, unit = word, ""
+            parts.append(_Part(head, unit))
+            rest = rest[len(head) :].strip(" -–.")
+    return parts
+
+
+def _merge_line1(previous: str | None, added: str) -> str:
+    """Line 1 when it comes in several messages. Nothing the customer sent is dropped, except a number
+    they correct and an old address that a whole new one replaces."""
+    if not previous:
+        return added
+    old, new = _line_parts(previous), _line_parts(added)
+    if all(any(p.is_house for p in parts) and any(not p.is_house for p in parts) for parts in (old, new)):
+        return added  # a house number and a street or area: a whole address again
+    texts = {p.text.casefold() for p in new}
+    units = {p.unit for p in new if p.unit is not None}
+    kept = [p for p in old if p.text.casefold() not in texts and p.unit not in units]
+    houses = [p.text for parts in (new, kept) for p in parts if p.is_house]
+    areas = [p.text for parts in (kept, new) for p in parts if not p.is_house]
+    merged = ", ".join([*houses, *areas])
+    return merged if len(merged) <= MAX_LINE1 else added
+
+
 def parse_address(
     raw: str, previous: AddressDraft, *, known_cities: frozenset[str] = KNOWN_CITIES
 ) -> AddressParse:
@@ -400,7 +472,7 @@ def parse_address(
             supplied["city"] = _value(text, span.start, span.end)
     lines = [_value(text, s.start, s.end) for s in spans if s.kind == "line1"]
     if lines:
-        supplied["line1"] = ", ".join(line for line in lines if line)
+        supplied["line1"] = _merge_line1(previous.line1, ", ".join(line for line in lines if line))
 
     changes: dict[str, str | None] = dict(supplied)
     if "pincode" in supplied:
