@@ -99,7 +99,6 @@ class ShipmentRow(_Row):
 class NewNdr(_Row):
     tenant_ref: str
     ndr_id: str
-    ndr_seq: int
     awb: str
     brand: str
     reason_code: str
@@ -316,21 +315,24 @@ class JobRow(_Row):
 
 
 class PollStateRow(_Row):
+    """Everything the poller needs to go on after a restart (LLD 01 §1.11)."""
+
     tenant_ref: str
-    id_prefix: str | None = None
-    cursor_seq: int | None = None
-    cursor_page: int | None = None
-    baseline_started_at: datetime | None = None
-    baseline_completed_at: datetime | None = None
-    last_full_sweep_at: datetime | None = None
-    sweep_page: int = 1
-    sweep_cycle_started_at: datetime | None = None
-    sweep_cycle_new_found: int = 0
-    cursor_trusted: bool = True
-    clean_full_cycles: int = 0
-    force_full_sweep: bool = False
-    last_total: int | None = None
-    updated_at: datetime | None = None
+    open_total: int | None = None
+    sweep_id: int = 0  # 1 is the first load
+    next_page: int | None = None  # None: no sweep runs; 0: all pages read
+    first_page: int | None = None
+    sweep_started_at: datetime | None = None
+    sweep_closed_total: int | None = None
+    sweep_doubt: bool = False
+    sweep_lookups: int = 0
+    closed_total_base: int = 0
+    last_sweep_started_at: datetime | None = None
+    last_sweep_ended_at: datetime | None = None
+    load_completed_at: datetime | None = None
+    last_tail_at: datetime | None = None
+    catchup_since: datetime | None = None
+    closed_marker: list[str] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)

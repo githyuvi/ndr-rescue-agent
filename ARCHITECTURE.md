@@ -104,7 +104,7 @@ flowchart LR
 | Runs in | What |
 |---|---|
 | **Web process** (exactly one, T18) | HTTP API and sign-in, live updates, the frontend, eval turns and desk actions (inline), graders' keys, the check that the worker is alive |
-| **Worker process** | Poller and feed sweep (one at a time, by advisory lock), job runner (first contact, web chat turns, timers, sends, write retries), maintenance and recovery |
+| **Worker process** | Poller (one at a time, by advisory lock), job runner (first contact, web chat turns, timers, sends, write retries), maintenance and recovery |
 | **Both** | The domain core: orchestrator, understanding, domain rules, composer, gate, write-back, TMS client, recorder |
 
 ### 2.3 Invariants
@@ -329,7 +329,7 @@ Columns, constraints and indexes are in [LLD 01](docs/lld/01-data-model.md).
 | **Ops user**, **customer session** | role; phone hash, expiry | Sign-in for the console and the chat. |
 | **Eval key** | conversation, the grader's key (encrypted), expiry | §4.5. |
 
-Operational tables hold the poll position, rate-limit windows, heartbeats, alerts and cached pincode answers.
+Operational tables hold the poll position, feed records set aside as unusable (encrypted), rate-limit windows, heartbeats, alerts and cached pincode answers.
 
 ```mermaid
 erDiagram
@@ -385,18 +385,22 @@ flowchart LR
 
 ### 6.1 TMS
 
-**Reading the feed.** The feed has no time filter or sort, so a full read of 2,000 open NDRs costs 40 requests. The design reads less without depending on the feed's order:
-1. **Cursor poll**, every minute: only the pages after the highest `ndr_id` seen, about 2 requests.
-2. **Checks on every page:** an open total higher than ours, or an unknown NDR below the cursor, forces a full sweep and distrusts the cursor.
-3. **Rolling sweep:** a few pages a minute in the background, so every open NDR is seen again about every 15 minutes, and NDRs closed in the TMS are noticed.
-4. **Full sweep:** on first boot, or when a check forces one.
+**Reading the feed.** The feed has no time filter or sort, so a full read of 2,000 open NDRs costs 40 requests. The design rests on three facts from the project owner: the feed keeps its order, new NDRs are added at the end, and a closed NDR moves for good to a closed list that is never purged. NDR IDs carry no order.
+1. **Tail poll**, every minute: the last page, usually one request. Everything after the last NDR we know is new. If the page holds none we know, it walks back.
+2. **Closed check**, every 5 minutes: when the closed total in the TMS has moved, a sweep is due.
+3. **Sweep**, at most every 15 minutes and at least every 30: the whole open list, from the last page to the first. NDRs only move towards the first page, so an open one cannot slip past, and one that was not seen has closed.
+4. **Catch-up**, after every start or outage: the end of the closed list, for NDRs that opened and closed while we were not looking.
+
+**The TMS is the source of truth for closures.** Our own count of open NDRs is never used as a sign. When a sweep would close more NDRs than the TMS says have closed, or the order was broken while it ran, nothing is closed on its word and the NDRs are looked up one by one.
+
+**One bad record never blocks the others.** Each record is read on its own. A reason code or language we don't know is stored as sent. A record we cannot use is set aside, encrypted, with an alert.
 
 **Rate limit.** All processes share one count per key in PostgreSQL, along with any `Retry-After` block. Requests have four priority classes: writes and reads that block a customer, then first-contact work, then sweeps, then background reads. Each lower class stops earlier in the minute, so customer-facing calls always have room.
 
 **TMS behaviour the design relies on**, seen in the sandbox:
 - A repeated idempotency key returns the first response, even if the payload differs. The key therefore includes a hash of the payload.
 - A second re-attempt overwrites the slot and leaves two entries in the TMS timeline.
-- A re-attempt or an RTO takes the NDR off the open feed. An address update or a prepaid switch leaves it open, so our own record decides what still needs work.
+- A re-attempt or an RTO takes the NDR off the open feed at once. An address update or a prepaid switch leaves it open, so our own record decides what still needs work.
 - The TMS refuses other writes after an opt-out, so the opt-out goes last.
 - Reads fail more often than writes (6–14% returned 5xx), and failed requests count against the limit.
 
@@ -432,7 +436,8 @@ flowchart LR
 |---|---|
 | TMS 5xx, timeout or 429 | Retry with backoff, honouring `Retry-After`. Writes are safe to repeat because of the key. |
 | Lost write response | Retry with the same key, then check by reading the shipment (§4.3). |
-| Feed order is not what we assumed, or the webhook drops an event | The checks and the rolling sweep find the NDR anyway (§6.1). |
+| Feed order is not what we assumed, or the webhook drops an event | The sweep finds the NDR anyway, with an alert, and closes nothing it is not sure of (§6.1). |
+| The TMS or our worker is down for hours | The tail poll walks back to the last NDR we know, and the catch-up records what opened and closed meanwhile (§6.1). |
 | A process restarts or crashes | All state is in PostgreSQL. Timers, pending writes and unsent messages resume, and a recovery sweep picks up whatever a crash left half done. |
 | A turn crashes while holding the lease | The lease runs out after 60 s and the conversation is picked up again. |
 | The agent and a desk user act at once | One turn at a time per conversation. A takeover does not wait for a turn, and the gate blocks the agent from that moment. |
@@ -448,7 +453,7 @@ flowchart LR
 
 | Requirement | Target | How it is met |
 |---|---|---|
-| First contact, new NDRs | ≤ 30 min (SD-06). The opener is posted within about 3 min, or 16 min if only the sweep finds the NDR. | One-minute poll, no TMS call for first contact |
+| First contact, new NDRs | ≤ 30 min (SD-06). The opener is posted within about 2 min, or about 35 min if the NDR was not added at the end and only the sweep finds it. | One-minute poll, no TMS call for first contact |
 | Eval turn | Hard limit 35 s; p95 ≤ 8 s without a 429 | Inline turn; yes, no and STOP need no LLM |
 | Live reply | p95 ≤ 10 s | Jobs start on a database notification |
 | LLM call | 8 s per call, one retry, 12 s in total | Capped by the turn's limit |
@@ -465,12 +470,12 @@ Pilot scale is about 2,000 open NDRs and 400 new ones a day per TMS key.
 
 | Path | At 10x | Breaks? |
 |---|---|---|
-| **Rolling sweep** | 400 pages, about 130 minutes a cycle instead of 15 | **Yes, first.** The safety net falls behind the 30-minute target. An alert shows it. |
-| **Full sweep** | About 400 requests, 15–20 minutes of the whole budget | Yes, so it runs only on first boot or when forced (T15) |
+| **Sweep** | 400 pages, about 40 minutes instead of 4 | **Yes, first.** Closures are noticed after about 40 minutes instead of 8, so more customers are messaged about an NDR that has just closed. An alert shows it. New NDRs are still found within 2 minutes. |
+| **First load** | About 40 minutes | Only on the first start (T15) |
 | **Eval hooks on several web processes** | The grader's request count is in one process | Yes. Needs routing by conversation (T18). |
-| Cursor poll, customer-facing TMS calls, LLM calls, database, live updates | Grow linearly, well within limits | No |
+| Tail poll, customer-facing TMS calls, LLM calls, database, live updates | Grow linearly, well within limits | No |
 
-The open feed also grows by itself, because address and prepaid fixes leave the NDR open. The fix for discovery lies with TMS Engineering: a time filter, more keys or a higher limit (Q11, Q15, H5). Everything else scales by adding processes, since leases and our own rate limit are already shared through PostgreSQL.
+The open feed also grows by itself, because address and prepaid fixes leave the NDR open. The fix for slow closures lies with TMS Engineering: a time filter, more keys or a higher limit (Q11, H5). Everything else scales by adding processes, since leases and our own rate limit are already shared through PostgreSQL.
 
 ---
 
@@ -533,8 +538,9 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | T3 | Gate checks | Check and send in one transaction | Trust the state read earlier; check, then send | A STOP or takeover cannot slip in between. A slow network channel would hold a connection. |
 | T19 | Message delivery | At least once | At most once | After a crash, a rare repeat does less harm than a lost reply. |
 | T26 | Opt-out | A suppression list in the gate, per contact | A prompt rule; per shipment | Must be permanent and in code. Exact scope is Q8. |
-| T22 | Finding NDRs | Cursor poll backed by checks and a rolling sweep | Webhook only; full sweep every poll; cursor alone | The webhook drops events and the feed's order is unproven. Costs about 10% of the request budget. |
-| T15 | Full sweep | First boot, or when forced | Every start-up | At 10x it costs 15 minutes or more of budget on every deploy. |
+| T22 | Finding NDRs and closures | Read the end of the open list every minute, and the whole list backward for closures | Webhook only; full read every poll; a cursor on the ID; a forward read with a lookup per missing NDR; tracking list positions | The webhook drops events and IDs carry no order. A forward read can skip an open NDR. Tracking positions needs fewer requests but many more rules. Costs about 13% of the request budget. |
+| T15 | Full load | Only on the first start; later starts resume | Every start-up | At 10x it costs about 40 minutes on every deploy. |
+| T32 | Who says an NDR is closed | Only the TMS: its closed total, a full read, or a lookup | Our own open count against the TMS total; marking it closed after our own write | One source of truth, so an error in our data cannot close an NDR. Costs some extra sweeps after our own bookings. |
 | T28 | Rate limiting | A shared count in PostgreSQL with priority classes; in memory for graders' keys | In-process bucket; Redis | Two processes share one key, and a restart must not reset the count. The TMS client depends on the database. |
 | T23 | How writes are made | Outbox, stable key, reconcile by reading | Call and retry | Survives crashes and lost responses. More states to track. |
 | T5 | When a write runs | Inline first; the worker retries live writes | Always in the worker | Graders check the TMS right after the turn, and a live customer hears "booked" at once. |
@@ -572,10 +578,9 @@ Decisions that more than one module depends on. Module-level ones are in the [LL
 | Q10 | How does the TMS sign its webhook calls? | TMS Engineering | The webhook is only a hint |
 | Q11 | What are the production rate limits, and how many keys? | TMS Engineering | 30 a minute, one key |
 | Q12 | What uptime commitment does the live instance have? (The host is Railway, §11.) | Project owner | None stated |
-| Q15 | Do new NDRs always get a higher `ndr_id`, across brands and for late events? | TMS Engineering | The design does not depend on it |
-| H5 | Do NDRs that stay open after an address or prepaid fix ever close? | TMS Engineering | An alert when the sweep falls behind |
+| H5 | Do NDRs that stay open after an address or prepaid fix ever close? | TMS Engineering | The sweep notices it if they do; an alert when it falls behind |
 | H6 | How long does the TMS keep an idempotency key, and how long may a key be? | TMS Engineering | Read first after 30 minutes; keys of about 60 characters |
 | H7 | How long after a failed attempt does the NDR appear in the feed? | TMS Engineering | Measured from the failed attempt |
 | H11 | Does the TMS accept an address whose city does not match the pincode? | TMS Engineering | The NDR's city, unless the customer names one |
 
-Answered or closed: Q1 (SD-01, SD-49), Q3 and Q16 (SD-16), Q4 (§6.1), Q5 and Q13 (SD-12), Q6 (SD-13), Q7 (SD-11), Q14 (SD-41). Module-level questions are in the [LLD README](docs/lld/README.md) §10.
+Answered or closed: Q1 (SD-01, SD-49), Q3 and Q16 (SD-16), Q4 (§6.1), Q5 and Q13 (SD-12), Q6 (SD-13), Q7 (SD-11), Q14 (SD-41), Q15 (IDs carry no order, §6.1). Module-level questions are in the [LLD README](docs/lld/README.md) §10.

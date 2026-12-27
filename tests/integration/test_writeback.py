@@ -78,7 +78,6 @@ class World:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=f"NDR{i}",
-                    ndr_seq=i,
                     awb=awb,
                     brand="Plum",
                     reason_code="CUSTOMER_NOT_REACHABLE",
@@ -184,7 +183,7 @@ async def test_a_confirmed_write_updates_everything(world):
         ndr = await NdrRepo().get(tx, conv.tenant_ref, conv.ndr_id)
         shipment = await ShipmentRepo().get(tx, conv.tenant_ref, "FAKE000000")
         entries = await TimelineRepo().list_for_awb(tx, conv.tenant_ref, "FAKE000000")
-    assert (ndr.tms_status, ndr.handled_by_us) == ("closed", True)
+    assert (ndr.tms_status, ndr.handled_by_us) == ("open", True)  # only the poller closes it (T32)
     assert shipment.last_status == "REATTEMPT_SCHEDULED"
     assert await world.events(conv) == ["WRITE_REQUESTED", "WRITE_ATTEMPT", "WRITE_CONFIRMED"]
     assert "New Lane" not in repr(entries)

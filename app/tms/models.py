@@ -4,16 +4,26 @@ Response models ignore unknown fields, because the TMS docs are thin and new fie
 Customer fields are left out of every repr.
 """
 
+import dataclasses
 import datetime as dt
 import json
+import re
 import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
 
-from app.core.enums import ReasonCode, Slot
+from app.core.enums import Slot
 
 
 @dataclass(frozen=True)
@@ -34,7 +44,12 @@ class _Response(BaseModel):
 class TmsCustomer(_Response):
     name: str = Field(repr=False)
     phone: str = Field(repr=False)
-    preferred_language: Literal["en", "hi", "ta"] | None = None
+    preferred_language: str | None = None  # any text (SD-58)
+
+    @field_validator("preferred_language", mode="before")
+    @classmethod
+    def _text_or_none(cls, value: Any) -> Any:
+        return value if isinstance(value, str) else None
 
 
 class TmsAddress(_Response):
@@ -50,11 +65,16 @@ class TmsItem(_Response):
     qty: int
 
 
+# Ids are opaque, but they go into logs, paths and the timeline, so odd characters are refused.
+NdrId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_\-:.]{1,64}\z")]
+Awb = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_\-]{1,64}\z")]
+
+
 class NdrItem(_Response):
-    ndr_id: str
-    awb: str
+    ndr_id: NdrId
+    awb: Awb
     brand: str
-    reason_code: ReasonCode
+    reason_code: str = Field(default="", repr=False)  # any text (SD-58): it could hold customer data
     courier_remark: str | None = Field(default=None, repr=False)
     attempt_no: int
     attempted_at: dt.datetime
@@ -65,13 +85,63 @@ class NdrItem(_Response):
     items: list[TmsItem]
     status: Literal["open", "closed"] | None = None  # sent only for a lookup by awb
 
+    @field_validator("reason_code", mode="before")
+    @classmethod
+    def _text_or_empty(cls, value: Any) -> Any:
+        return value if isinstance(value, str) else ""
 
-class NdrPage(_Response):
-    data: list[NdrItem]
+
+@dataclass(frozen=True)
+class BadItem:
+    """A feed record that cannot be used. It never hides the other records of its page."""
+
+    ndr_id: str | None  # when that field was readable
+    field: str  # path of the first bad field, such as "customer.phone"; never a value
+    raw: Any = dataclasses.field(repr=False)  # as received
+
+
+class NdrEnvelope(_Response):
+    """A page of the feed. The records are read one by one, by :func:`read_item`."""
+
+    data: list[Any] = Field(repr=False)
     page: int
     per_page: int
     total: int
     next_page: int | None
+
+
+@dataclass(frozen=True)
+class FeedPage:
+    items: list[NdrItem | BadItem]  # in feed order
+    page: int
+    total: int
+    next_page: int | None
+
+
+_ID = re.compile(r"[A-Za-z0-9_\-:.]{1,64}")
+_NOT_A_FIELD = re.compile(r"[^A-Za-z0-9_.]")
+
+
+def _storable(value: Any) -> bool:
+    """PostgreSQL text takes neither NUL nor half of a surrogate pair, and JSON can carry both."""
+    if isinstance(value, str):
+        return not any(c == "\x00" or "\ud800" <= c <= "\udfff" for c in value)
+    if isinstance(value, dict):
+        return all(_storable(v) for v in value.values())
+    return all(map(_storable, value)) if isinstance(value, list) else True
+
+
+def read_item(raw: Any) -> NdrItem | BadItem:
+    try:
+        item = NdrItem.model_validate(raw)
+        if _storable(raw):
+            return item
+        path = "text"
+    except ValidationError as exc:
+        path = ".".join(str(part) for part in exc.errors()[0]["loc"]) or "record"
+    ndr_id = raw.get("ndr_id") if isinstance(raw, dict) else None
+    readable = isinstance(ndr_id, str) and _ID.fullmatch(ndr_id)
+    return BadItem(ndr_id if readable else None, _NOT_A_FIELD.sub("_", path)[:64], raw)
 
 
 class NextAttempt(_Response):

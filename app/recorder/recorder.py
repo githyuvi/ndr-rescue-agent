@@ -71,7 +71,7 @@ class Recorder:
         await tx.execute("SELECT pg_notify($1, $2)", event.channel, event.payload())
 
     async def raise_alert(
-        self, tx: Tx, kind: AlertKind, detail: Mapping[str, int | str] | None = None
+        self, tx: Tx, kind: AlertKind, detail: Mapping[str, int | str | list[str]] | None = None
     ) -> None:
         """``detail``: ids and counts only. Notifies only when the alert was not already active."""
         kind = AlertKind(kind)

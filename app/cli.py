@@ -70,7 +70,8 @@ async def _purge_raw_pii(before: date, apply: bool) -> None:
     changed = "purged" if apply else "would purge (dry run, nothing was changed; add --apply)"
     print(
         f"{changed}: messages {report.messages}, drafts {report.drafts}, write payloads {report.writes}, "
-        f"NDR addresses {report.ndrs}, contacts {report.contacts}; "
+        f"NDR addresses {report.ndrs}, contacts {report.contacts}, "
+        f"unusable feed records {report.parked}; "
         f"stale conversations {report.conversations}, skipped as still in use {report.skipped_busy}"
     )
 
