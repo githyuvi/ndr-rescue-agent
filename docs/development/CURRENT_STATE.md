@@ -19,7 +19,7 @@
 | 11 | React frontend served by the web process |
 | 12 | Eval harness (`eval_harness/`), fault soak, PII canary, `purge-raw-pii`, CI workflow |
 | 13 | Per-model modules in `app/llm/`, USD cost ranges, migration `0002` |
-| 14 | Feed records stored one by one, unusable ones parked with an alert; new poller (tail poll, backward sweep, catch-up after downtime); ingestion simulation; migrations `0006` and `0007` |
+| 14 | Feed records stored one by one, unusable ones parked with an alert; new poller (tail poll, backward sweep, catch-up after downtime); ingestion simulation; migrations `0006` to `0008` |
 
 Results are in each phase file.
 
@@ -36,7 +36,7 @@ The dev database holds the open sandbox NDRs (2,024 after the phase 14 live chec
 - Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.
 - No phase covers deployment. It is described in `DEPLOYMENT.md`.
-- Migration `0008` (drop the unused columns of the earlier poller) waits until phase 14 is deployed (LLD 01 §1.11).
+- Dev and production are shut down (project owner, 2026-12-27). Bring them back with the phase 14 code only: after migration `0008` an earlier version cannot run (`DEPLOYMENT.md` §3).
 
 ## Next action
-Review and merge phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)), deploy it, then write migration `0008`.
+Review and merge phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)), then deploy it.

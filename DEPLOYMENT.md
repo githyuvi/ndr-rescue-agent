@@ -79,7 +79,7 @@ railway up --service web --environment production --ci
 - Deploy both services each time: they run the same image, and the database migrations run with the web deploy.
 - The first start with migration `0007` (the ingestion redesign) reads the whole feed once: about 4 minutes for 2,000 open NDRs. New NDRs are found meanwhile. Until the web deploy has run the migration, the new worker logs `ingestion.failed` and tries again every 15 s.
 - `--detach` starts the deploy and returns. `--ci` streams the build log and exits when the build ends. A failed health check shows in `railway deployment list` (§4).
-- To go back to an earlier version, check out that commit and deploy it the same way.
+- To go back to an earlier version, check out that commit and deploy it the same way. After migration `0008`, a version from before phase 14 no longer works: it needs a column that is gone. Don't redeploy or restart such an old deployment.
 - Only someone logged in to the Railway CLI with access to the project can deploy.
 
 **Taking a service down** (stopping it without deleting anything):

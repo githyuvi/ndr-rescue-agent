@@ -1,6 +1,6 @@
 # Phase 14: Ingestion redesign
 
-**Status:** Approved by the project owner on 2026-12-27. Built on 2026-12-27, except migration `0008` (step 4). **Design:** ARCHITECTURE §6.1, T15, T22, T32; LLD 03 (all), LLD 01 §1.11, LLD 02 §3.8, LLD 05 §3.10, LLD 08 §3.3. **Depends on:** 09, and PR #25 (SD-58 to SD-64: the agent handles any reason code), merged.
+**Status:** Approved by the project owner on 2026-12-27. Built on 2026-12-27. **Design:** ARCHITECTURE §6.1, T15, T22, T32; LLD 03 (all), LLD 01 §1.11, LLD 02 §3.8, LLD 05 §3.10, LLD 08 §3.3. **Depends on:** 09, and PR #25 (SD-58 to SD-64: the agent handles any reason code), merged.
 Plan: [`MASTER_PLAN.md`](../MASTER_PLAN.md). Deviations: [`docs/deviations.md`](../../deviations.md) (DEV-033).
 
 ## Why
@@ -69,7 +69,7 @@ Replaces the cursor, the prefix rules, the count check, the forward sweep and it
 - [x] `tests/integration/test_ingestion_simulation.py`: the real poller on a fake clock, for every case of LLD 03 §3.12; short in CI, full by flag
 - [x] Live check on the sandbox through `server.sh`: first load with no 429, new NDRs with odd reasons and languages found and contacted, one closure noticed, a restart, a stop of 10 minutes
 - [x] Look at whether an RTO takes an NDR off the open feed, and record it in ARCHITECTURE §6.1
-- [ ] Migration `0008`: drop the old `poll_state` columns and `ndr_seq`, once no old worker runs anywhere. **Not yet:** the version on `main` reads `ndr_seq` in the web and the worker process, so this follows in a change of its own after this phase is deployed
+- [x] Migration `0008`: drop the old `poll_state` columns and `ndr_seq`, once no old worker runs anywhere (the project owner shut down dev and production on 2026-12-27)
 - [x] Documents: remove the "not built" notes in ARCHITECTURE §6.1 and LLD 01, 02, 03, 05, 08; close DEV-033; `COST_ANALYSIS.md` §3.2; `.env.example` and README texts for `SWEEP_TARGET_CYCLE`; `DEPLOYMENT.md` (the first start after the update does one full load); usage log
 
 ## Acceptance criteria

@@ -80,7 +80,6 @@ CREATE TABLE shipment (
 CREATE TABLE ndr_event (
   tenant_ref              text NOT NULL,
   ndr_id                  text NOT NULL,
-  ndr_seq                 bigint,                   -- unused; see §1.11
   awb                     text NOT NULL,
   brand                   text NOT NULL,
   reason_code             text NOT NULL,            -- as the TMS sent it, any text (SD-58)
@@ -103,7 +102,6 @@ CREATE TABLE ndr_event (
   PRIMARY KEY (tenant_ref, ndr_id),
   FOREIGN KEY (tenant_ref, awb) REFERENCES shipment(tenant_ref, awb)
 );
-CREATE INDEX ON ndr_event (tenant_ref, ndr_seq);
 CREATE INDEX ON ndr_event (tenant_ref, awb);
 CREATE INDEX ON ndr_event (tenant_ref, tms_status) WHERE tms_status = 'open';
 ```
@@ -285,9 +283,7 @@ CREATE INDEX job_stale ON job (locked_until) WHERE status = 'running';
 CREATE TABLE poll_state (
   tenant_ref               text PRIMARY KEY,        -- our own key only
   updated_at               timestamptz NOT NULL DEFAULT now()
-  -- its state: §1.11. Unused columns of the earlier poller, still in the table: id_prefix, cursor_seq,
-  -- cursor_page, baseline_started_at, baseline_completed_at, last_full_sweep_at, sweep_page,
-  -- sweep_cycle_started_at, sweep_cycle_new_found, cursor_trusted, clean_full_cycles, force_full_sweep, last_total
+  -- its state: §1.11
 );
 
 CREATE TABLE rate_key (key_label text PRIMARY KEY, blocked_until timestamptz);
@@ -437,7 +433,7 @@ ALTER TABLE poll_state
 ```
 
 - The state has its own columns, because an old worker still running during a deploy reads and writes the earlier ones. Row models ignore columns they do not know (§1.8).
-- The earlier columns and `ndr_seq` can be dropped by a later migration `0008`, once no process runs a version from before `0006`: those versions read `ndr_seq` in both the web and the worker process.
+- **Migration `0008`** drops `ndr_seq` and the columns of the earlier poller. Versions from before `0006` read `ndr_seq` in both the web and the worker process, so none of them can run on the database after it.
 - `feed_sweep_id` has no index, so marking a page rewrites no index entries.
 - `ParkedItemRepo` (`repos/ingestion.py`): `key` (the `item_key` of a record), `known`, `park`, `remove`, `seen_since` (the count and the first 20 NDR IDs).
 - `PollStateRepo` (`repos/ingestion.py`): `get` (defaults when there is no row yet), `lock` (creates the row and locks it) and `update(**values)`.
