@@ -113,9 +113,9 @@ async def test_list_detail_cursor_and_timeline(world, console) -> None:
             "INSERT INTO shipment (tenant_ref, awb) SELECT tenant_ref, 'AWB2' FROM ndr_event LIMIT 1"
         )
         await tx.execute(
-            "INSERT INTO ndr_event (tenant_ref, ndr_id, ndr_seq, awb, brand, reason_code, attempt_no, "
+            "INSERT INTO ndr_event (tenant_ref, ndr_id, awb, brand, reason_code, attempt_no, "
             "attempted_at, payment_mode, contact_id, address_enc, items, first_contact_deadline, is_new, "
-            "tms_status) SELECT tenant_ref, $1, 2, 'AWB2', brand, reason_code, attempt_no, attempted_at, "
+            "tms_status) SELECT tenant_ref, $1, 'AWB2', brand, reason_code, attempt_no, attempted_at, "
             "payment_mode, contact_id, address_enc, items, first_contact_deadline, false, 'open' "
             "FROM ndr_event LIMIT 1",
             item["ndr_id"],

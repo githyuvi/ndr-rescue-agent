@@ -15,7 +15,7 @@ Each module file has the six sections the `/lld` skill asks for: data structures
 |---|---|---|
 | [01-data-model.md](01-data-model.md) | PostgreSQL schema, repositories, encryption, Recorder (timeline, cost, notifications) | §5, I6 |
 | [02-tms-client.md](02-tms-client.md) | TMS client, rate limiter (PostgreSQL and in-memory), retries, eval key store | §6.1, I1 |
-| [03-ingestion.md](03-ingestion.md) | Cursor poll, rolling sweep, feed checks, closure detection, TMS webhook | §4.1, §6.1 |
+| [03-ingestion.md](03-ingestion.md) | Tail poll, sweep, closures, catch-up after downtime, TMS webhook | §4.1, §6.1 |
 | [04-jobs-scheduler.md](04-jobs-scheduler.md) | Job queue, runner, timers, heartbeat, maintenance | §2.2, §4.4 (timers), §8 |
 | [05-conversation-engine.md](05-conversation-engine.md) | `TurnService`, lease, state machine, flows, interrupts, STOP plan | §4.2, §4.4, §4.5, I4 |
 | [06-understanding-llm.md](06-understanding-llm.md) | Script and language detection, code rules, PII masker, LLM gateway | §5.3, §6.2, I2, I7 |
@@ -38,7 +38,7 @@ app/
   db/                       pool.py, tx.py, errors.py, migrate.py, migrations/000N_*.sql, repos/*.py
   recorder/                 recorder.py, details.py (MaskedDetails), events.py (NOTIFY events)
   tms/                      client.py, models.py, errors.py, limiter.py, eval_keys.py
-  ingestion/                poller.py, checks.py, upsert.py
+  ingestion/                poller.py, store.py, upsert.py
   jobs/                     queue.py, runner.py, handlers.py, heartbeat.py, monitor.py, maintenance.py, purge.py
   conversation/             turn_service.py, lease.py, types.py, decide.py, flows.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py, lexicons/
@@ -239,7 +239,11 @@ Choices that stay inside one module. Those that several modules depend on are in
 | T4 | Timers (04) | A guard when the job fires, no cancellation | Cancel the job when the customer replies | A cancellation that never happens can't cause a bug. Cost: a few jobs run and do nothing. |
 | T12 | Error format (10) | The envelope the TMS uses | RFC 9457 problem+json | One error shape everywhere. The console only needs `code`. |
 | T13 | Console pagination (10) | Keyset cursor | Offset | Stable while new rows keep arriving. |
-| T14 | New versus backlog (03) | New = first seen after the baseline sweep | Older than 30 minutes when found = backlog | The age rule would label a late-found new NDR as backlog and hide exactly the misses the metric is for (SD-06). |
+| T14 | New versus backlog (03) | New = not found by the first load | Older than 30 minutes when found = backlog | The age rule would label a late-found new NDR as backlog and hide exactly the misses the metric is for (SD-06). |
+| L16 | Telling which NDRs a sweep did not see (03) | The number of the last sweep, on the NDR | A timestamp per NDR; a list of seen IDs in memory | One column also tells which NDRs the poller has never seen, and which arrived during the sweep. It survives a restart and a clock change. |
+| L17 | A sweep in doubt (03) | Look the NDRs up, at most 20 a sweep | Close them anyway; close nothing until the next sweep | The TMS answers for each one, so the poller never gets stuck and never guesses. |
+| L18 | First load (03) | An ordinary sweep with four exceptions | A separate procedure | One resume pointer and one set of tests. Slower than the budget allows: 4 min for 2,000. |
+| L19 | Records we cannot use (03) | A table of their own, sealed | Nullable columns in `ndr_event`; drop them | The rest of the code can rely on complete NDRs, and nothing is lost. |
 | T16 | Eval start called twice (10) | Return the existing active conversation | Always start a new one | Avoids a double opener and conflicting writes if a grader retries. |
 | T20 | City in an address write (05, 07) | Carried from the NDR and shown in the confirm-back | Ask for the city every time | The pincode endpoint returns no city. One question fewer. Mismatch risk: H11. |
 
@@ -263,4 +267,3 @@ Questions about the system as a whole (Q and H numbers not listed here) are in A
 | H8 | Does the TMS enforce the no-Sunday rule? | TMS Engineering | Enforced in code either way | 07 §3.1 |
 | H10 | How well are names typed in Devanagari or Tamil caught when the NDR has them only in Latin script? | Testing | Caught after a self-introduction marker | 06 §3.4 |
 | R-01 | When does the pilot end? `purge-raw-pii --before` needs that date plus 30 days (SD-26). | Project owner | The purge is run by hand with an explicit date | 01 §3.6 |
-| ingestion-1 | If the TMS changes its NDR id prefix, how are ids stored under the old prefix ordered against the new ones? | TMS Engineering | The prefix is relearned on sweep page 1 and the cursor restarts at 0; old ids keep their old numbers | 03 §3.2 |

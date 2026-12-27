@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Pairs, Reason } from "./ui";
+import { AlertLine, Pairs, Reason } from "./ui";
 
 const text = (html: string) => html.replace(/<[^>]*>/g, "");
 
@@ -27,5 +27,22 @@ describe("Reason", () => {
     expect(html).toContain("<dt>Courier remark</dt>");
     expect(html).toContain("&lt;i&gt;");
     expect(html).toContain("&lt;b&gt;Phone off&lt;/b&gt; " + "x".repeat(3000));
+  });
+});
+
+describe("AlertLine", () => {
+  const shown = (kind: string, detail: Record<string, unknown>) =>
+    text(renderToStaticMarkup(<AlertLine alert={{ kind, since: "2026-12-27T05:00:00Z", detail }} />));
+
+  it("says how many feed records could not be used, and which", () => {
+    const some = shown("feed_items_parked", { count: 3, ndr_ids: ["NDR1", "NDR2"] });
+    expect(some).toContain("Feed items parked since");
+    expect(some).toContain("3 not contacted, the TMS record cannot be used. NDR IDs: NDR1, NDR2 and 1 more");
+    expect(shown("feed_items_parked", { count: 1, ndr_ids: ["NDR1"] })).toMatch(/NDR IDs: NDR1$/);
+    expect(shown("feed_items_parked", { count: 2, ndr_ids: [] })).toMatch(/used, without a readable NDR ID$/);
+  });
+
+  it("shows any other alert by name and time only", () => {
+    expect(shown("writes_failed", { write_id: "01ABC" })).not.toContain("01ABC");
   });
 });

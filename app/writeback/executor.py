@@ -68,7 +68,6 @@ EARLY_TOLERANCE = timedelta(seconds=30)  # clock difference between a job's due 
 AFTER_RTO_CODE = "AFTER_RTO"
 
 _FIXES = (Action.REATTEMPT, Action.ADDRESS, Action.PAYMENT_MODE)
-_CLOSES_NDR = (Action.REATTEMPT, Action.RTO)
 
 
 def next_retry(first_attempt_at: datetime, retry_round: int, now: datetime) -> datetime | None:
@@ -348,8 +347,6 @@ class WriteBack:
             await self._timeline(tx, w, event, **({"code": code} if code else {}))
             if shipment_status:
                 await self._shipments.set_status(tx, w.tenant_ref, w.awb, shipment_status, self._clock.now())
-            if applied and w.action in _CLOSES_NDR:
-                await self._ndrs.mark_closed(tx, w.tenant_ref, w.ndr_id)
             if applied and w.action in _FIXES:
                 await self._ndrs.set_handled_by_us(tx, w.tenant_ref, w.ndr_id)
             if alert:

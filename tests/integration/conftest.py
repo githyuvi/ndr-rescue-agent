@@ -19,6 +19,25 @@ from app.db.pool import Database, connect_dedicated
 ADMIN_URL = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://ndr@localhost:5433/postgres")
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--full-simulation", action="store_true", help="ingestion simulation at full size (LLD 03 §3.12)"
+    )
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.addinivalue_line("markers", "full: runs only with --full-simulation")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    full = config.getoption("--full-simulation")
+    for item in items:
+        if full:
+            item.add_marker(pytest.mark.timeout(0))  # a day at 20,000 open takes many minutes
+        elif item.get_closest_marker("full"):
+            item.add_marker(pytest.mark.skip(reason="needs --full-simulation"))
+
+
 def _execute(sql: str) -> None:
     async def run() -> None:
         connection = await asyncpg.connect(ADMIN_URL, timeout=5)

@@ -173,7 +173,7 @@ The endpoint per action: `reattempt` → `reattempt`, `address` → `update_addr
 - Lock the shipment (the same lock order as `request`). Set the final status, `settled_at`, `reject_code`, `replayed`, and clear `next_retry_at`. If the row was already final, return its stored result and do nothing else.
 - Timeline `WRITE_CONFIRMED` (or `WRITE_REPLAYED` when replayed), `WRITE_RECONCILED`, `WRITE_REJECTED` or `WRITE_FAILED`, with `{write_id, action, code?}`.
 - `shipment.last_status` from the response snapshot, when there is one. The reconciler also stores the status it reads.
-- An applied (confirmed or reconciled) `reattempt` or `rto` marks the NDR closed (03 §3.8). An applied `reattempt`, `address` or `payment_mode` sets `handled_by_us = true` (SD-10); closing the conversation sets it too (SD-55).
+- `tms_status` is left alone: only the poller sets it (03 §3.9, T32). An applied (confirmed or reconciled) `reattempt`, `address` or `payment_mode` sets `handled_by_us = true` (SD-10); closing the conversation sets it too (SD-55).
 - The alert named by the caller (`tms_write_client_error`, `writes_failed`), and `tms_validation_mismatch` for a `BAD_DATE` or `BAD_SLOT` rejection, because our own checks had accepted the date.
 - `NOTIFY write.updated` with the status.
 - For a write on our own key: enqueue `write_settled` (dedupe `write_settled:<write_id>`), due now for a background write, or 90 s later for an inline one. An inline caller applies its own result well within that, and the job (which finds the conversation no longer `WRITING`) does nothing; if the caller died, the job applies the result (05 §3.10).

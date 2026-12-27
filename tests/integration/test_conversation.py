@@ -219,7 +219,6 @@ class World:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=item["ndr_id"],
-                    ndr_seq=1,
                     awb=awb,
                     brand="Plum",
                     reason_code=raw.get("reason_code", item["reason_code"]),
@@ -550,6 +549,33 @@ async def test_a_crash_before_the_tms_call_books_once_and_confirms_once(world) -
     assert sum("booked" in m.text for m in await world.messages(cid) if m.direction == "out") == 1
     await world.turns.on_write_settled(cid, (await world.writes(cid))[0].id)  # again: no effect
     assert sum("booked" in m.text for m in await world.messages(cid) if m.direction == "out") == 1
+
+
+@pytest.mark.parametrize("taken", [True, False])
+async def test_a_closure_noticed_before_our_own_result_is_applied(world, taken) -> None:
+    """The booking settled, the process died, and the poller saw the NDR leave the open list."""
+    cid = await world.webchat("AWB1")
+    await world.tell(cid, "day after tomorrow morning")
+    message_id = await world.chat(cid, "yes")
+
+    async def crash(*args, **kwargs):
+        raise RuntimeError("killed")
+
+    apply_results, world.turns._apply_results = world.turns._apply_results, crash
+    world.fake.script.extend([] if taken else ["422"])
+    with pytest.raises(RuntimeError):
+        await world.turns.handle_inbound(cid, message_id, deadline=Deadline.after(world.clock, 30))
+    world.turns._apply_results = apply_results
+    assert (await world.conversation(cid)).state is State.WRITING
+
+    await world.turns.on_ndr_closed(cid)
+    conv = await world.conversation(cid)
+    outcome = Outcome.RESCUED_REATTEMPT if taken else Outcome.CLOSED_IN_TMS
+    assert (conv.state, conv.outcome) == (State.CLOSED, outcome)
+    assert sum("booked" in text for text in await world.sent(cid)) == taken
+    for write in await world.writes(cid):
+        await world.turns.on_write_settled(cid, write.id)  # the job still comes: no effect
+    assert (await world.conversation(cid)).outcome is outcome
 
 
 async def test_the_desk_can_book_and_opt_out(world) -> None:
@@ -1021,7 +1047,7 @@ async def test_an_ndr_that_is_no_longer_ours_to_talk_about_is_not_reopened(world
     conv = await world.conversation(cid)
     async with world.db.tx() as tx:
         if why == "closed in the TMS":
-            assert await NdrRepo().mark_closed(tx, conv.tenant_ref, conv.ndr_id)
+            assert await NdrRepo().mark_closed(tx, conv.tenant_ref, conv.ndr_id, world.clock.now())
         else:
             newer = NewConversation(
                 id=new_ulid(), tenant_ref=conv.tenant_ref, ndr_id=conv.ndr_id,

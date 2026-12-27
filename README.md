@@ -111,7 +111,7 @@ scripts/server.sh start
 | Customer chat | http://127.0.0.1:8000/chat | A customer phone number from the NDR data |
 | Ops console | http://127.0.0.1:8000/console | A [demo login](#test-logins) |
 
-On the first start, loading the open NDRs takes about 3 minutes for 2000.
+On the first start, loading the open NDRs takes about 4 minutes for 2000.
 
 ### Stop the app
 
@@ -172,7 +172,7 @@ See [`.env.example`](.env.example).
 | `EVAL_HOOKS_ENABLED` | Turns the grader hooks on (`false`) |
 | `EVAL_TURN_TIME_LIMIT`, `EVAL_NO_REPLY_DELAY` | Eval turn limit and no-reply wait (`35s`, `5m`) |
 | `NO_REPLY_REMINDER_DELAY`, `NO_REPLY_HANDOVER_DELAY` | Live no-reply waits (`12h` each) |
-| `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | NDR polling and background sweep timing (`60s`, `15m`) |
+| `POLL_INTERVAL`, `SWEEP_TARGET_CYCLE` | How often to look for new NDRs, and the shortest time between two full reads of the feed for closures (`60s`, `15m`) |
 | `FRONTEND_DIST` | Folder of the built web pages (`frontend/dist`) |
 | `NDR_SKIP_FRONTEND` | Shell only: `1` stops the scripts building the frontend |
 | `POSTGRES_PASSWORD` | Docker Compose only |
@@ -196,10 +196,10 @@ Demo-only accounts with fake credentials.
 | Requirements doc (`PROJECT_REQUIREMENTS.md`) | ✅ | Drafted; needs checking against the original brief |
 | M1 Discovery note (`docs/discovery.md`) | ✅ | Cut to the five required sections after first draft ran past 2 pages; remaining open items listed in its §6 |
 | Architecture (`ARCHITECTURE.md`) | ✅ | Approved by the project owner on 2026-12-25; on 2026-12-26 the separate high-level design was merged in and module detail moved to the LLD, review of the merged version TBD. Components, invariants, state machines, data model, targets, 10x analysis, trade-offs; open questions in §14 |
-| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-64 decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
+| Stakeholder decisions (`STAKEHOLDERS_SIMULATION.md`) | ✅ | SD-01 to SD-65 decided; SD-35, 37–39, 42–45, 47 and 48 accepted as implemented (2026-12-25); SD-27 to SD-29 no longer apply after WhatsApp was dropped (SD-16) |
 | Low-level design (`docs/lld/`) | ✅ | Reviewed and approved by the project owner; reconciled with the code on 2026-12-25. Index plus 10 module files: schema and purge, TMS client and limiter, ingestion, jobs, conversation engine, understanding and LLM gateway, domain rules, write-back, customer channels, HTTP API, frontend routes and eval harness; open questions in the index §10 |
 | WhatsApp Cloud API onboarding | ⬜ | Dropped by the project owner (2026-12-24): the customer channel is a web chat (SD-16) |
-| Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, all built; `docs/deviations.md` lists 32 deviations, all approved and folded into the architecture and LLD (DEV-010 and DEV-012 superseded by later code) |
+| Development plan (`docs/development/MASTER_PLAN.md`) | ✅ | 13 phases with tests and acceptance criteria, and phase 14, all built; `docs/deviations.md` lists 33 deviations, approved and folded into the architecture and LLD (DEV-010 and DEV-012 superseded by later code) |
 | Phase 00: foundation | ✅ | Config, core types, encryption, redacted logging, scripts, Docker files |
 | Phase 01: data layer | ✅ | 20 tables, repositories, recorder |
 | Phase 02: domain rules and code understanding | ✅ | Dates, address parser, STOP/yes/no/abuse rules, PII masker; no native Hindi or Tamil review; address parser weaker on unseen phrasing |
@@ -208,13 +208,14 @@ Demo-only accounts with fake credentials.
 | Phase 05: jobs and write-back | ✅ | Queue, ledger, retries, recovery; tested against a fake TMS only |
 | Phase 06: channels and outbound | ✅ | Web chat and eval providers, templates in 4 languages, send gate; wording awaits native-speaker review ([list](docs/wording-review.md)) |
 | Phase 07: conversation engine | ✅ | All five reason flows and the general flow, STOP, reminder and handover, desk actions; after a booked re-attempt only a prepaid switch stays with the agent (SD-54); the customer is told when a TMS-side RTO overrides a re-attempt (SD-53); tested with a fake TMS and a scripted model |
-| Unfamiliar reasons, the general question, off-topic close, agent scope (SD-58 to SD-64) | ✅ | The agent handles a stored NDR with any reason code or language. Tested with a fake TMS and, on synthetic messages, with the live model. Ingestion does not store such NDRs yet; that is separate work. The new Hindi, Hinglish and Tamil texts await native review |
+| Unfamiliar reasons, the general question, off-topic close, agent scope (SD-58 to SD-64) | ✅ | The agent handles a stored NDR with any reason code or language. Tested with a fake TMS and, on synthetic messages, with the live model. Ingestion stores such NDRs since phase 14 step 1. The new Hindi, Hinglish and Tamil texts await native review |
 | Phase 08: web process and eval hooks | ✅ | `/api/eval/*`, health; checked with `curl` against a fake TMS |
 | Phase 09: ingestion and worker | ✅ | Polling, baseline, sweep, closure, webhook, worker; live baseline of 2000 sandbox NDRs with no 429 |
 | Phase 10: console and chat API | ✅ | Ops login (no lockout, SD-56), conversations, takeover, desk actions (no desk RTO while a re-attempt is pending, SD-53), chat, live updates, metrics with the open-NDR count (SD-55), brands |
 | Phase 11: frontend | ✅ | Customer chat and ops console; walked through in Chrome with [screenshots](docs/development/screenshots/); Safari not checked |
 | Phase 12: system verification | ✅ | Accuracy harness, fault soak, PII canary and purge; CI passes on GitHub |
 | Phase 13: per-model LLM modules, USD costs | ✅ | Each model has its own completion, usage, errors, retry, prompt, limits and pricing modules; costs are USD ranges; target $0.111 per rescue |
+| Phase 14: ingestion redesign | ✅ | Every feed record is stored on its own ([phase file](docs/development/phases/phase-14-ingestion-redesign.md)); new NDRs found within a minute or two, closures within about 25 minutes at up to 4,000 open; NDRs missed during downtime are recorded; tested in simulated days with faults and on the live sandbox. |
 | Stress-test skill (`.claude/skills/stress-test/`) | 🚧 | Black-box team (lead + ops-lead/desk/customer personas) that attacks one live link over the APIs through a file message board; no spend cap or load ceiling (SD-51), lead is blind too (SD-52); scripts smoke-tested, not yet run end-to-end against the app |
 | Deployment on Railway ([`DEPLOYMENT.md`](DEPLOYMENT.md)) | ✅ | Dev and production, each with web, worker and PostgreSQL; deployed with `railway up`; eval hooks on in both (SD-57); health, frontend, demo login and TMS polling checked on 2026-12-26; uptime commitment TBD (Q12) |
 | M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
@@ -263,3 +264,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-26 | Claude Code / Opus 5.5 + Opus 5.6 | Hosting cost analysis by block; `COST_ANALYSIS.md` (ACT-037) | Human asked for relative operation weights, no prices and hosting only; AI analysed the code, wrote it, then checked and corrected it; human reviewed |
 | 2026-12-27 | Claude Code / Opus 5.6 | NDR ingestion: fault analysis, proposed design and a problem brief for an outside solver (ACT-038) | Human raised the problem, supplied the feed facts and asked for the brief; AI found the faults, simulated designs and wrote it; human reviewed |
 | 2026-12-27 | Claude Code / Opus 5.6 | Handling of unfamiliar reasons and languages, and the agent's scope (ACT-039) | Human designed the approach, decided SD-58 to SD-64 and asked for the build with subagents; AI tested the current behaviour, raised gaps, wrote the documents, built and tested it |
+| 2026-12-27 | Claude Code / Opus 5.6 | Ingestion redesign: solution review, design, phase 14 plan and build (ACT-040) | Human brought a solution from another AI session, made the TMS the source of truth and asked for a design and a multi-session phase; AI reviewed it with subagents, simulated the final design, wrote the documents, built all four steps and checked them on the live sandbox; human approved phase 14; review of the code TBD |

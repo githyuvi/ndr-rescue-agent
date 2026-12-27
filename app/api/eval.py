@@ -5,7 +5,6 @@ held in memory and stored encrypted, so a restart does not end the conversation.
 """
 
 import json
-import re
 from datetime import timedelta
 
 from fastapi import APIRouter
@@ -34,6 +33,7 @@ from app.db.repos.eval_keys import EvalKeyRepo
 from app.db.repos.messages import MessageRepo
 from app.db.repos.shipments import NdrRepo, ShipmentRepo
 from app.domain.brands import BrandService
+from app.domain.reasons import known_reason, reason_label
 from app.recorder.recorder import Recorder
 from app.tms.client import TmsClientFactory
 from app.tms.errors import EvalSessionExpired, TmsAuthError, TmsError
@@ -213,14 +213,13 @@ class EvalService:
     async def _store(self, tenant: str, item: NdrItem) -> tuple[str, bool]:
         """The NDR and its conversation. ``(conversation_id, it existed already)``."""
         brand = await self._brands.get(item.brand)
-        flow, draft = initial_flow(item.reason_code, item.courier_remark, brand)
+        flow, draft = initial_flow(known_reason(item.reason_code), item.courier_remark, brand)
         now = self._clock.now()
         address = {
             "line1": item.address.line1,
             "city": item.address.city,
             "pincode": item.address.pincode,
         }
-        sequence = re.search(r"\d{1,18}$", item.ndr_id)
         async with self._db.tx() as tx:
             try:
                 contact = await self._contacts.upsert(
@@ -238,10 +237,9 @@ class EvalService:
                 NewNdr(
                     tenant_ref=tenant,
                     ndr_id=item.ndr_id,
-                    ndr_seq=int(sequence[0]) if sequence else 0,
                     awb=item.awb,
                     brand=item.brand,
-                    reason_code=item.reason_code.value,
+                    reason_code=item.reason_code,
                     courier_remark=item.courier_remark,
                     attempt_no=item.attempt_no,
                     attempted_at=item.attempted_at,
@@ -262,7 +260,7 @@ class EvalService:
                     ndr_id=item.ndr_id,
                     type=TimelineType.NDR_INGESTED,
                     source=Source.INGESTION,
-                    details={"attempt_no": item.attempt_no, "reason_code": item.reason_code.value},
+                    details={"attempt_no": item.attempt_no, "reason_code": reason_label(item.reason_code)},
                 )
             existing = await self._conversations.get_active_for_ndr(tx, tenant, item.ndr_id)
             if existing is None:
