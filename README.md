@@ -2,6 +2,45 @@
 
 An agent which solves the RTO (return-to-origin) problem for Dellivery by rescuing failed deliveries (NDR). Built for the Accio India AI Open 2026-27 Hackathon.
 
+**What it does.** About 18% of Dellivery's cash-on-delivery orders fail the first attempt. The agent reads each failed delivery (NDR) from the transport management system (TMS), starts a web chat with the customer in English, Hindi, Hinglish or Tamil, collects the fix (new slot, corrected address with a pincode check, landmark, switch to prepaid), confirms it back, and writes the result to the TMS. Ops staff watch every conversation in a console and can take over.
+
+**How it is built.** Python 3.12, FastAPI and PostgreSQL 18 for the web process and a worker; React for the customer chat and the ops console; DeepSeek Flash for understanding the customer, with fixed rules for dates, addresses, STOP and abuse; deployed on Railway. Design: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+**What is next.** Native-speaker review of the Hindi and Tamil wording, a check of live TMS write-backs under a week of real traffic, and the outbound voice call (B1, out of scope for now, SD-17).
+
+## Requirement coverage
+
+Each brief item, where it is designed, where the code is and which tests cover it. Status and caveats are in [Feature status](#feature-status).
+
+| Item | Design | Code | Tests |
+|------|--------|------|-------|
+| M1 Discovery note | [`docs/discovery.md`](docs/discovery.md) | n/a | n/a |
+| M2 TMS client: retries, backoff, rate limit, pagination, idempotent writes | [LLD 02](docs/lld/02-tms-client.md), [LLD 08](docs/lld/08-write-back.md) | `app/tms/`, `app/ingestion/`, `app/writeback/` | `tests/unit/test_tms_client.py`, `test_writeback.py`; `tests/integration/test_tms.py`, `test_writeback.py`, `test_fault_soak.py` |
+| M3 Conversation agent | [LLD 05](docs/lld/05-conversation-engine.md), [LLD 06](docs/lld/06-understanding-llm.md) | `app/conversation/`, `app/understanding/`, `app/outbound/` | `tests/unit/test_decide.py`, `test_templates.py`; `tests/integration/test_conversation.py`, `test_end_to_end.py` |
+| M4 Write-back and per-shipment timeline | [LLD 08](docs/lld/08-write-back.md), [LLD 01](docs/lld/01-data-model.md) | `app/writeback/`, `app/recorder/` | `tests/unit/test_recorder.py`; `tests/integration/test_writeback.py` |
+| M5 Ops console: list, filters, conversation view, takeover, metrics | [LLD 10](docs/lld/10-http-api.md) | `app/api/console.py`, `app/api/metrics.py`, `frontend/src/console/` | `tests/unit/test_console.py`; `tests/integration/test_console.py`, `test_frontend.py` |
+| M6 Safety: PII masking, no promises, STOP | [ARCHITECTURE.md §7](ARCHITECTURE.md), [LLD 06](docs/lld/06-understanding-llm.md), [LLD 09](docs/lld/09-customer-channels.md) | `app/understanding/masker.py`, `app/outbound/guardrail.py`, `app/core/logging.py` | `tests/unit/test_masker.py`, `test_gate.py`; `tests/integration/test_pii_canary.py` |
+| G1 Eval harness and cost per rescue | [LLD 10 §3.10](docs/lld/10-http-api.md), [`docs/EVAL_REPORT.md`](docs/EVAL_REPORT.md) | `eval_harness/` | `tests/unit/test_eval_harness_scoring.py`, `test_eval_simulated.py` |
+| G2 Per-brand config | [LLD 07 §3.4](docs/lld/07-domain-rules.md) | `app/domain/brands.py`, `app/api/brands.py` | `tests/integration/test_console.py`, `test_outbound.py` |
+| B1 Outbound voice call | Out of scope (SD-17) | n/a | n/a |
+| B2 Pincode serviceability check | [LLD 07 §3.3](docs/lld/07-domain-rules.md) | `app/domain/pincode.py` | `tests/unit/test_pincode_check.py` |
+| B3 Replies in Hindi and Tamil script | [LLD 06](docs/lld/06-understanding-llm.md), [LLD 09](docs/lld/09-customer-channels.md) | `app/outbound/templates/`, `app/understanding/script.py` | `tests/unit/test_templates.py` |
+| Required eval endpoints | [LLD 10](docs/lld/10-http-api.md) | `app/api/eval.py` | `tests/integration/test_end_to_end.py` |
+
+## Repository map
+
+| Path | Contents |
+|------|----------|
+| `app/` | Backend: `api/` (HTTP), `conversation/` (state machine), `understanding/` and `llm/` (reading the customer), `domain/` (dates, addresses, pincodes, brands), `outbound/` (replies and safety), `tms/`, `ingestion/`, `writeback/`, `jobs/`, `db/`, `recorder/` |
+| `frontend/` | Customer chat and ops console (React) |
+| `eval_harness/` | Accuracy and cost checks on the 300 samples and on simulated chats |
+| `tests/` | Unit and integration tests; CI runs them in `.github/workflows/ci.yml` |
+| `docs/` | `discovery.md`, `lld/` (module design), `EVAL_REPORT.md`, `deviations.md`, `development/` (build plan and phase files) |
+| `scripts/` | Setup, server, test and demo scripts |
+| Root documents | `PROJECT_REQUIREMENTS.md`, `STAKEHOLDERS_SIMULATION.md` (decisions, SD-nn), `ARCHITECTURE.md`, `DEPLOYMENT.md`, `COST_ANALYSIS.md`, `AI_USAGE_LOG.md` |
+
+Try the live system: open `/chat` or `/console` on the deployed host (the link is submitted separately), sign in with a [test login](#test-logins), or call the [eval hooks](#trying-the-eval-hooks) on that host.
+
 ## Setup
 
 Local development on macOS. Run all commands from the repository root. Set up one of two ways, then [start the app](#start-the-app). Both do the same steps.
@@ -233,7 +272,16 @@ Demo-only accounts with fake credentials.
 | Eval report fixes: special cases (SD-66 to SD-76, SD-78) | 🚧 | Somebody else answering, a death, two fixes in one message, a language request, a parcel already received, a lost parcel in the remark, a reminder after a reply. Tested with scripted readings, not yet measured on a real model; not all apply while an address is being collected (DEV-035) |
 | Rate limit for each model provider | ✅ | Calls to a provider with a requests-a-minute limit (Sarvam: 60) wait for a free slot within the turn's time; a 429 with Retry-After is waited out once |
 | Deployment on Railway ([`DEPLOYMENT.md`](DEPLOYMENT.md)) | ✅ | Dev and production, each with web, worker and PostgreSQL; deployed with `railway up`; eval hooks on in both (SD-57); health, frontend, demo login and TMS polling checked on 2026-12-26; uptime commitment TBD (Q12) |
-| M2–M6, G1–G2, B1–B3 | ⬜ | See checklist in `PROJECT_REQUIREMENTS.md` §8 |
+| M2 TMS client | ✅ | Retries, backoff, priority rate limiter, pagination, idempotent write-backs, lost-response reconciliation; writes to the live sandbox untested (see Phase 03 and 05) |
+| M3 Conversation agent | ✅ | Five reason flows plus a general flow, four languages, confirm-back, one reminder, polite close, STOP; 97.2% strict pass on 2,000 simulated chats ([eval report](docs/EVAL_REPORT.md)) |
+| M4 Write-back and timeline | ✅ | Ledger with one key per write; per-shipment event timeline |
+| M5 Ops console | ✅ | Live list with filters, conversation view, takeover and handback, metrics |
+| M6 Safety | ✅ | PII masked in prompts and logs, guardrail against refund and discount promises, STOP opt-out |
+| G1 Eval harness and cost per rescue | ✅ | 300 gold samples and simulated chats; $0.00021 per rescued shipment on the production model |
+| G2 Per-brand config | ✅ | Tone, allowed actions and opener languages per brand (SD-22, SD-25) |
+| B1 Outbound voice call | ⬜ | Out of scope for now (SD-17) |
+| B2 Pincode serviceability check | ✅ | Format check, then the TMS pincode lookup with a per-tenant cache |
+| B3 Replies in Hindi and Tamil script | ✅ | Script per language (SD-30); wording awaits native-speaker review |
 
 ## AI usage log
 
@@ -288,3 +336,4 @@ One line per activity; details in [`AI_USAGE_LOG.md`](AI_USAGE_LOG.md).
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | Comparing DeepSeek, Haiku and Sarvam, and the first fixes from it (ACT-046) | Human asked for the comparison and the fixes; AI compared the runs, and three subagents built the fixes without calling a real model; review TBD |
 | 2026-12-27 | Claude Code / Opus 5.5, Sonnet 5.5 | The rerun of three models, the rate limiter fixed, prompt understand_v5 (ACT-047) | Human ran the models; AI compared them, fixed the limiter and the prompt without calling a model; review TBD |
 | 2026-12-27 | Claude Code / Sonnet 5.5 | Demo usage script and forty demo desk users (ACT-048) | Human set the split and the inputs; AI wrote and tried the script; human review TBD |
+| 2026-12-27 | Claude Code / Sonnet 5.5 | Final doc cleanup (ACT-049) | Human asked for the fixes and the branch; AI edited the README and requirements checklist; human review TBD |

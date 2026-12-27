@@ -1596,3 +1596,36 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-049: Final doc cleanup
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+
+### Human Request
+
+- Check the repository against the brief and fix what a reader of the repo would get wrong
+- Do the work on a new branch, with neutral names for the branch and commits
+
+### AI Execution
+
+- Compared the brief with the README, `PROJECT_REQUIREMENTS.md`, `docs/discovery.md` and the code layout
+- Added a short summary, a requirement coverage table and a repository map to `README.md`
+- Replaced the stale `M2–M6, G1–G2, B1–B3 | ⬜` row of the feature status with one row per item
+- Ticked the coverage checklist in `PROJECT_REQUIREMENTS.md` §8, except B1
+
+### AI Decisions / Recommendations
+
+- B1 stays unticked: voice calls are out of scope (SD-17)
+- Ticks mean built and covered by tests, not checked on the live link
+- No business rule changed, so no SD entry is needed
+
+### Human Decisions
+
+- The branch and the scope of the cleanup; no other decision recorded
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
