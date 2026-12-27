@@ -314,13 +314,17 @@ class TurnService:
                             write.id, deadline=self._deadline(WRITE_BUDGET_S), background=True
                         )
                 else:
-                    closed = Decision(
-                        changes=ConversationChanges(
-                            state=State.CLOSED, outcome=Outcome.CLOSED_IN_TMS, resolved_at=ctx.now
-                        ),
-                        timeline=(TimelineSpec(TimelineType.NDR_CLOSED_IN_TMS),),
-                    )
-                    await self._apply(lease, ctx, closed, done=done)
+                    if results := self._unapplied(ctx):  # our write closed it, and nobody said so yet
+                        await self._apply_results(lease, results, done)
+                        ctx = await self._load(conversation_id)
+                    if ctx.conv.state not in (State.CLOSED, State.STOPPING):
+                        closed = Decision(
+                            changes=ConversationChanges(
+                                state=State.CLOSED, outcome=Outcome.CLOSED_IN_TMS, resolved_at=ctx.now
+                            ),
+                            timeline=(TimelineSpec(TimelineType.NDR_CLOSED_IN_TMS),),
+                        )
+                        await self._apply(lease, ctx, closed, done=done)
             return await self._result(conversation_id, done)
 
     async def advance_stop_plan(self, conversation_id: str, *, deadline: Deadline) -> TurnResult:
@@ -886,6 +890,18 @@ class TurnService:
     def _require(fix: str, allowed: frozenset[str]) -> None:
         if fix not in allowed:
             raise InvalidAction("the brand does not allow this action")
+
+    def _unapplied(self, ctx: TurnContext) -> list[SettledWrite]:
+        """The writes that a conversation still in WRITING was waiting for, once the TMS took them."""
+        rows = [w for a, w in ctx.writes.by_action.items() if a is not Action.OPT_OUT]
+        if ctx.conv.state is not State.WRITING or not rows:
+            return []
+        asked_at = max(w.created_at for w in rows)  # writes of one turn share their time
+        return [
+            self._settled(w, _stored(w))
+            for w in rows
+            if w.created_at == asked_at and ctx.writes.applied(w.action)
+        ]
 
     def _settled(
         self, write: WriteRow, result: WriteResult, source: str | None = None

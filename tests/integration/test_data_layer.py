@@ -50,7 +50,7 @@ from app.db.repos.ingestion import PollStateRepo
 from app.db.repos.jobs import JobRepo
 from app.db.repos.messages import MessageRepo
 from app.db.repos.ops import AlertRepo, HeartbeatRepo, PincodeCacheRepo, RateRepo
-from app.db.repos.shipments import NdrRepo, ShipmentRepo
+from app.db.repos.shipments import NdrRepo, SeenNdr, ShipmentRepo, UnseenNdr
 from app.db.repos.write import WriteRepo
 from app.llm.registry import MODELS
 from app.llm.types import CostRange, Usage
@@ -159,7 +159,7 @@ async def test_migrations_apply_once_and_rerun_does_nothing(make_database):
     try:
         assert await applied_versions(first) == set()
         results = await asyncio.gather(migrate(first), migrate(second))
-        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005", "0006"]]
+        assert sorted(results) == [[], ["0001", "0002", "0003", "0004", "0005", "0006", "0007"]]
         assert await migrate(first) == []
         assert await applied_versions(first) == {version for version, _ in migration_files()}
         tables = await first.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
@@ -189,7 +189,7 @@ def test_cli_migrate(make_database, tmp_path):
         assert result.returncode == 0, result.stderr
         return result.stdout.strip()
 
-    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005, 0006"
+    assert run() == "migrations: applied 0001, 0002, 0003, 0004, 0005, 0006, 0007"
     assert run() == "migrations: up to date"
 
 
@@ -566,16 +566,28 @@ async def test_ingestion_repositories(db):
         row = await NDRS.get(tx, TENANT, "NDR1")
         assert row.items == ndr.items and row.last_seen_open_at is not None and row.cod_amount == 499
         assert (await NDRS.get_many(tx, [(TENANT, "NDR1")]))[(TENANT, "NDR1")].awb == "AWB1"
-        assert await NDRS.existing_ids(tx, TENANT, ["NDR1", "NDR2"]) == {"NDR1"}
-        assert await NDRS.count_open(tx, TENANT) == 1
         later = now() + timedelta(hours=1)
-        assert [n.ndr_id for n in await NDRS.sweep_candidates(tx, TENANT, later)] == ["NDR1"]
+        # stored without the poller, as the eval hooks do: not known to it, and never judged
+        assert await NDRS.seen(tx, TENANT, ["NDR1", "NDR2"]) == [SeenNdr("NDR1", open=True, marked=False)]
+        assert await NDRS.unseen(tx, TENANT, 9) == []
+        assert not await NDRS.any_seen_by(tx, TENANT, ["NDR1"], later)
+        await NDRS.seen_open(tx, TENANT, ["NDR1"], 3, later)
+        assert await NDRS.seen(tx, TENANT, ["NDR1"]) == [SeenNdr("NDR1", open=True, marked=True)]
+        assert not await NDRS.any_seen_by(tx, TENANT, ["NDR1"], now())
+        assert await NDRS.any_seen_by(tx, TENANT, ["NDR1"], later)
+        await seed_ndr(tx)  # the eval hooks again: the mark stays
+        assert await NDRS.unseen(tx, TENANT, 3) == []
+        assert await NDRS.unseen(tx, TENANT, 4) == [UnseenNdr("NDR1", "AWB1")]
         await NDRS.set_handled_by_us(tx, TENANT, "NDR1")
         assert (await NDRS.get(tx, TENANT, "NDR1")).handled_by_us
         await NDRS.set_handled_by_us(tx, TENANT, "NDR1", False)  # the conversation was opened again
         assert not (await NDRS.get(tx, TENANT, "NDR1")).handled_by_us
-        assert await NDRS.mark_closed(tx, TENANT, "NDR1")
-        assert not await NDRS.mark_closed(tx, TENANT, "NDR1")
+        assert await NDRS.mark_closed(tx, TENANT, "NDR1", later)
+        assert not await NDRS.mark_closed(tx, TENANT, "NDR1", later)
+        assert await NDRS.unseen(tx, TENANT, 4) == []
+        await NDRS.seen_open(tx, TENANT, ["NDR1"], 4, later)
+        row = await NDRS.get(tx, TENANT, "NDR1")
+        assert (row.tms_status, row.closed_seen_at) == ("open", None)
         await SHIPMENTS.set_status(tx, TENANT, "AWB1", "RTO_CONFIRMED", later)
         await SHIPMENTS.set_status(tx, TENANT, "AWB1", "NDR", now())  # older: ignored
         assert (await SHIPMENTS.get(tx, TENANT, "AWB1")).last_status == "RTO_CONFIRMED"
@@ -586,14 +598,15 @@ async def test_ingestion_repositories(db):
         assert await CONTACTS.get_fresh_opt_out(tx, contact.id) is True
         assert (await seed_ndr(tx))[0].opted_out  # an upsert keeps the suppression
 
-        assert await polls.get(tx, TENANT) is None
-        state = PollStateRow(
-            tenant_ref=TENANT, id_prefix="NDR", cursor_seq=2**40, baseline_completed_at=now()
-        )
-        await polls.save(tx, state)
-        await polls.save(tx, state.model_copy(update={"sweep_page": 3, "cursor_trusted": False}))
+        fresh = PollStateRow(tenant_ref=TENANT)
+        assert await polls.get(tx, TENANT) == fresh == await polls.lock(tx, TENANT)
+        await polls.update(tx, TENANT, sweep_id=1, next_page=40, closed_marker=["NDR9"], last_tail_at=later)
+        await polls.update(tx, TENANT, next_page=None)
         saved = await polls.get(tx, TENANT)
-        assert (saved.sweep_page, saved.cursor_trusted, saved.cursor_seq) == (3, False, 2**40)
+        assert (saved.sweep_id, saved.next_page, saved.closed_marker) == (1, None, ["NDR9"])
+        assert (saved.last_tail_at, saved.load_completed_at, saved.sweep_doubt) == (later, None, False)
+        with pytest.raises(ValueError):
+            await polls.update(tx, TENANT, cursor_seq=1)
 
 
 async def test_conversation_lists_and_outside_lease_columns(db):
@@ -732,8 +745,10 @@ async def test_migration_0002_prices_the_calls_already_recorded(make_database, t
     try:
         shutil.copy(first, tmp_path)
         await migrate(connection, tmp_path)
-        # today's code writes the seed row, and it no longer sets this column (0006)
-        await connection.execute("ALTER TABLE ndr_event ALTER COLUMN ndr_seq DROP NOT NULL")
+        # today's code writes the seed row (0006, 0007)
+        await connection.execute(
+            "ALTER TABLE ndr_event ALTER COLUMN ndr_seq DROP NOT NULL, ADD COLUMN feed_sweep_id int"
+        )
         database = await Database.connect(url)
         try:
             conv = await seed_conversation(database)

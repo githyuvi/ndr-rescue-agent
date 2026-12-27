@@ -1,7 +1,5 @@
 # LLD 03: Ingestion
 
-> **Status: partly built.** Phase 14 ([plan](../development/phases/phase-14-ingestion-redesign.md)) builds this file. Built: every record on its own, and parked records (`BadItem` and `FeedPage` in §1, and §3.7 except the mark and reopening). Until step 2, the code runs the earlier poller (ID cursor, forward sweep, closure lookups), which this file described up to commit `0e75c6b` (DEV-033). There, the parked alert is raised as soon as a record is parked, and cleared once the feed has not shown one for two sweep cycles.
-
 Implements ARCHITECTURE.md §4.1 steps 1 and 2, §6.1, T14 (new versus backlog), T15, T22 and T32. Runs in the worker process. Code: `app/ingestion/` (`poller.py`, `store.py`, `upsert.py`) and `app/api/tms_webhook.py`.
 
 **Facts it rests on**, confirmed by the project owner on 2026-12-26 and 2026-12-27:
@@ -36,30 +34,30 @@ class FeedPage:
     items: list[NdrItem | BadItem]      # in feed order
     page: int; total: int; next_page: int | None
 
-# app/ingestion/upsert.py
+# app/ingestion/store.py
 @dataclass
 class StoreResult:
-    inserted: list[str]; parked: list[str]; reopened: list[str]
+    inserted: list[str]; parked: int; reopened: list[str]
     order_broken: bool        # an unknown record stood before a known one in the same response
 
 # app/ingestion/poller.py
 @dataclass
 class CatchUp:                # in memory: a restart begins the catch-up again
-    since: datetime; phase: Literal["back", "forward"]; page: int
+    phase: Literal["back", "forward"]; page: int | None     # None: the last page of the closed list
 ```
 
 **Known** means the poller has seen it: a row in `ndr_event` with `feed_sweep_id` not null, or a row in `feed_item_parked`. An NDR that only the eval hooks stored has a null mark, so it is never an anchor and never judged closed.
 
 **`feed_sweep_id`**, the mark, is the number of the last sweep in which the NDR was seen open. An NDR stored while a sweep runs gets that sweep's number, so the sweep cannot judge it.
 
-Constants (`poller.py`):
+Constants (`poller.py`; `CATCHUP_GAP` and `STORE_BATCH` in `store.py`):
 
 | Name | Value | Use |
 |---|---|---|
 | `LOCK_RETRY_S` | 15 s | Retry the poller lock |
 | `HINT_GAP` | 20 s | Minimum gap between tail polls caused by the webhook, which anyone can call |
 | `AUTH_BACKOFF_S` | 300 s | After `TmsAuthError` |
-| `RETRY_S`, `RETRY_SLOW_S` | 15 s, 60 s | After a failed read; after five in a row |
+| `RETRY`, `RETRY_SLOW` | 15 s, 60 s | After a failed read; after five in a row |
 | `TAIL_DEADLINE_S` | 90 s | A tail page. Long enough to wait for the next minute, see §3.3 |
 | `PAGE_DEADLINE_S` | 20 s | Every other read |
 | `CLOSED_CHECK_EVERY` | 5 min | Closed total check |
@@ -80,37 +78,44 @@ class Poller:
                  clock: Clock, settings: Settings) -> None: ...
     async def run(self, stop: asyncio.Event) -> None: ...   # loops step() until stop; then close()
     async def step(self) -> float: ...                      # one piece of due work; seconds until the next
-    async def tail_poll(self) -> None: ...
-    async def closed_check(self) -> None: ...
-    async def catchup_step(self) -> None: ...               # one page of the closed list
-    async def sweep_step(self) -> None: ...                 # start, one page, one lookup, or finish
+    async def tail_poll(self, state: PollStateRow) -> None: ...
+    async def closed_check(self, state: PollStateRow) -> None: ...
+    async def catchup_step(self, state: PollStateRow) -> None: ...   # one page of the closed list
+    async def sweep_step(self, state: PollStateRow) -> None: ...     # start, one page, one lookup, or finish
     def hint(self) -> None: ...                             # NOTIFY poll_hint: poll the tail soon
     async def close(self) -> None: ...
 
 class FeedStore:                                            # app/ingestion/store.py: every state change
-    """Each method is one transaction. Those that move a sweep return False, and change nothing,
-    when the sweep or its page is not the one the caller read (§3.8)."""
-    async def state(self) -> PollState: ...
-    async def save_tail(self, items, *, total: int, at: datetime, gap: bool) -> StoreResult: ...
-    async def start_sweep(self, *, after: int, pages: int, closed_total: int, at: datetime,
-                          marker: Sequence[str] | None) -> bool: ...
-    async def save_sweep_page(self, sweep_id: int, page: int, items) -> StoreResult | None: ...
+    """Each method is one transaction, save_tail one per batch. Those that move a sweep return False
+    or None, and change nothing, when the sweep or its page is not the one the caller read (§3.8)."""
+    async def state(self) -> PollStateRow: ...
+    async def known(self, items) -> list[bool]: ...
+    async def save_tail(self, items, *, total: int, at: datetime, first: bool) -> StoreResult: ...
+                                                            # first: the first good poll of this process
+    async def start_sweep(self, *, after: int, open_total: int, first_page: int, closed_total: int,
+                          at: datetime, marker: Sequence[str] | None = None) -> bool: ...
+    async def save_sweep_page(self, sweep_id: int, page: int, items, at: datetime) -> StoreResult | None: ...
     async def unseen(self, sweep_id: int) -> list[UnseenNdr]: ...        # open, marked by an older sweep
-    async def doubt(self, sweep_id: int) -> bool: ...
-    async def save_lookup(self, sweep_id: int, ndr_id: str, closed: bool) -> bool: ...
-    async def finish_sweep(self, sweep_id: int, *, close: Sequence[str], new_base: int | None,
-                           at: datetime) -> bool: ...
-    async def abort_sweep(self, sweep_id: int, at: datetime) -> bool: ...
-    async def save_closed_page(self, items, *, at: datetime) -> StoreResult: ...
+    async def doubt(self, sweep_id: int, *, unseen: int, closed_since: int) -> bool: ...
+    async def save_lookup(self, sweep_id: int, ndr_id: str, *, closed: bool, at: datetime) -> bool: ...
+    async def finish_sweep(self, sweep_id: int, *, close: Sequence[str], believed: bool,
+                           at: datetime) -> bool: ...       # believed: move closed_total_base
+    async def abort_sweep(self, sweep_id: int, page: int, at: datetime) -> bool: ...
+    async def read_failing(self, detail: dict) -> None: ...              # the alert
+    async def anchored(self, items, state: PollStateRow) -> bool: ...    # known before the gap (§3.6)
+    async def save_closed_page(self, items, at: datetime) -> StoreResult: ...
     async def end_catchup(self, since: datetime) -> None: ...
 
 class NdrUpserter:
-    async def insert(self, tx, item: NdrItem, *, mark: int, is_new: bool, status: Literal["open","closed"],
-                     brand: BrandConfig, at: datetime) -> bool: ...      # False: it existed; only its mark is set
-    async def park(self, tx, item: BadItem | NdrItem, *, reason: str, at: datetime) -> None: ...
+    async def brands_for(self, items) -> dict[str, BrandConfig]: ...     # read before the transaction
+    async def insert(self, tx, tenant_ref: str, item: NdrItem, *, mark: int, is_new: bool,
+                     status: Literal["open", "closed"], brand: BrandConfig, at: datetime) -> bool: ...
+                     # False: it existed, only its mark is set; UnusableRecord: nothing stored
+    async def park(self, tx, tenant_ref: str, item: BadItem | NdrItem, *, reason: str, at: datetime) -> None: ...
     async def mark_closed(self, tx, tenant_ref: str, ndr_id: str, at: datetime) -> bool: ...
 
 def pages_for(total: int) -> int: ...     # max(1, ceil(total / 50))
+def next_minute(now: datetime) -> datetime: ...
 
 # app/api/tms_webhook.py
 def tms_webhook_router(db: Database, recorder: Recorder) -> APIRouter: ...   # POST /api/tms/webhook, §3.10
@@ -134,7 +139,7 @@ step():
   otherwise return the seconds until the earliest of them
 ```
 
-Each step reads one page, so a sweep of any length never holds back the tail poll. The lock is the same advisory lock as before (`ndr-poller`, on a connection of its own), so the old and the new poller cannot run together during a deploy.
+Each step reads one page, so a sweep of any length never holds back the tail poll. The lock is an advisory lock (`ndr-poller`) on a connection of its own, so two versions of the worker cannot both poll during a deploy.
 
 The limiter's classes set the pace: P1 (20) for the tail poll, P2 (12) for everything else. When there is no slot, the client raises `TmsNoSlot` (02 §3.8): the step is retried at the next minute and is not counted as a failure.
 
@@ -151,7 +156,7 @@ The first load is sweep number 1. It differs from a later sweep in four ways:
 
 `closed_total_base` is 0 until it finishes, so NDRs from an earlier version of the poller that have closed since are closed by it too.
 
-`load_completed_at` decides whether the load is done, not whether the table is empty. The first start after migration `0007` therefore runs one load, and NDRs that the earlier design skipped are stored as backlog.
+`load_completed_at` decides whether the load is done, not whether the table is empty. The first start after migration `0007` therefore runs one load.
 
 ### 3.3 Tail poll: new NDRs (class P1)
 
@@ -180,7 +185,7 @@ A sweep reads the whole open list backward. What it did not see has closed.
 
 ```text
 start:   closed = closed total of the TMS
-         store.start_sweep(pages = pages_for(st.open_total), closed_total = closed)
+         store.start_sweep(first_page = pages_for(st.open_total), closed_total = closed)
 page p:  items = read open p
          store.save_sweep_page(p): mark the known, insert the unknown, next_page = p - 1
              unknown before known in this response:   feed_order_violation, sweep_doubt = true
@@ -204,7 +209,7 @@ finish (next_page = 0):
 | A record is inserted into the middle during the sweep and pushes another one onto a page already read | An unknown record on a lower page |
 | The TMS answers 200 with an empty or short list | More NDRs unseen than the TMS says have closed |
 
-In doubt, nothing is closed on the sweep's word. The TMS is asked about each NDR instead, at most 20 a sweep. Each answer is saved on its own, so lookups never start over.
+In doubt, nothing is closed on the sweep's word. The TMS is asked about each NDR instead, at most 20 a sweep. Each answer is saved on its own, so lookups never start over. An NDR the TMS does not know, or whose record cannot be read, counts as open.
 
 **A page that fails.** A page is never skipped: its 50 NDRs would look closed. After five failed reads (each already retried by the client) the sweep is given up, nothing is closed, `feed_read_failing` is raised, and the next one starts after the normal wait.
 
@@ -226,6 +231,7 @@ end:      clear catchup_since
 
 - NDRs stored after `since` do not count as known. The tail poll runs first after a restart, and one of its NDRs could close before the catch-up reads and hide the older ones.
 - The first pass stores nothing, because reading the closed list backward can skip a record.
+- A closed record that cannot be used is only logged: nobody needs to act on it.
 - A failed read starts the catch-up again a minute later. `catchup_since` stays set until it succeeds.
 - These NDRs get two timeline entries (`NDR_INGESTED`, `NDR_CLOSED_IN_TMS`) and **no conversation**, so nobody is messaged. The console list and the metrics start from conversations and do not show them.
 
@@ -244,7 +250,7 @@ Each record has a savepoint of its own, so one bad record never affects the othe
 
 Everything needed to go on is in `poll_state`. A sweep continues at `next_page`.
 
-The advisory lock allows one poller. If a stalled process outlives its lock, it must not harm the next one. So every statement that moves a sweep names what it read (`WHERE sweep_id = $1 AND next_page = $2`) and writes an absolute value. No row updated means the transaction is rolled back and the poller loads the state again.
+The advisory lock allows one poller. If a stalled process outlives its lock, it must not harm the next one. So every transaction of `FeedStore` locks the `poll_state` row first. One that moves a sweep compares `sweep_id` and `next_page` with what its caller read, and writes absolute values. If they differ it changes nothing, and the next step reads the state again.
 
 ### 3.9 NDR closed in the TMS
 
@@ -266,16 +272,16 @@ The webhook never creates an NDR. Its authentication is unknown (Q10), so any ca
 
 ### 3.11 Alerts
 
-Raised when the event happens. All of them clear at the end of the next sweep that ran without a doubt and without raising one again.
+Raised when the event happens. The first three below, and `feed_read_failing`, clear at the end of the next sweep that ran without a doubt and did not raise them again. The other two describe what a sweep saw, so its end sets or clears them.
 
 | Alert | Raised when | Detail |
 |---|---|---|
 | `feed_order_violation` | An unknown record stood before a known one | page |
 | `feed_closures_held` | A sweep would have closed more than the TMS says has closed | unseen, closed since |
-| `feed_items_parked` | A record is parked | count, up to 20 NDR IDs |
-| `feed_read_failing` | A sweep page failed five times, or no tail poll succeeded for 5 min | page |
 | `ndr_reopened` | A closed NDR is in the open list again | NDR IDs |
-| `sweep_cycle_overrun` | A sweep took more than 30 min (twice `SWEEP_TARGET_CYCLE`) | minutes, pages |
+| `feed_read_failing` | A sweep page failed five times, or no tail poll succeeded for 5 min | which read, page |
+| `feed_items_parked` | A record is parked; cleared as soon as none has been seen since the last sweep began | count, up to 20 NDR IDs |
+| `sweep_cycle_overrun` | A sweep took more than 30 min (twice `SWEEP_TARGET_CYCLE`). Not for the first load | minutes, pages |
 
 `feed_id_pattern_changed` and `feed_count_mismatch` are no longer raised.
 
@@ -290,6 +296,8 @@ Simulated with a fake TMS: 8% failed reads, other calls on the same key, 20 runs
 | Closure noticed, median / worst | 8 / 19 min | 12 / 25 min | 40 / 112 min |
 | Our requests a minute | 3.9 | 8.4 | 13.0 |
 | First load | 4 min | 8 min | 38 min |
+
+These figures come from the reference simulation. The real poller, run for three days at each size, gives about the same (phase 14, Results).
 
 "Lost" leaves out NDRs that close during the very first load before their page is read: 12 in the 20 runs at 20,000, none at the other sizes.
 
@@ -309,7 +317,7 @@ Time to first contact: up to about 2 min to find the NDR and about 3 s to post t
 | Our key rejected | `TmsAuthError` | Alert `tms_auth_failed`; back off 300 s; cleared by the next good poll | No new NDRs until fixed |
 | One record unreadable or refused by the database | `BadItem`, `ValueError`, a data or constraint error | Parked and alerted (§3.7) | Not contacted (SD-65) |
 | Connection to the database lost | Any other asyncpg error | The transaction rolls back; the step is repeated after 15 s | None |
-| The sweep moved on without us | A state change updates no row | Roll back, load the state again (§3.8) | None |
+| The sweep moved on without us | `sweep_id` or `next_page` differ under the row lock | Change nothing, read the state again (§3.8) | None |
 | Sweep in doubt | §3.4 | Lookups instead of closing | Closures noticed later |
 | Worker dies | Heartbeat stale | `worker_stale` from the web process (04 §3.6) | — |
 
@@ -338,4 +346,4 @@ Time to first contact: up to about 2 min to find the NDR and about 3 s to post t
 - Write-back leaves `tms_status` alone; a booking that settled just before the closure keeps its outcome (05 §3.10).
 - Webhook, rejected key, `worker_stale`, as before.
 
-**Simulation** (`tests/integration/test_ingestion_simulation.py`): the real poller against the fake feed on a fake clock, for the cases of §3.12. A short version runs in CI; the full one by flag.
+**Simulation** (`tests/integration/test_ingestion_simulation.py`): the real poller against the fake feed on a fake clock, for the cases of §3.12. A short version (600 open NDRs, a few hours) runs in CI; `scripts/test-integration.sh --full-simulation` adds whole days at up to 20,000.

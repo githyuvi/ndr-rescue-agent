@@ -83,8 +83,8 @@ JITTER_S = 0.25
 | Class | Used for | Ceiling | Expected use at pilot scale |
 |---|---|---|---|
 | **P0** | Writes, and reads that block a customer reply (pincode check, in-turn reconciliation) | 27 | Under 1 a minute on average, in bursts |
-| **P1** | First-contact work: cursor poll, eval-start lookup | 20 | About 2 a minute |
-| **P2** | Rolling sweep, forced full sweep, baseline, closure lookups | 12 | About 3 a minute |
+| **P1** | First-contact work: tail poll, eval-start lookup | 20 | About 1 a minute |
+| **P2** | First load, sweep, closed check, catch-up, closure lookups | 12 | About 3 a minute |
 | **P3** | Background reconciliation reads, set-up calls | 8 | About 0 |
 
 A ceiling is on the total used in the minute, by every class. The highest one stops below 30 to leave a margin for clock skew between us and the TMS, whose window is a fixed clock minute [Obs].
@@ -93,14 +93,14 @@ A ceiling is on the total used in the minute, by every class. The highest one st
 
 | Call | Class | On success | Worth knowing |
 |---|---|---|---|
-| `GET /v1/ndr?status=&page=&per_page=50` | P1 cursor, P2 sweep and baseline | `{data[], page, per_page, total, next_page}` | No time filter or sort; 50 a page at most |
+| `GET /v1/ndr?status=&page=&per_page=50` | P1 tail poll, P2 the rest of ingestion | `{data[], page, per_page, total, next_page}` | No time filter or sort; 50 a page at most |
 | `GET /v1/ndr?awb=` | P1 eval start, P2 closure lookup | One item with its own `status` | A `status` filter is ignored here (n=1) |
 | `GET /v1/shipments/{awb}` | P0 in a turn, P3 in the background | Status, payment mode, address, next attempt, opted out, timeline | 6–14% returned 5xx; all recovered within 3 retries |
 | `GET /v1/pincodes/{pin}` | P0 | `{pincode, valid, serviceable}` | A non-numeric value gives a 404, so the format is checked in code first |
 | `POST …/reattempt` | P0 | `REATTEMPT_SCHEDULED`; the NDR leaves the open feed | 422 `BAD_DATE`, `BAD_SLOT`; 409 `OPTED_OUT`. A second one overwrites the slot. |
 | `POST …/address` | P0 | Snapshot with line1 masked; the NDR **stays open** | 422 `BAD_PINCODE`, `NOT_SERVICEABLE` |
 | `POST …/payment-mode` | P0 | `PREPAID_PENDING` with a payment link; the NDR **stays open** | — |
-| `POST …/rto` | P0 | `RTO_CONFIRMED` | 409 `OPTED_OUT` after an opt-out, so an RTO goes first |
+| `POST …/rto` | P0 | `RTO_CONFIRMED`; the NDR leaves the open feed | 409 `OPTED_OUT` after an opt-out, so an RTO goes first |
 | `POST …/opt-out` | P0 | `opted_out: true` | A booked slot is not cancelled |
 | `POST /v1/webhooks`, `POST /v1/sandbox/ndr` | P3 | — | Set-up and tests only. The sandbox ignores an `awb` we send. |
 

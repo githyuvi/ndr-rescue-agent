@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-27. **Phase:** 00–13 built and merged to `main`; 14 approved, step 1 of 4 built. **Next:** phase 14 step 2.
+**Updated:** 2026-12-27. **Phase:** 00–13 built and merged to `main`; 14 built on a branch, not merged. **Next:** review and merge phase 14.
 
 ## Done
 | Phase | Delivered |
@@ -19,24 +19,24 @@
 | 11 | React frontend served by the web process |
 | 12 | Eval harness (`eval_harness/`), fault soak, PII canary, `purge-raw-pii`, CI workflow |
 | 13 | Per-model modules in `app/llm/`, USD cost ranges, migration `0002` |
-| 14, step 1 | Feed records read and stored one by one, unusable ones parked with an alert, migration `0006` |
+| 14 | Feed records stored one by one, unusable ones parked with an alert; new poller (tail poll, backward sweep, catch-up after downtime); ingestion simulation; migrations `0006` and `0007` |
 
 Results are in each phase file.
 
 ## Test results (2026-12-27)
-`scripts/test-unit.sh`: 13121 passed, 30 frontend tests. `scripts/test-integration.sh`: 209 passed. `scripts/eval-harness.sh` (2026-12-24): 299/300 with the stand-in.
+`scripts/test-unit.sh`: 13122 passed, 30 frontend tests. `scripts/test-integration.sh`: 245 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in.
 
 ## Local state
-The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with reminders queued. Starting the server again runs those jobs.
+The dev database holds the open sandbox NDRs (2,024 after the phase 14 live check), with reminders queued. Starting the server again runs those jobs.
 
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
 - SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
-- Not verified: Docker, native-language wording, NDR closure and the sweep cycle live, writes to the live sandbox, Safari.
+- Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.
 - No phase covers deployment. It is described in `DEPLOYMENT.md`.
-- Ingestion still runs the ID cursor and forward sweep (DEV-033). It stores every usable record, but stays in slow full sweeps when it misses one. Phase 14 step 2 replaces it.
+- Migration `0008` (drop the unused columns of the earlier poller) waits until phase 14 is deployed (LLD 01 §1.11).
 
 ## Next action
-Build phase 14 step 2 ([phase file](phases/phase-14-ingestion-redesign.md), design in LLD 03).
+Review and merge phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)), deploy it, then write migration `0008`.

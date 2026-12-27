@@ -15,7 +15,7 @@ Each module file has the six sections the `/lld` skill asks for: data structures
 |---|---|---|
 | [01-data-model.md](01-data-model.md) | PostgreSQL schema, repositories, encryption, Recorder (timeline, cost, notifications) | §5, I6 |
 | [02-tms-client.md](02-tms-client.md) | TMS client, rate limiter (PostgreSQL and in-memory), retries, eval key store | §6.1, I1 |
-| [03-ingestion.md](03-ingestion.md) | Tail poll, sweep, closures, catch-up after downtime, TMS webhook (redesigned, built in phase 14) | §4.1, §6.1 |
+| [03-ingestion.md](03-ingestion.md) | Tail poll, sweep, closures, catch-up after downtime, TMS webhook | §4.1, §6.1 |
 | [04-jobs-scheduler.md](04-jobs-scheduler.md) | Job queue, runner, timers, heartbeat, maintenance | §2.2, §4.4 (timers), §8 |
 | [05-conversation-engine.md](05-conversation-engine.md) | `TurnService`, lease, state machine, flows, interrupts, STOP plan | §4.2, §4.4, §4.5, I4 |
 | [06-understanding-llm.md](06-understanding-llm.md) | Script and language detection, code rules, PII masker, LLM gateway | §5.3, §6.2, I2, I7 |
@@ -38,7 +38,7 @@ app/
   db/                       pool.py, tx.py, errors.py, migrate.py, migrations/000N_*.sql, repos/*.py
   recorder/                 recorder.py, details.py (MaskedDetails), events.py (NOTIFY events)
   tms/                      client.py, models.py, errors.py, limiter.py, eval_keys.py
-  ingestion/                poller.py, checks.py, upsert.py
+  ingestion/                poller.py, store.py, upsert.py
   jobs/                     queue.py, runner.py, handlers.py, heartbeat.py, monitor.py, maintenance.py, purge.py
   conversation/             turn_service.py, lease.py, types.py, decide.py, flows.py
   understanding/            script.py, rules.py, masker.py, gateway.py, schema.py, lexicons/
