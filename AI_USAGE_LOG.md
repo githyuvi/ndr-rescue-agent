@@ -1422,3 +1422,41 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-044: More LLM models and 500 cases for comparing them
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.6 (model research), Sonnet 5.6 (build)
+
+### Human Request
+
+- Find out which models could be used besides DeepSeek, including Gemma, GLM, Kimi, Sonnet, and Haiku at a higher effort
+- Get the codebase ready for Haiku, Sonnet, Sarvam and GPT-6 Luna, create 500 more test cases to test the models with, and give links for the API keys
+- Then: skip OpenAI for now because of payment issues; test only Haiku, Sonnet, DeepSeek and Sarvam
+- Pasted Sarvam's setup instructions, which ask for one working API call
+
+### AI Execution
+
+- Read the providers' documents and compared price, reasoning settings, JSON support and data terms
+- Added six registered models next to `deepseek-flash`: Haiku 5.5 (reasoning off, medium, high), Sonnet 5.6, GPT-6 Luna and Sarvam 105B Conversations, with their request, usage, error, price and limit modules, a key per provider and mock-transport tests
+- Wrote 500 chats on existing and new events, 125 in each of the four languages. Ran them through the application with a stand-in that returns the intended meaning of every message: 495 pass, and the other five fail because the masker hides dates or ordinary words as an address
+- Saved the Sarvam key to the git-ignored `.env`. Used the existing OpenAI-compatible client, so the `sarvamai` package was not added
+- One real call each with DeepSeek, the four Claude setups and Sarvam, all valid. GPT-6 Luna is not tried on the real API. No accuracy run with any new model yet
+- Artifacts: `app/llm/`, `app/config.py`, `eval_harness/`, `tests/unit/`, `.env.example`, `.importlinter`, `pyproject.toml`, `uv.lock`, `README.md`, `docs/lld/06-understanding-llm.md`, `docs/lld/10-http-api.md`, `docs/lld/README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Keep `deepseek-flash` as the model in use; the others are for comparison
+- Report Sarvam's rupee prices in USD at the 90 INR of SD-49
+- Fix the masker before comparing models, because it fails some cases for every model
+
+### Human Decisions
+
+- Chose the models to test, and left GPT-6 Luna out for now
+- Provided the Anthropic and Sarvam keys
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD

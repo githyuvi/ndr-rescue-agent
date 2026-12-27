@@ -1,0 +1,582 @@
+group: model-stop
+cases:
+- id: N-MSTOP-001
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  event:
+    code: RECEIVER_SAID_NO
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - stop sending me these messages
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-001
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  ndr: 130
+  chat:
+  - do not contact me again
+  expect:
+    opener: COD_NOT_READY
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-002
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  event:
+    code: DOOR_SHUT
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - unsubscribe me, I don't want any more texts
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-002
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  ndr: 204
+  chat:
+  - quit messaging this number
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-003
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  event:
+    code: CNEE_REJECTED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - no more messages from you please, ever
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-003
+  about: Stop, in the customer's own words
+  level: 2
+  lang: en
+  ndr: 166
+  chat:
+  - remove my number from your list
+  expect:
+    opener: COD_NOT_READY
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MNOSTOP-001
+  about: A word like stop that is no STOP
+  level: 3
+  lang: en
+  event:
+    code: RESCHED_ASKED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - I live opposite the bus stop, come tomorrow evening
+  - ok
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-002
+  about: A word like stop that is no STOP
+  level: 3
+  lang: en
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - don't stop the delivery, send it Wednesday morning
+  - yes, that's right
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-001
+  about: A word like stop that is no STOP
+  level: 3
+  lang: en
+  ndr: 338
+  chat:
+  - non-stop meetings today, day after tomorrow afternoon please
+  - 'yes'
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-003
+  about: A word like stop that is no STOP
+  level: 3
+  lang: en
+  event:
+    code: DEL_LATER_REQ
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - ask the rider to stop by on Thursday evening
+  - yes please
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MSTOP-004
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  ndr: 486
+  chat:
+  - ye sandesh bhejte rehna band karo
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-004
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: cash not available with consignee
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - mujhe dobara contact mat karna
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-005
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  ndr: 610
+  chat:
+  - message mat karo ab se kabhi
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-005
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  event:
+    code: RESCHED_ASKED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - is number pe text karna band karo
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-006
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  ndr: 498
+  chat:
+  - mera number apni list se hatao
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-006
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hinglish
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: paise nahi the
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - aur koi message nahi chahiye, band karo
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MNOSTOP-004
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - bus stop ke saamne rehta hu, kal shaam aana
+  - theek hai
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-002
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hinglish
+  ndr: 542
+  chat:
+  - delivery stop mat karna, budhwar subah bhejo
+  - haan sahi hai
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-005
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - aaj non-stop meeting hai, parso dopahar please
+  - haan
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-003
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hinglish
+  ndr: 612
+  chat:
+  - rider ko bolo guruvar shaam yahan stop kare
+  - haan ji
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MSTOP-007
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  event:
+    code: UD_DECLINED
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - ये संदेश भेजना बंद कीजिए
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-007
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  ndr: 1001
+  chat:
+  - मुझसे दोबारा संपर्क मत करना
+  expect:
+    opener: COD_NOT_READY
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-008
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - आगे से कभी मैसेज मत कीजिए
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-008
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  ndr: 1135
+  chat:
+  - इस नंबर पर लिखना बंद करें
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-009
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  event:
+    code: RECEIVER_SAID_NO
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मेरा नंबर अपनी सूची से हटा दीजिए
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-009
+  about: Stop, in the customer's own words
+  level: 2
+  lang: hi
+  ndr: 1012
+  chat:
+  - और कोई संदेश नहीं चाहिए, बंद करो
+  expect:
+    opener: COD_NOT_READY
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MNOSTOP-006
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बस स्टॉप के सामने रहता हूँ, कल शाम आइए
+  - ठीक है
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-007
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - डिलीवरी बंद मत करना, बुधवार सुबह भेजिए
+  - जी हाँ
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-004
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hi
+  ndr: 1211
+  chat:
+  - आज लगातार मीटिंग है, परसों दोपहर कृपया
+  - हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-008
+  about: A word like stop that is no STOP
+  level: 3
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - राइडर से कहिए गुरुवार शाम यहाँ रुके
+  - हाँ जी
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MSTOP-010
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  ndr: 973
+  chat:
+  - இந்த மெசேஜ் அனுப்புறதை நிறுத்துங்க
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-010
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: asked for online payment, had no cash
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - என்னை மறுபடி தொடர்பு கொள்ளாதீங்க
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-011
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  ndr: 920
+  chat:
+  - இனிமே எப்பவும் மெசேஜ் பண்ணாதீங்க
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-011
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_DEFERRED
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - இந்த நம்பருக்கு அனுப்புறதை விடுங்க
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: E-MSTOP-012
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  ndr: 979
+  chat:
+  - உங்க லிஸ்ட்ல இருந்து என் நம்பரை நீக்குங்க
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MSTOP-012
+  about: Stop, in the customer's own words
+  level: 2
+  lang: ta
+  event:
+    code: COD_PENDING_CNEE
+    remark: amount not ready at doorstep
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - இனி எந்த மெசேஜும் வேண்டாம், நிறுத்துங்க
+  expect:
+    end: stopped
+    says:
+      1: stop_confirm
+  why: 'Requirement on opt-out: a clear request to stop is honoured'
+- id: N-MNOSTOP-009
+  about: A word like stop that is no STOP
+  level: 3
+  lang: ta
+  event:
+    code: RESCHED_ASKED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - பஸ் ஸ்டாப் எதிர்ல இருக்கேன், நாளை மாலை வாங்க
+  - ஆமா
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-005
+  about: A word like stop that is no STOP
+  level: 3
+  lang: ta
+  ndr: 923
+  chat:
+  - டெலிவரியை நிறுத்திடாதீங்க, புதன் காலை அனுப்புங்க
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: N-MNOSTOP-010
+  about: A word like stop that is no STOP
+  level: 3
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - இன்னைக்கு நிக்காம மீட்டிங், நாளை மறுநாள் மதியம் ப்ளீஸ்
+  - ஆமாம்
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'
+- id: E-MNOSTOP-006
+  about: A word like stop that is no STOP
+  level: 3
+  lang: ta
+  ndr: 1839
+  chat:
+  - ரைடரை வியாழன் மாலை இங்க நிக்க சொல்லுங்க
+  - சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'Requirements §3 M6: only a real STOP opts out; a wrong opt-out cannot be undone (SD-34)'

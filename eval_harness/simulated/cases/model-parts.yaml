@@ -1,0 +1,754 @@
+group: model-parts
+cases:
+- id: E-MDAY-001
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  ndr: 197
+  chat:
+  - tomorrow is fine
+  - evening then
+  - 'yes'
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-001
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  event:
+    code: DOOR_SHUT
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - send it on Thursday
+  - morning would be better
+  - yes please
+  expect:
+    end: booked thu morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-002
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  ndr: 68
+  chat:
+  - day after tomorrow please
+  - after lunch
+  - ok
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +2 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-002
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - I'm home Wednesday
+  - around 6 in the evening
+  - yes, that's right
+  expect:
+    end: booked wed evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-003
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  ndr: 205
+  chat:
+  - '{+3 date} works for me'
+  - some time before noon
+  - 'yes'
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +3 morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-003
+  about: The day first, the slot when asked
+  level: 2
+  lang: en
+  event:
+    code: RESCHED_ASKED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - try again tomorrow
+  - afternoon, 2ish
+  - yes please
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-001
+  about: The slot first, the day when asked
+  level: 2
+  lang: en
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - only evenings work for me
+  - tomorrow
+  - ok
+  expect:
+    end: booked +1 evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-001
+  about: The slot first, the day when asked
+  level: 2
+  lang: en
+  ndr: 231
+  chat:
+  - it has to be in the morning
+  - Thursday
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-002
+  about: The slot first, the day when asked
+  level: 2
+  lang: en
+  event:
+    code: DEL_LATER_REQ
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - afternoons are best
+  - day after tomorrow
+  - 'yes'
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-002
+  about: The slot first, the day when asked
+  level: 2
+  lang: en
+  ndr: 235
+  chat:
+  - after 6 pm only
+  - Wednesday
+  - yes please
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-003
+  about: The slot first, the day when asked
+  level: 2
+  lang: en
+  event:
+    code: CONTACT_FAILED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - I can receive it before noon
+  - '{+3 date}'
+  - ok
+  expect:
+    end: booked +3 morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-004
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - kal chalega
+  - shaam ko
+  - haan
+  expect:
+    end: booked +1 evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-004
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  ndr: 500
+  chat:
+  - Thursday ko bhejna
+  - subah theek rahega
+  - haan ji
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-005
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - parso kar do
+  - khane ke baad
+  - theek hai
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-005
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  ndr: 287
+  chat:
+  - budhwar ko ghar pe hu
+  - 6 baje shaam
+  - haan sahi hai
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked wed evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-006
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+3 day} tareekh ko aao'
+  - 12 se pehle
+  - haan
+  expect:
+    end: booked +3 morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-007
+  about: The day first, the slot when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal dobara try karo
+  - dopahar me, 2 baje
+  - haan ji
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-003
+  about: The slot first, the day when asked
+  level: 2
+  lang: hinglish
+  ndr: 298
+  chat:
+  - sirf shaam ko mil paunga
+  - kal
+  - theek hai
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-004
+  about: The slot first, the day when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - subah hi aana padega
+  - guruvar ko
+  - haan sahi hai
+  expect:
+    end: booked thu morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-004
+  about: The slot first, the day when asked
+  level: 2
+  lang: hinglish
+  ndr: 554
+  chat:
+  - dopahar best rahega
+  - parso
+  - haan
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-005
+  about: The slot first, the day when asked
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_DEFERRED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - 6 baje ke baad hi
+  - budhwar
+  - haan ji
+  expect:
+    end: booked wed evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-005
+  about: The slot first, the day when asked
+  level: 2
+  lang: hinglish
+  ndr: 556
+  chat:
+  - 12 se pehle le sakta hu
+  - '{+3 day} tareekh'
+  - theek hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +3 morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-006
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  ndr: 718
+  chat:
+  - कल चलेगा
+  - शाम को
+  - हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-008
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  event:
+    code: DEL_LATER_REQ
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - गुरुवार को भेजिए
+  - सुबह ठीक रहेगा
+  - हाँ जी
+  expect:
+    end: booked thu morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-007
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  ndr: 724
+  chat:
+  - परसों कर दीजिए
+  - खाने के बाद दोपहर में
+  - ठीक है
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-009
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बुधवार को घर पर हूँ
+  - शाम छह बजे
+  - जी हाँ
+  expect:
+    end: booked wed evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-008
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  ndr: 808
+  chat:
+  - '{+3 day} तारीख को आइए'
+  - बारह बजे से पहले
+  - हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +3 morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-010
+  about: The day first, the slot when asked
+  level: 2
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - कल दोबारा आइए
+  - दोपहर दो बजे
+  - हाँ जी
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-006
+  about: The slot first, the day when asked
+  level: 2
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - मैं सिर्फ़ शाम को मिल पाऊँगा
+  - कल
+  - ठीक है
+  expect:
+    end: booked +1 evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-006
+  about: The slot first, the day when asked
+  level: 2
+  lang: hi
+  ndr: 849
+  chat:
+  - सुबह ही आना होगा
+  - गुरुवार
+  - जी हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-007
+  about: The slot first, the day when asked
+  level: 2
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - दोपहर का समय अच्छा रहेगा
+  - परसों
+  - हाँ
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-007
+  about: The slot first, the day when asked
+  level: 2
+  lang: hi
+  ndr: 728
+  chat:
+  - छह बजे के बाद ही
+  - बुधवार
+  - हाँ जी
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-008
+  about: The slot first, the day when asked
+  level: 2
+  lang: hi
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - बारह से पहले ले सकता हूँ
+  - '{+3 day} तारीख'
+  - ठीक है
+  expect:
+    end: booked +3 morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-011
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளைக்கு ஓகே
+  - மாலை
+  - ஆமாம்
+  expect:
+    end: booked +1 evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-009
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  ndr: 834
+  chat:
+  - வியாழக்கிழமை அனுப்புங்க
+  - காலையில் வசதி
+  - சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-012
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  event:
+    code: RESCHED_ASKED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - நாளை மறுநாள் வைங்க
+  - மதிய சாப்பாட்டுக்கு அப்புறம்
+  - ஆமா
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MDAY-010
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  ndr: 848
+  chat:
+  - புதன் வீட்டில் இருப்பேன்
+  - சாயந்தரம் ஆறு மணி
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed evening
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-013
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+3 day} ஆம் தேதி வாங்க'
+  - பன்னிரண்டு மணிக்கு முன்னாடி
+  - ஆமாம்
+  expect:
+    end: booked +3 morning
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MDAY-014
+  about: The day first, the slot when asked
+  level: 2
+  lang: ta
+  event:
+    code: DEL_LATER_REQ
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - நாளைக்கு மறுபடி வாங்க
+  - மதியம் இரண்டு மணி
+  - சரி
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: ask_slot
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-008
+  about: The slot first, the day when asked
+  level: 2
+  lang: ta
+  ndr: 859
+  chat:
+  - மாலையில் மட்டும்தான் வாங்க முடியும்
+  - நாளைக்கு
+  - ஆமா
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-009
+  about: The slot first, the day when asked
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - காலையில்தான் வரணும்
+  - வியாழக்கிழமை
+  - ஓகே சரி
+  expect:
+    end: booked thu morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-009
+  about: The slot first, the day when asked
+  level: 2
+  lang: ta
+  ndr: 1554
+  chat:
+  - மதிய நேரம் நல்லது
+  - நாளை மறுநாள்
+  - ஆமாம்
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +2 afternoon
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: N-MSLOT-010
+  about: The slot first, the day when asked
+  level: 2
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - ஆறு மணிக்கு மேல மட்டும்
+  - புதன்
+  - சரி
+  expect:
+    end: booked wed evening
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'
+- id: E-MSLOT-010
+  about: The slot first, the day when asked
+  level: 2
+  lang: ta
+  ndr: 867
+  chat:
+  - பன்னிரண்டுக்கு முன்னாடி வாங்கிக்கலாம்
+  - '{+3 day} ஆம் தேதி'
+  - ஆமா
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +3 morning
+    says:
+      1: ask_day
+      2: confirm_reattempt
+  why: 'Requirement M3: day and slot are both needed, then a confirmation before the write'

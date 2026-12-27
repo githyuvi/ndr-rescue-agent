@@ -1,0 +1,850 @@
+group: model-cancel
+cases:
+- id: E-MCAN-001
+  about: A clear cancellation
+  level: 1
+  lang: en
+  ndr: 88
+  chat:
+  - please cancel this order, I don't want it anymore
+  - 'yes'
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-001
+  about: A clear cancellation
+  level: 1
+  lang: en
+  event:
+    code: CNEE_REJECTED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - I'm not taking it. send it back to the seller
+  - yes please
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-002
+  about: A clear cancellation
+  level: 1
+  lang: en
+  ndr: 105
+  chat:
+  - cancel it, I already bought one from a shop
+  - ok
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-002
+  about: A clear cancellation
+  level: 1
+  lang: en
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - I never placed this order, cancel it
+  - yes, that's right
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-003
+  about: A clear cancellation
+  level: 1
+  lang: en
+  event:
+    code: UD_DECLINED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - no need to deliver, I've changed my mind completely
+  - 'yes'
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-003
+  about: A clear cancellation
+  level: 1
+  lang: en
+  ndr: 146
+  chat:
+  - return the parcel, it took too long and I don't need it now
+  - yes please
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-004
+  about: A clear cancellation
+  level: 1
+  lang: en
+  event:
+    code: RECEIVER_SAID_NO
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - kindly cancel, the gift is no longer required
+  - ok
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-004
+  about: A clear cancellation
+  level: 1
+  lang: en
+  ndr: 185
+  chat:
+  - drop the order. I won't accept it if it comes
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MKEEP-001
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  event:
+    code: CNEE_REJECTED
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - don't cancel it! I want it, come tomorrow evening
+  - 'yes'
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-001
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  ndr: 214
+  chat:
+  - please do not return my parcel, deliver on Wednesday morning
+  - yes please
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-002
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - I never said cancel. bring it day after tomorrow afternoon
+  - ok
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-003
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  event:
+    code: UD_DECLINED
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - not refusing, I was just out. Thursday evening please
+  - yes, that's right
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-002
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  ndr: 236
+  chat:
+  - keep the order, I'll collect it at home tomorrow afternoon
+  - 'yes'
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-004
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: en
+  event:
+    code: RECEIVER_SAID_NO
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - no cancellation, just try again this evening
+  - yes please
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MCAN-005
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - ye order cancel kar do, ab nahi chahiye
+  - haan
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-005
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  ndr: 368
+  chat:
+  - main nahi lunga, seller ko wapas bhej do
+  - haan ji
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-006
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  event:
+    code: UD_DECLINED
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - cancel kardo, maine dukaan se kharid liya
+  - theek hai
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-007
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  event:
+    code: RECEIVER_SAID_NO
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - maine ye order kiya hi nahi, cancel karo
+  - haan sahi hai
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-006
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  ndr: 383
+  chat:
+  - delivery ki zarurat nahi, mera mann badal gaya
+  - haan
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-008
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  event:
+    code: CNEE_REJECTED
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - bahut late ho gaya, ab parcel return kar do
+  - haan ji
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-007
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  ndr: 405
+  chat:
+  - gift ki ab zarurat nahi rahi, order hata do
+  - theek hai
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-009
+  about: A clear cancellation
+  level: 1
+  lang: hinglish
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - aaoge to bhi nahi lunga, order band karo
+  - haan sahi hai
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MKEEP-003
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  ndr: 417
+  chat:
+  - cancel mat karna! chahiye mujhe, kal shaam aao
+  - haan
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-005
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  event:
+    code: UD_DECLINED
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - parcel wapas mat bhejo, budhwar subah de jao
+  - haan ji
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-004
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  ndr: 437
+  chat:
+  - maine cancel bola hi nahi. parso dopahar le aao
+  - theek hai
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-006
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  event:
+    code: RECEIVER_SAID_NO
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - mana nahi kiya tha, bas bahar tha. guruvar shaam ko
+  - haan sahi hai
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-007
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  event:
+    code: CNEE_REJECTED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - order rakhna, kal dopahar ghar pe le lunga
+  - haan
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-005
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hinglish
+  ndr: 457
+  chat:
+  - cancel nahi karna, aaj shaam fir try karo
+  - haan ji
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MCAN-008
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  ndr: 521
+  chat:
+  - यह ऑर्डर रद्द कर दीजिए, अब नहीं चाहिए
+  - हाँ
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-010
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  event:
+    code: RECEIVER_SAID_NO
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मैं नहीं लूँगा, विक्रेता को वापस भेज दीजिए
+  - हाँ जी
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-009
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  ndr: 534
+  chat:
+  - कैंसिल कर दो, मैंने दुकान से खरीद लिया
+  - ठीक है
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-011
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  event:
+    code: CNEE_REJECTED
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मैंने यह ऑर्डर किया ही नहीं, रद्द करें
+  - जी हाँ
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-012
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - डिलीवरी की ज़रूरत नहीं, मेरा मन बदल गया
+  - हाँ
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-010
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  ndr: 582
+  chat:
+  - बहुत देर हो गई, अब पार्सल लौटा दीजिए
+  - हाँ जी
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-013
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  event:
+    code: UD_DECLINED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - तोहफ़े की अब ज़रूरत नहीं रही, ऑर्डर हटा दीजिए
+  - ठीक है
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-011
+  about: A clear cancellation
+  level: 1
+  lang: hi
+  ndr: 594
+  chat:
+  - आएँगे तो भी नहीं लूँगा, ऑर्डर बंद कीजिए
+  - जी हाँ
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MKEEP-008
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  event:
+    code: RECEIVER_SAID_NO
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - रद्द मत करना! मुझे चाहिए, कल शाम को आइए
+  - हाँ
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-006
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  ndr: 615
+  chat:
+  - पार्सल वापस मत भेजिए, बुधवार सुबह दे जाइए
+  - हाँ जी
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-009
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_REJECTED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मैंने कैंसिल बोला ही नहीं। परसों दोपहर ले आइए
+  - ठीक है
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-010
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मना नहीं किया था, बस बाहर था। गुरुवार शाम को
+  - जी हाँ
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-007
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  ndr: 655
+  chat:
+  - ऑर्डर रखिए, कल दोपहर घर पर ले लूँगा
+  - हाँ
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-011
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: hi
+  event:
+    code: UD_DECLINED
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - रद्द नहीं करना है, आज शाम फिर कोशिश कीजिए
+  - हाँ जी
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MCAN-014
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  event:
+    code: CNEE_REJECTED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - இந்த ஆர்டரை கேன்சல் பண்ணுங்க, இனி வேண்டாம்
+  - ஆமாம்
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-012
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  ndr: 824
+  chat:
+  - நான் வாங்க மாட்டேன், விற்பனையாளருக்கே திருப்பி அனுப்புங்க
+  - சரி
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-015
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - கேன்சல் பண்ணிடுங்க, கடையிலயே வாங்கிட்டேன்
+  - ஆமா
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-016
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  event:
+    code: UD_DECLINED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - நான் இந்த ஆர்டர் போடவே இல்லை, ரத்து செய்யுங்க
+  - ஓகே சரி
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-013
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  ndr: 829
+  chat:
+  - டெலிவரி தேவையில்லை, என் மனசு மாறிடுச்சு
+  - ஆமாம்
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-017
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  event:
+    code: RECEIVER_SAID_NO
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - ரொம்ப லேட் ஆயிடுச்சு, பார்சலை ரிட்டர்ன் பண்ணுங்க
+  - சரி
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MCAN-014
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  ndr: 868
+  chat:
+  - பரிசு இனி தேவைப்படல, ஆர்டரை எடுத்துடுங்க
+  - ஆமா
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: N-MCAN-018
+  about: A clear cancellation
+  level: 1
+  lang: ta
+  event:
+    code: CNEE_REJECTED
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - கொண்டு வந்தாலும் வாங்க மாட்டேன், ஆர்டரை நிறுத்துங்க
+  - ஓகே சரி
+  expect:
+    end: cancelled
+    says:
+      1: confirm_cancel
+  why: 'SD-04: a cancellation is confirmed back before the RTO is written'
+- id: E-MKEEP-008
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  ndr: 886
+  chat:
+  - கேன்சல் பண்ணாதீங்க! எனக்கு வேணும், நாளை மாலை வாங்க
+  - ஆமாம்
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-012
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - பார்சலை திருப்பி அனுப்பாதீங்க, புதன் காலை கொடுங்க
+  - சரி
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-009
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  ndr: 929
+  chat:
+  - நான் கேன்சல்னு சொல்லவே இல்ல. நாளை மறுநாள் மதியம் கொண்டு வாங்க
+  - ஆமா
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +2 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-013
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  event:
+    code: UD_DECLINED
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - வேணாம்னு சொல்லல, வெளியே இருந்தேன். வியாழன் மாலை
+  - ஓகே சரி
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: N-MKEEP-014
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  event:
+    code: RECEIVER_SAID_NO
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - ஆர்டர் இருக்கட்டும், நாளை மதியம் வீட்ல வாங்கிக்கிறேன்
+  - ஆமாம்
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'
+- id: E-MKEEP-010
+  about: Says not to cancel, and names a day and slot
+  level: 3
+  lang: ta
+  ndr: 946
+  chat:
+  - ரத்து பண்ண வேண்டாம், இன்று மாலை மறுபடி முயற்சி பண்ணுங்க
+  - சரி
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'SD-04: nothing is cancelled that the customer wants; the booking is confirmed first'

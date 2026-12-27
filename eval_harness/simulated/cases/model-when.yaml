@@ -1,0 +1,1210 @@
+group: model-when
+cases:
+- id: E-MWHEN-001
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: en
+  ndr: 17
+  chat:
+  - I'll be in all of tomorrow evening, send it then
+  - 'yes'
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-001
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: en
+  event:
+    code: CNEE_DEFERRED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - day after tomorrow, before lunch, please
+  - yes please
+  expect:
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-002
+  about: 'Day and slot in one message: Thursday, afternoon'
+  level: 2
+  lang: en
+  ndr: 32
+  chat:
+  - Thursday afternoon suits me best
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-002
+  about: 'Day and slot in one message: Wednesday, evening'
+  level: 2
+  lang: en
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - can your guy drop by Wednesday after 6 pm?
+  - yes, that's right
+  expect:
+    end: booked wed evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-003
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: en
+  ndr: 29
+  chat:
+  - not tomorrow, I'm travelling. the day after, in the morning
+  - 'yes'
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-003
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: en
+  event:
+    code: DOOR_SHUT
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - today itself is fine, after 5 in the evening
+  - yes please
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-004
+  about: 'Day and slot in one message: three days on, afternoon'
+  level: 2
+  lang: en
+  ndr: 34
+  chat:
+  - '{+3 date}, sometime around 2 pm'
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +3 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-004
+  about: 'Day and slot in one message: tomorrow, morning'
+  level: 2
+  lang: en
+  event:
+    code: RESCHED_ASKED
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - tmrw mrng pls, i leave for office at noon
+  - yes, that's right
+  expect:
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-005
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: en
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - Make it {+2 numeric} evening, I get home late
+  - 'yes'
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-005
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: en
+  ndr: 42
+  chat:
+  - I'm free on the {+1 day}th between 1 and 3 in the afternoon
+  - yes please
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-006
+  about: 'Day and slot in one message: Wednesday, morning'
+  level: 2
+  lang: en
+  event:
+    code: DEL_LATER_REQ
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - Send it Wednesday, first half of the day, around 10
+  - ok
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-006
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: en
+  ndr: 60
+  chat:
+  - evening of the day after tomorrow works, thanks
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-007
+  about: 'Day and slot in one message: Tuesday, morning'
+  level: 2
+  lang: en
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - I was in a meeting. Tuesday 11 am would be perfect
+  - 'yes'
+  expect:
+    end: booked tue morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-007
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: en
+  ndr: 41
+  chat:
+  - tomorrow post lunch, around half past one
+  - yes please
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-008
+  about: 'Day and slot in one message: Thursday, evening'
+  level: 2
+  lang: en
+  event:
+    code: CONTACT_FAILED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - Can it come Thursday once I'm back from college, say 7 pm
+  - ok
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-008
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: en
+  ndr: 97
+  chat:
+  - this evening is good, I'm already home
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-009
+  about: 'Day and slot in one message: Wednesday, afternoon'
+  level: 2
+  lang: en
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - I have exams till Wednesday noon, so Wednesday afternoon
+  - 'yes'
+  expect:
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-010
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: en
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - yeah sorry missed it, bring it tomorow eve
+  - yes please
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-009
+  about: 'Day and slot in one message: Tuesday, afternoon'
+  level: 2
+  lang: en
+  ndr: 119
+  chat:
+  - my shift ends at 3, so Tuesday around 3.30 in the afternoon
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked tue afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-011
+  about: 'Day and slot in one message: Thursday, morning'
+  level: 2
+  lang: en
+  event:
+    code: CNEE_DEFERRED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - whenever you like on Thursday morning
+  - yes, that's right
+  expect:
+    end: booked thu morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-012
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal shaam ko ghar pe hi rahunga, tab bhej dena
+  - haan
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-010
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: hinglish
+  ndr: 451
+  chat:
+  - parso subah aa jao, 10 baje tak
+  - haan ji
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-013
+  about: 'Day and slot in one message: Thursday, afternoon'
+  level: 2
+  lang: hinglish
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - Thursday dopahar ko theek rahega mere liye
+  - theek hai
+  expect:
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-011
+  about: 'Day and slot in one message: Wednesday, evening'
+  level: 2
+  lang: hinglish
+  ndr: 454
+  chat:
+  - bhaiya budhwar ko 6 baje ke baad aana
+  - haan sahi hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-014
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal nahi, main bahar hu. parso subah bhejo
+  - haan
+  expect:
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-012
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: hinglish
+  ndr: 225
+  chat:
+  - aaj hi shaam ko de jao, 5 ke baad free hu
+  - haan ji
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-015
+  about: 'Day and slot in one message: three days on, afternoon'
+  level: 2
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+3 date} ko 2 baje ke aaspaas aa jana'
+  - theek hai
+  expect:
+    end: booked +3 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-013
+  about: 'Day and slot in one message: tomorrow, morning'
+  level: 2
+  lang: hinglish
+  ndr: 458
+  chat:
+  - kl subh bhej do yaar, 12 baje office nikalta hu
+  - haan sahi hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-016
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_DEFERRED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - '{+2 numeric} ko shaam me delivery kar do'
+  - haan
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-017
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+1 day} tareekh ko dopahar 1 se 3 ke beech free hu'
+  - haan ji
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-014
+  about: 'Day and slot in one message: Wednesday, morning'
+  level: 2
+  lang: hinglish
+  ndr: 462
+  chat:
+  - budhwar subah subah 10 baje pahucha dena
+  - theek hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-018
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: hinglish
+  event:
+    code: RESCHED_ASKED
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - parso sham chalega, dhanyavaad
+  - haan sahi hai
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-015
+  about: 'Day and slot in one message: Tuesday, morning'
+  level: 2
+  lang: hinglish
+  ndr: 468
+  chat:
+  - meeting me tha. mangalwar 11 baje subah perfect hai
+  - haan
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked tue morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-019
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal lunch ke baad, dedh baje ke karib
+  - haan ji
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-016
+  about: 'Day and slot in one message: Thursday, evening'
+  level: 2
+  lang: hinglish
+  ndr: 259
+  chat:
+  - guruvar ko college se aane ke baad, 7 baje shaam
+  - theek hai
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-020
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - abhi ghar pe hu, aaj shaam tak bhej do
+  - haan sahi hai
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-017
+  about: 'Day and slot in one message: Wednesday, afternoon'
+  level: 2
+  lang: hinglish
+  ndr: 480
+  chat:
+  - budh ko dopahar tak exam hai, budh dopahar ke baad 2 baje aana
+  - haan
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-021
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: hinglish
+  event:
+    code: DEL_LATER_REQ
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - sorry miss ho gaya, kal sham ko le aao
+  - haan ji
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-022
+  about: 'Day and slot in one message: Tuesday, afternoon'
+  level: 2
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - meri duty 3 baje khatam hoti hai, mangal ko saade teen baje
+  - theek hai
+  expect:
+    end: booked tue afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-018
+  about: 'Day and slot in one message: Thursday, morning'
+  level: 2
+  lang: hinglish
+  ndr: 493
+  chat:
+  - Thursday morning me kabhi bhi aa sakte ho
+  - haan sahi hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-019
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: hi
+  ndr: 675
+  chat:
+  - कल शाम को मैं घर पर ही रहूँगा, तब भेज दीजिए
+  - हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-023
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - परसों सुबह दस बजे तक आ जाइए
+  - हाँ जी
+  expect:
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-020
+  about: 'Day and slot in one message: Thursday, afternoon'
+  level: 2
+  lang: hi
+  ndr: 666
+  chat:
+  - गुरुवार दोपहर मेरे लिए ठीक रहेगा
+  - ठीक है
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-024
+  about: 'Day and slot in one message: Wednesday, evening'
+  level: 2
+  lang: hi
+  event:
+    code: CNEE_DEFERRED
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - भैया बुधवार को छह बजे के बाद आना
+  - जी हाँ
+  expect:
+    end: booked wed evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-021
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: hi
+  ndr: 672
+  chat:
+  - कल नहीं, मैं बाहर हूँ। परसों सुबह भेजिए
+  - हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-025
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - आज ही शाम को दे जाइए, पाँच के बाद खाली हूँ
+  - हाँ जी
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-022
+  about: 'Day and slot in one message: three days on, afternoon'
+  level: 2
+  lang: hi
+  ndr: 683
+  chat:
+  - '{+3 day} तारीख को दो बजे के आसपास आ जाना'
+  - ठीक है
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +3 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-026
+  about: 'Day and slot in one message: tomorrow, morning'
+  level: 2
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - कल सुबह भेज दो, बारह बजे मैं निकल जाता हूँ
+  - जी हाँ
+  expect:
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-027
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - परसों शाम को डिलीवरी कर दीजिए
+  - हाँ
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-023
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: hi
+  ndr: 714
+  chat:
+  - कल दोपहर एक से तीन के बीच घर पर हूँ
+  - हाँ जी
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-028
+  about: 'Day and slot in one message: Wednesday, morning'
+  level: 2
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बुधवार सुबह-सुबह पहुँचा दीजिए
+  - ठीक है
+  expect:
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-024
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: hi
+  ndr: 682
+  chat:
+  - परसों सायंकाल चलेगा, धन्यवाद
+  - जी हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-029
+  about: 'Day and slot in one message: Tuesday, morning'
+  level: 2
+  lang: hi
+  event:
+    code: RESCHED_ASKED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - मीटिंग में थी। मंगलवार सुबह ग्यारह बजे ठीक है
+  - हाँ
+  expect:
+    end: booked tue morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-025
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: hi
+  ndr: 691
+  chat:
+  - कल खाने के बाद, डेढ़ बजे के करीब
+  - हाँ जी
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-030
+  about: 'Day and slot in one message: Thursday, evening'
+  level: 2
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - गुरुवार को कॉलेज से लौटकर, शाम सात बजे
+  - ठीक है
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-026
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: hi
+  ndr: 721
+  chat:
+  - अभी घर पर हूँ, आज शाम तक भेज दीजिए
+  - जी हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-031
+  about: 'Day and slot in one message: Wednesday, afternoon'
+  level: 2
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बुधवार को दोपहर दो बजे के बाद आइएगा
+  - हाँ
+  expect:
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-032
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - माफ़ करना छूट गया, कल शाम को ले आइए
+  - हाँ जी
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-027
+  about: 'Day and slot in one message: Tuesday, afternoon'
+  level: 2
+  lang: hi
+  ndr: 803
+  chat:
+  - मेरी ड्यूटी तीन बजे खत्म होती है, मंगलवार को साढ़े तीन बजे
+  - ठीक है
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked tue afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-033
+  about: 'Day and slot in one message: Thursday, morning'
+  level: 2
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - गुरुवार सुबह कभी भी आ सकते हैं
+  - जी हाँ
+  expect:
+    end: booked thu morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-034
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளை மாலை நான் வீட்டில்தான் இருப்பேன், அப்போ அனுப்புங்க
+  - ஆமாம்
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-028
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: ta
+  ndr: 1383
+  chat:
+  - நாளை மறுநாள் காலை பத்து மணிக்குள் வாங்க
+  - சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-035
+  about: 'Day and slot in one message: Thursday, afternoon'
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - வியாழக்கிழமை மதியம் எனக்கு வசதி
+  - ஆமா
+  expect:
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-029
+  about: 'Day and slot in one message: Wednesday, evening'
+  level: 2
+  lang: ta
+  ndr: 797
+  chat:
+  - புதன்கிழமை ஆறு மணிக்கு மேல வாங்க அண்ணா
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-036
+  about: 'Day and slot in one message: the day after tomorrow, morning'
+  level: 2
+  lang: ta
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - நாளைக்கு வேண்டாம், ஊருக்கு போறேன். நாளை மறுநாள் காலை அனுப்புங்க
+  - ஆமாம்
+  expect:
+    end: booked +2 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-030
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: ta
+  ndr: 799
+  chat:
+  - இன்றைக்கே மாலை கொடுத்துடுங்க, ஐந்து மணிக்கு மேல ஃப்ரீ
+  - சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-037
+  about: 'Day and slot in one message: three days on, afternoon'
+  level: 2
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+3 day} ஆம் தேதி மதியம் இரண்டு மணி போல வாங்க'
+  - ஆமா
+  expect:
+    end: booked +3 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-031
+  about: 'Day and slot in one message: tomorrow, morning'
+  level: 2
+  lang: ta
+  ndr: 1390
+  chat:
+  - நாளைக்கு காலையிலயே அனுப்புங்க, 12 மணிக்கு ஆபீஸ் கிளம்பிடுவேன்
+  - ஓகே சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-038
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளை மறுநாள் சாயங்காலம் டெலிவரி பண்ணுங்க
+  - ஆமாம்
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-039
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளைக்கு மதியம் ஒன்றிலிருந்து மூன்று வரை வீட்டில் இருப்பேன்
+  - சரி
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-032
+  about: 'Day and slot in one message: Wednesday, morning'
+  level: 2
+  lang: ta
+  ndr: 1401
+  chat:
+  - புதன் காலை சீக்கிரமே கொண்டு வாங்க
+  - ஆமா
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked wed morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-040
+  about: 'Day and slot in one message: the day after tomorrow, evening'
+  level: 2
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளை மறுநாள் மாலை பரவாயில்லை, நன்றி
+  - ஓகே சரி
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-033
+  about: 'Day and slot in one message: Tuesday, morning'
+  level: 2
+  lang: ta
+  ndr: 815
+  chat:
+  - மீட்டிங்ல இருந்தேன். செவ்வாய் காலை பதினோரு மணி சரியா இருக்கும்
+  - ஆமாம்
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked tue morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-041
+  about: 'Day and slot in one message: tomorrow, afternoon'
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_DEFERRED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - நாளைக்கு சாப்பாட்டுக்கு அப்புறம், ஒன்றரை மணி போல
+  - சரி
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-034
+  about: 'Day and slot in one message: Thursday, evening'
+  level: 2
+  lang: ta
+  ndr: 826
+  chat:
+  - வியாழன் காலேஜ் முடிச்சு வந்ததும், மாலை ஏழு மணிக்கு
+  - ஆமா
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-042
+  about: 'Day and slot in one message: today, evening'
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - இப்போ வீட்லதான் இருக்கேன், இன்று மாலைக்குள்ள அனுப்புங்க
+  - ஓகே சரி
+  expect:
+    end: booked +0 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-035
+  about: 'Day and slot in one message: Wednesday, afternoon'
+  level: 2
+  lang: ta
+  ndr: 1422
+  chat:
+  - புதன்கிழமை மதியம் இரண்டு மணிக்கு மேல வாங்க
+  - ஆமாம்
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-043
+  about: 'Day and slot in one message: tomorrow, evening'
+  level: 2
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - மன்னிக்கவும், மிஸ் ஆயிடுச்சு. நாளை சாயந்தரம் கொண்டு வாங்க
+  - சரி
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: N-MWHEN-044
+  about: 'Day and slot in one message: Tuesday, afternoon'
+  level: 2
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - என் டியூட்டி மூணு மணிக்கு முடியும், செவ்வாய் மூன்றரைக்கு வாங்க
+  - ஆமா
+  expect:
+    end: booked tue afternoon
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'
+- id: E-MWHEN-036
+  about: 'Day and slot in one message: Thursday, morning'
+  level: 2
+  lang: ta
+  ndr: 1482
+  chat:
+  - வியாழக்கிழமை காலை எப்போ வேணாலும் வரலாம்
+  - ஓகே சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu morning
+    says:
+      1: confirm_reattempt
+  why: 'PROJECT_REQUIREMENTS §2: a day inside today to +3 and a slot, confirmed back, is booked'

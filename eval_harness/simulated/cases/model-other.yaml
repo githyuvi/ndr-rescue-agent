@@ -1,0 +1,622 @@
+group: model-other
+cases:
+- id: N-MOTHER-001
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: COD_PENDING_CNEE
+    remark: paise nahi the
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - can I get it in blue instead of the colour I ordered?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-001
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  ndr: 323
+  chat:
+  - I want to exchange the size before it is shipped to me again
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-002
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - can the rider bring a card swipe machine?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-002
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  ndr: 282
+  chat:
+  - please send me the invoice with GST for this order
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-003
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: asked for online payment, had no cash
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - can you leave it with my neighbour without asking me?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-003
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  ndr: 328
+  chat:
+  - I want to open the box and check before accepting
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-004
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: CNEE_DEFERRED
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - can you reduce the quantity to just one piece?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-004
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  ndr: 341
+  chat:
+  - the last packet your man showed was torn, I want a fresh replacement packed
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-005
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: amount not ready at doorstep
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - can I pay half now online and half in cash?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-006
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - please gift wrap it before bringing it
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-005
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: en
+  ndr: 170
+  chat:
+  - can you add my warranty card inside the parcel?
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-006
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  ndr: 531
+  chat:
+  - mujhe blue colour chahiye jo order kiya uski jagah
+  expect:
+    opener: COD_NOT_READY
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-007
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - dobara bhejne se pehle size badal do
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-007
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  ndr: 497
+  chat:
+  - rider card machine laa sakta hai kya?
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-008
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: CNEE_REJECTED
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - is order ka GST wala bill bhej do
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-008
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  ndr: 584
+  chat:
+  - mere bina puche padosi ko de sakte ho kya?
+  expect:
+    opener: COD_NOT_READY
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-009
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - lene se pehle box khol ke check karna hai
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-009
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  ndr: 537
+  chat:
+  - quantity kam karke sirf ek piece kar do
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-010
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - pichli baar packet phata hua tha, naya pack karke badal do
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-011
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: COD_PENDING_CNEE
+    remark: amount not ready at doorstep
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - aadha online aur aadha cash de sakta hu?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-010
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  ndr: 608
+  chat:
+  - lane se pehle gift wrap kar dena
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-012
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hinglish
+  event:
+    code: CNEE_DEFERRED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - parcel ke andar warranty card daal dena
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-013
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: amount not ready at doorstep
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - मुझे ऑर्डर वाले रंग की जगह नीला रंग चाहिए
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-011
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  ndr: 754
+  chat:
+  - दोबारा भेजने से पहले साइज़ बदल दीजिए
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-014
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - क्या डिलीवरी वाला कार्ड मशीन ला सकता है?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-012
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  ndr: 693
+  chat:
+  - इस ऑर्डर का जीएसटी वाला बिल भेज दीजिए
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-015
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: cash not available with consignee
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - क्या मुझसे पूछे बिना पड़ोसी को दे सकते हैं?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-013
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  ndr: 760
+  chat:
+  - लेने से पहले डिब्बा खोलकर जाँचना है
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-016
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_DEFERRED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - मात्रा घटाकर सिर्फ़ एक पीस कर दीजिए
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-014
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  ndr: 729
+  chat:
+  - पिछली बार पैकेट फटा था, नया पैक करके बदल दीजिए
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-017
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: COD_PENDING_CNEE
+    remark: paise nahi the
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - क्या आधा ऑनलाइन और आधा नकद दे सकता हूँ?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-018
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - लाने से पहले गिफ़्ट रैप कर दीजिए
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-015
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: hi
+  ndr: 1121
+  chat:
+  - पार्सल के अंदर वारंटी कार्ड भी रख दीजिए
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-016
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  ndr: 1344
+  chat:
+  - ஆர்டர் பண்ண கலருக்கு பதிலா நீல கலர் வேணும்
+  expect:
+    opener: COD_NOT_READY
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-019
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - மறுபடி அனுப்புறதுக்கு முன்னாடி சைஸ் மாத்துங்க
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-017
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  ndr: 1773
+  chat:
+  - டெலிவரி பண்றவர் கார்டு மெஷின் கொண்டு வர முடியுமா?
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-020
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: RECEIVER_SAID_NO
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - இந்த ஆர்டருக்கு GST பில் அனுப்புங்க
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-018
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  ndr: 1363
+  chat:
+  - என்கிட்ட கேட்காம பக்கத்து வீட்ல கொடுத்துட முடியுமா?
+  expect:
+    opener: COD_NOT_READY
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-021
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - வாங்குறதுக்கு முன்னாடி பெட்டியை திறந்து பார்க்கணும்
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-019
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  ndr: 1785
+  chat:
+  - எண்ணிக்கையை குறைச்சு ஒண்ணு மட்டும் பண்ணுங்க
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-022
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: CNEE_REJECTED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - போன தடவை பாக்கெட் கிழிஞ்சிருந்தது, புதுசா பேக் பண்ணி மாத்துங்க
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-023
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: paise nahi the
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - பாதி ஆன்லைன்ல பாதி கேஷா கொடுக்கலாமா?
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: E-MOTHER-020
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  ndr: 918
+  chat:
+  - கொண்டு வரதுக்கு முன்னாடி கிஃப்ட் ரேப் பண்ணுங்க
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
+- id: N-MOTHER-024
+  about: About this delivery, and nothing the agent can do
+  level: 3
+  lang: ta
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - பார்சலுக்குள்ள வாரண்டி கார்டும் வைங்க
+  expect:
+    end: ops other_request
+    says:
+      1: handover_notice
+  why: 'SD-60: a request the agent has no action for goes to ops'
