@@ -84,7 +84,9 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 | SD-74 | A clear fixable code with a remark that the parcel is lost or damaged | Ops Head | Decided |
 | SD-75 | "Same day for both parcels" | Ops Head | Decided |
 | SD-76 | An apology after a close for abuse | NDR Desk Lead | Decided |
+| SD-77 | The lead of the fake-TMS stress simulation owns the TMS side | Project owner | Decided |
 | SD-78 | The customer goes silent after having replied | Ops Head | Proposed |
+| SD-79 | Load and customer behaviour in the fake-TMS stress simulation | Project owner | Decided |
 
 ---
 
@@ -767,6 +769,15 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Decision (stakeholder reply):** (b), as recommended.
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules; chat N-GIBBERISH-073 of the simulated eval. Not built in the agent yet (DEV-034).
 
+### SD-77: The lead of the fake-TMS stress simulation owns the TMS side
+- **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** In the local stress simulation, which runs the app against a fake TMS, how much may the lead know? SD-52 makes the `/stress-test` lead know nothing of the system.
+- **Context and evidence:** In the simulation the lead also plays the TMS: it decides which NDRs appear and what people at the TMS do to them, and it can only judge the app's writes against what the TMS holds. The eval cases name an expected outcome for each case-backed NDR.
+- **Options:** (a) the lead owns the TMS side (the 2,000 existing events, the 1,500 eval cases with their customer lines and expected outcomes as an oracle, the fake TMS state) and stays blind to the app's code, schema and docs; scripted creator and TMS updater plus a TMS-operator persona; (b) fully blind as SD-52, scripts only; (c) white-box for local runs.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** (a), as recommended (2026-12-27). Also: the creator draws on all 2,000 new events of the catalogue, not only the case-backed ones, and the fake TMS takes new NDRs in batches (40 at once by default).
+- **Applied in:** `.claude/skills/stress-test-with-fake-tms-simulation/` (`SKILL.md` lists what the lead may and may not read), `.claude/agents/stress-tms-operator.md`. SD-52 still holds for `/stress-test` and for the app side here.
+
 ### SD-78: The customer goes silent after having replied
 - **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Proposed.
 - **Question asked:** The customer answers once, for example with a day, and then doesn't reply to "Please confirm, yes or no". What happens to the chat?
@@ -775,3 +786,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (b), with at most one reminder in a chat. The customer is one word away from a booking, and ops learns of the rest.
 - **Decision (stakeholder reply):** TBD.
 - **Applied in:** nothing yet. E-SHAPE-026 expects the present behaviour, (a), until this is decided.
+
+### SD-79: Load and customer behaviour in the fake-TMS stress simulation
+- **Date:** 2026-12-27. **Stakeholder:** Project owner. **Status:** Decided.
+- **Question asked:** How much load does the simulation create, how do its customers behave, and how long are the no-reply waits?
+- **Context and evidence:** With up to 18,000 customers, one Sonnet agent can play only a few hundred per spawn. The live waits of 12 h before the reminder and the handover cannot be waited out in a run.
+- **Options for the customers:** (a) one Sonnet agent and a scripted crowd for the bulk; (b) the Sonnet agent only, everyone else silent; (c) several Sonnet agents, the rest silent.
+- **Recommendation:** (a).
+- **Decision (stakeholder reply):** Up to 16,000 new NDRs, sent through the batch API, at 500 a minute by default so they are all in within about half an hour. 60% of customers answer the agent or ops; the other 40% may answer or ignore. One Sonnet customer agent with a persona plays many customers, and (a) a scripted crowd plays the rest. The waits before the reminder and the handover are shortened for the simulation (2026-12-27). The values 2 minutes and 3 minutes, and splitting the 40% into 20% late and 20% never, were proposed by Claude and can be changed per run.
+- **Applied in:** `.claude/skills/stress-test-with-fake-tms-simulation/` (`bin/tms_actors.py` `--create-per-min 500 --max-new 16000`, `bin/customer_crowd.py`, `bin/up.sh` `--reminder 2m --handover 3m`, `SKILL.md`), `.claude/agents/stress-customer-crowd.md`. The live waits in `.env.example` do not change.
