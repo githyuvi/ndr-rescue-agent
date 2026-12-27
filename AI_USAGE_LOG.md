@@ -1383,3 +1383,41 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-043: Stress-test simulation against a fake local TMS
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.5
+
+### Human Request
+
+- A local-only stress test in simulation mode with an ops lead, ops desk, customers and an NDR event creator, against a fake local TMS instead of the real one, because the real TMS may not show the scenarios the fake one can
+- The app starts with the 2,000 existing open NDRs; the creator keeps adding NDRs on the fly, drawn from all 2,000 new eval events; someone at the TMS updates NDRs with our tenant key
+- A batch API so that new NDRs can be sent 40 at a time. A new skill named `stress-test-with-fake-tms-simulation`
+- Then: up to 16,000 new NDRs, at 500 a minute by default; one Sonnet customer agent with a persona that plays many customers instead of one agent per customer; 60% of customers answer, the other 40% may answer or ignore; shorter waits before the reminder and the handover for the simulation
+
+### AI Execution
+
+- Built `.claude/skills/stress-test-with-fake-tms-simulation/`: `SKILL.md` (lead playbook), `bin/sim_tms.py` (the integration-test fake TMS with one tenant, the 2,000 existing NDRs, sandbox faults and `/_sim/*` controls including `/_sim/ndr/batch`, logging every TMS-side change as the truth), `bin/tms_actors.py` (creator in bursts and trickles with the webhook hint, and TMS churn), `bin/tms.sh`, `bin/up.sh` (fresh `ndr_stress` database, app on 8010 configured from the environment, `.env` untouched) and `bin/down.sh`
+- Added the `stress-tms-operator` persona, and an optional `--also` argument to the shared `guard.sh` so that only this persona may run `tms.sh`; without arguments the guard is unchanged
+- Added `bin/customer_crowd.py` (every customer the TMS has, over the chat APIs: 60% answer, 20% late, 20% never by phone hash; case lines or reason lines in the customer's language; `crowd/stats.json`), the Sonnet `stress-customer-crowd` agent fed from a queue the crowd fills and gives back when unclaimed, `--max-new` and the 500-a-minute default in the creator, and `--reminder`/`--handover` in `up.sh`
+- A 7-minute run at 100 new NDRs a minute with the crowd: 2,610 customers, 1,127 answered, 2,313 customer messages, no write applied twice. The app fell behind: ingest lag p95 317 s and growing, 487 conversations waiting in WRITING behind the 30-a-minute TMS limit, and none of 1,467 reminder jobs ran, because higher-priority jobs kept the worker busy. Reported to the user; no product code was changed
+- Checks: 12 guard cases; the controls by hand; a run of about three minutes in which the app loaded 2,048 NDRs (including a batch of 40) through random 500s and opened a conversation for each, a customer signed in and saw a Tamil opener, and `down.sh` stopped everything behind the kill switch. No run with the personas yet
+- Artifacts: `.claude/skills/stress-test-with-fake-tms-simulation/`, `.claude/agents/stress-tms-operator.md`, `.claude/agents/stress-customer-crowd.md`, `.claude/skills/stress-test/bin/guard.sh`, `STAKEHOLDERS_SIMULATION.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Proposed SD-77 (the lead owns the TMS side, blind to the app) and SD-79 (the crowd with one Sonnet agent)
+- New NDRs get a unique phone each, so each is a new customer; repeat customers are a separate TMS action
+- The `/_sim/*` controls are not rate-limited and never fail at random, because they stand for people inside the TMS; a TMS-side RTO goes through the rate-limited `/v1` API
+
+### Human Decisions
+
+- Decided SD-77 as recommended; asked for all 2,000 new events and for the batch API
+- Chose the scripted crowd with one Sonnet agent (SD-79); set 16,000 NDRs, 500 a minute and the 60/40 split
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
