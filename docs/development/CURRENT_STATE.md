@@ -1,6 +1,6 @@
 # Current state
 
-**Updated:** 2026-12-24. **Phase:** 00–13 built. **Next:** open items below. **Branch:** `feat/phase-13-llm-modules` (00–12 merged to `main`; 13 in PR #11).
+**Updated:** 2026-12-27. **Phase:** 00–13 built and merged to `main`; 14 built on a branch, not merged. **Next:** review and merge phase 14.
 
 ## Done
 | Phase | Delivered |
@@ -19,22 +19,24 @@
 | 11 | React frontend served by the web process |
 | 12 | Eval harness (`eval_harness/`), fault soak, PII canary, `purge-raw-pii`, CI workflow |
 | 13 | Per-model modules in `app/llm/`, USD cost ranges, migration `0002` |
+| 14 | Feed records stored one by one, unusable ones parked with an alert; new poller (tail poll, backward sweep, catch-up after downtime); ingestion simulation; migrations `0006` to `0008` |
 
 Results are in each phase file.
 
-## Test results (2026-12-24)
-`scripts/test-unit.sh`: 2967 passed, 21 frontend tests, 8 import contracts kept. `scripts/test-integration.sh`: 140 passed. `scripts/eval-harness.sh`: 299/300 with the stand-in.
+## Test results (2026-12-27)
+`scripts/test-unit.sh`: 13122 passed, 30 frontend tests. `scripts/test-integration.sh`: 245 passed, 9 skipped (whole simulated days, run with `--full-simulation`). `scripts/eval-harness.sh`: 299/300 with the stand-in.
 
 ## Local state
-The dev database holds the 2000 sandbox NDRs from the phase 09 live check, with reminders queued. Starting the server again runs those jobs.
+The dev database holds the open sandbox NDRs (2,024 after the phase 14 live check), with reminders queued. Starting the server again runs those jobs.
 
 ## Open
 - Proposed deviations await the project owner (see `docs/deviations.md`).
 - SD-35 to SD-39, SD-42 to SD-45, SD-47 and SD-48 are Proposed.
 - The masker misses names and address words outside the known values, both before the LLM and in the purge.
-- Not verified: Docker, native-language wording, NDR closure and the sweep cycle live, writes to the live sandbox, Safari.
+- Not verified: Docker, native-language wording, Safari.
 - Address parser: weak on unseen phrasing.
-- No phase covers deployment.
+- No phase covers deployment. It is described in `DEPLOYMENT.md`.
+- Dev and production are shut down (project owner, 2026-12-27). Bring them back with the phase 14 code only: after migration `0008` an earlier version cannot run (`DEPLOYMENT.md` §3).
 
 ## Next action
-Review phase 13 ([phase file](phases/phase-13-llm-modules.md)), then merge PR #11.
+Review and merge phase 14 ([phase file](phases/phase-14-ingestion-redesign.md)), then deploy it.

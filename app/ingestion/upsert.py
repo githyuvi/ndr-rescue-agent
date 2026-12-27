@@ -1,30 +1,33 @@
-"""Stores one feed page in the caller's transaction (LLD 03 §3.6, §3.8).
+"""Stores single feed records in the caller's transaction (LLD 03 §3.7).
 
-A new NDR gets its shipment, contact, event, conversation and first_contact job together.
+A new NDR gets its shipment, contact, event, conversation and first_contact job together. A record
+that cannot be used is parked, and never affects the others.
 """
 
 import json
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass, field
-from datetime import timedelta
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from typing import Any, Literal
 
 from app.config import Settings
 from app.conversation.flows import initial_flow
 from app.core.clock import Clock
-from app.core.crypto import Crypto
+from app.core.crypto import Crypto, normalise_phone
 from app.core.enums import JobKind, Priority, Source, TimelineType
 from app.core.ids import new_ulid
 from app.core.records import NewConversation, NewJob, NewNdr, Sealed
+from app.db.errors import ROW_REFUSED
 from app.db.repos.contacts import ContactRepo
 from app.db.repos.conversations import ConversationRepo
+from app.db.repos.ingestion import ParkedItemRepo
 from app.db.repos.shipments import NdrRepo, ShipmentRepo
 from app.db.tx import Tx
 from app.domain.brands import BrandConfig, BrandService
-from app.ingestion.checks import IdPattern
+from app.domain.reasons import known_reason, reason_label
 from app.jobs.queue import JobQueue
 from app.recorder.recorder import Recorder
-from app.tms.models import NdrItem, NdrPage
+from app.tms.models import BadItem, NdrItem
 
 log = logging.getLogger(__name__)
 
@@ -35,12 +38,12 @@ FIRST_CONTACT_ATTEMPTS = 6
 NDR_CLOSED_PRIORITY = 3
 
 
-@dataclass
-class UpsertResult:
-    inserted: list[str] = field(default_factory=list)  # ndr ids first seen in this call
-    seen: list[str] = field(default_factory=list)  # every ndr id on the page
-    bad_ids: list[str] = field(default_factory=list)  # skipped: not the learned pattern
-    unusable: list[str] = field(default_factory=list)  # skipped: no usable phone number
+class UnusableRecord(Exception):
+    """``args[0]`` is the path of the bad field, or 'store_failed'. Never a value."""
+
+
+def payload_of(item: BadItem | NdrItem) -> Any:
+    return item.raw if isinstance(item, BadItem) else item.model_dump(mode="json")
 
 
 class NdrUpserter:
@@ -64,37 +67,47 @@ class NdrUpserter:
         self._shipments = ShipmentRepo()
         self._ndrs = NdrRepo()
         self._conversations = ConversationRepo()
+        self._parked = ParkedItemRepo(crypto)
 
-    async def brands_for(self, page: NdrPage) -> dict[str, BrandConfig]:
-        """Read before the page transaction: the brand service opens its own."""
-        return {name: await self._brands.get(name) for name in {item.brand for item in page.data}}
+    async def brands_for(self, items: Iterable[NdrItem | BadItem]) -> dict[str, BrandConfig]:
+        """Read before the transaction: the brand service opens its own."""
+        names = {item.brand for item in items if isinstance(item, NdrItem)}
+        return {name: await self._brands.get(name) for name in names}
 
-    async def upsert_page(
+    async def insert(
         self,
         tx: Tx,
         tenant_ref: str,
-        page: NdrPage,
-        pattern: IdPattern,
-        baseline_done: bool,
-        brands: Mapping[str, BrandConfig],
-    ) -> UpsertResult:
-        result = UpsertResult(seen=[item.ndr_id for item in page.data])
-        known = await self._ndrs.existing_ids(tx, tenant_ref, result.seen)
-        await self._ndrs.touch_open(tx, tenant_ref, sorted(known))
-        for item in page.data:
-            seq = pattern.seq(item.ndr_id)
-            if seq is None:
-                result.bad_ids.append(item.ndr_id)
-            elif item.ndr_id not in known:
-                brand = brands[item.brand]
-                if await self._insert(tx, tenant_ref, item, seq, brand, baseline_done, result):
-                    result.inserted.append(item.ndr_id)
-                    known.add(item.ndr_id)
-        return result
+        item: NdrItem,
+        *,
+        mark: int,
+        is_new: bool,
+        status: Literal["open", "closed"],
+        brand: BrandConfig,
+        at: datetime,
+    ) -> bool:
+        """True when stored, False when it existed (it only gets its mark). Raises UnusableRecord when
+        the values cannot be stored; nothing of the record is left behind then."""
+        reason = "customer.phone"
+        try:
+            normalise_phone(item.customer.phone)
+            reason = "store_failed"
+            async with tx.savepoint():
+                return await self._insert(tx, tenant_ref, item, mark, is_new, status, brand, at)
+        except (ValueError, OverflowError, *ROW_REFUSED):  # the values, not the database, are at fault
+            raise UnusableRecord(reason) from None
 
-    async def mark_closed(self, tx: Tx, tenant_ref: str, ndr_id: str) -> bool:
+    async def park(
+        self, tx: Tx, tenant_ref: str, item: BadItem | NdrItem, *, reason: str, at: datetime
+    ) -> None:
+        if await self._parked.park(
+            tx, tenant_ref, item.ndr_id, reason=reason, payload=payload_of(item), at=at
+        ):
+            log.warning("ingestion.item_parked", extra={"ndr_id": item.ndr_id, "code": reason})
+
+    async def mark_closed(self, tx: Tx, tenant_ref: str, ndr_id: str, at: datetime) -> bool:
         """Closes the NDR and queues ndr_closed for its conversation. True when it was open."""
-        if not await self._ndrs.mark_closed(tx, tenant_ref, ndr_id):
+        if not await self._ndrs.mark_closed(tx, tenant_ref, ndr_id, at):
             return False
         conversation = await self._conversations.get_active_for_ndr(tx, tenant_ref, ndr_id)
         if conversation is not None:
@@ -115,19 +128,15 @@ class NdrUpserter:
         tx: Tx,
         tenant_ref: str,
         item: NdrItem,
-        seq: int,
+        mark: int,
+        is_new: bool,
+        status: Literal["open", "closed"],
         brand: BrandConfig,
-        baseline_done: bool,
-        result: UpsertResult,
+        at: datetime,
     ) -> bool:
-        try:
-            contact = await self._contacts.upsert(
-                tx, tenant_ref, item.customer.phone, item.customer.name, item.customer.preferred_language
-            )
-        except ValueError:  # raised before any SQL, so the transaction stays usable
-            log.warning("ingestion.unusable_phone", extra={"ndr_id": item.ndr_id})
-            result.unusable.append(item.ndr_id)
-            return False
+        contact = await self._contacts.upsert(
+            tx, tenant_ref, item.customer.phone, item.customer.name, item.customer.preferred_language
+        )
         await self._shipments.ensure(tx, tenant_ref, item.awb)
         deadline = item.attempted_at + FIRST_CONTACT_WITHIN
         address = {"line1": item.address.line1, "city": item.address.city, "pincode": item.address.pincode}
@@ -136,10 +145,9 @@ class NdrUpserter:
             NewNdr(
                 tenant_ref=tenant_ref,
                 ndr_id=item.ndr_id,
-                ndr_seq=seq,
                 awb=item.awb,
                 brand=item.brand,
-                reason_code=item.reason_code.value,
+                reason_code=item.reason_code,
                 courier_remark=item.courier_remark,
                 attempt_no=item.attempt_no,
                 attempted_at=item.attempted_at,
@@ -149,8 +157,11 @@ class NdrUpserter:
                 address=Sealed(blob=self._crypto.seal(json.dumps(address, ensure_ascii=False))),
                 items=[line.model_dump() for line in item.items],
                 first_contact_deadline=deadline,
-                is_new=baseline_done,
+                is_new=is_new,
+                tms_status=status,
             ),
+            mark=mark,
+            at=at,
         )
         if not first_seen:
             return False
@@ -161,9 +172,19 @@ class NdrUpserter:
             ndr_id=item.ndr_id,
             type=TimelineType.NDR_INGESTED,
             source=Source.INGESTION,
-            details={"attempt_no": item.attempt_no, "reason_code": item.reason_code.value},
+            details={"attempt_no": item.attempt_no, "reason_code": reason_label(item.reason_code)},
         )
-        flow, draft = initial_flow(item.reason_code, item.courier_remark, brand)
+        if status == "closed":  # it opened and closed while we were not looking: nobody to message
+            await self._recorder.timeline(
+                tx,
+                tenant_ref=tenant_ref,
+                awb=item.awb,
+                ndr_id=item.ndr_id,
+                type=TimelineType.NDR_CLOSED_IN_TMS,
+                source=Source.INGESTION,
+            )
+            return True
+        flow, draft = initial_flow(known_reason(item.reason_code), item.courier_remark, brand)
         conversation = await self._conversations.insert(
             tx,
             NewConversation(
@@ -180,7 +201,7 @@ class NdrUpserter:
                 tx,
                 NewJob(
                     kind=JobKind.FIRST_CONTACT,
-                    priority=PRIORITY_NEW if baseline_done else PRIORITY_BACKLOG,
+                    priority=PRIORITY_NEW if is_new else PRIORITY_BACKLOG,
                     due_at=self._clock.now(),
                     sort_at=deadline,
                     conversation_id=conversation.id,

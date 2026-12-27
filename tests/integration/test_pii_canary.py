@@ -126,18 +126,14 @@ async def stack(db: Database, logs):
             address = {"line1": line1, "city": "Pune", "pincode": PINCODE}
             tenant.ndrs[awb]["address"] = dict(address)
             tenant.shipments[awb]["address"] = dict(address)
+        if key == GRADER:
+            tenant.ndrs["EVAL3"] |= {"reason_code": GENERAL_REASON, "courier_remark": GENERAL_REMARK}
+        else:  # feed records nobody can use: a phone number that is none, and no id at all
+            tenant.add("BAD1", now, GENERAL_REASON, name=NAME, phone=f"{PHONE} {EVAL_PHONE}")
+            tenant.add("BAD2", now, GENERAL_REASON, name=NAME, phone=phone)
+            del tenant.ndrs["BAD2"]["ndr_id"]
     await seed_brands(db)
     async with db.tx() as tx:
-        # Stores the reason of one NDR as the TMS might send it: any text.
-        await tx.execute(
-            "CREATE FUNCTION raw_reason() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
-            f"NEW.reason_code := '{GENERAL_REASON}'; NEW.courier_remark := '{GENERAL_REMARK}'; "
-            "RETURN NEW; END $$"
-        )
-        await tx.execute(
-            "CREATE TRIGGER raw_reason BEFORE INSERT ON ndr_event FOR EACH ROW "
-            "WHEN (NEW.awb = 'EVAL3') EXECUTE FUNCTION raw_reason()"
-        )
         await UserRepo().upsert(tx, "lead", hash_password(PASSWORD), "ops_lead")
     settings = Settings(
         tms_api_key=SecretStr(OWN),
@@ -297,6 +293,7 @@ async def stored_plaintext(db: Database) -> list[str]:
         for table, column in (
             ("customer_contact", "name_enc"), ("customer_contact", "phone_enc"),
             ("ndr_event", "address_enc"), ("conversation", "draft_enc"), ("write_action", "payload_enc"),
+            ("feed_item_parked", "payload_enc"),
         ):  # fmt: skip
             found = await tx.fetch(f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL")
             values += [CRYPTO.open(r[0]) for r in found]
@@ -329,6 +326,8 @@ async def test_no_seeded_pii_leaves_the_database_and_the_purge_removes_it(stack,
     for event in ("LLM_CALL", "WRITE_ATTEMPT", "WRITE_CONFIRMED", "OPS_RESOLVED", "TAKEOVER"):
         assert event in timeline, event
     alerts = await rows(stack.db, "alert")
+    assert "feed_items_parked" in alerts and "NDRBAD1" in alerts
+    assert (await rows(stack.db, "feed_item_parked")).count("\n") == 1  # two rows
     logged = stack.logs.getvalue()
     assert alerts and "tms.request" in logged and "llm.call" in logged
     assert stack.notified and len(sse) > 1
@@ -362,7 +361,7 @@ async def purge_and_check(stack, conversation_ids, monkeypatch, capsys) -> None:
     assert (nothing.conversations, nothing.messages, nothing.contacts, nothing.ndrs) == (0, 0, 0, 0)
 
     dry = await purger.run(future)
-    assert dry.messages and dry.writes and dry.ndrs == 4 and dry.contacts == 2
+    assert dry.messages and dry.writes and dry.ndrs == 4 and dry.contacts == 2 and dry.parked == 2
     assert sorted(await stored_plaintext(db)) == sorted(everything)  # a dry run changes nothing
 
     # the command: a dry run unless --apply, against the database of the settings it loads
@@ -378,6 +377,7 @@ async def purge_and_check(stack, conversation_ids, monkeypatch, capsys) -> None:
             "resolved_at = least(resolved_at, $1)",
             past - timedelta(days=1),
         )
+        await tx.execute("UPDATE feed_item_parked SET last_seen_at = $1", past - timedelta(days=1))
     capsys.readouterr()
     command = ["purge-raw-pii", "--before", today.isoformat()]
     await asyncio.to_thread(cli.main, command)
@@ -387,6 +387,7 @@ async def purge_and_check(stack, conversation_ids, monkeypatch, capsys) -> None:
     assert capsys.readouterr().out.startswith("purged:")
 
     left = await stored_plaintext(db)
+    assert await rows(db, "feed_item_parked") == ""
     assert leaks("\n".join(left)) == []
     assert PURGED in left
     # what a reason says stays readable, also one of our own codes

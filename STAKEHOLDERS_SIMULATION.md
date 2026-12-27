@@ -645,3 +645,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). It follows SD-60 and SD-41 literally.
 - **Decision (stakeholder reply):** (a), all four as built.
 - **Applied in:** `PROJECT_REQUIREMENTS.md` §2 client rules and §3; `docs/lld/05-conversation-engine.md`; `app/llm/prompts/read_reason_v1.md`, `app/conversation/turn_service.py`, `app/conversation/decide.py`.
+
+### SD-65: Failed deliveries we cannot contact, because the TMS record is unusable
+- **Date:** 2026-12-27. **Stakeholder:** Ops Head. **Status:** Decided.
+- **Question asked:** Some TMS records may lack something we need, such as a valid phone number. The agent can't message that customer. What does the desk see?
+- **Context and evidence:** Today such an NDR is only written to the log, so nobody at the desk learns of it. None has been seen in the sandbox yet. Phase 14 keeps these records, encrypted.
+- **Options:** (a) an alert on the console with the number of such NDRs and up to 20 NDR IDs; (b) a full console entry for each one, which the desk can work on.
+- **Recommendation:** (a). The desk can look the NDRs up in the TMS. (b) needs conversations without a customer to talk to, for a case we have not seen.
+- **Decision (stakeholder reply):** (a).
+- **Applied in:** `PROJECT_REQUIREMENTS.md` §3 M2; `docs/lld/03-ingestion.md` §3.7 and §3.11; `docs/lld/10-http-api.md`; `app/ingestion/`, `frontend/src/shared/ui.tsx`.

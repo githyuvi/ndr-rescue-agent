@@ -2,7 +2,12 @@
 
 from typing import ClassVar
 
+import asyncpg
+
 from app.core.errors import AppError
+
+# PostgreSQL refused the values themselves, so the same statement would fail again.
+ROW_REFUSED = (asyncpg.DataError, asyncpg.IntegrityConstraintViolationError)
 
 
 class DatabaseUnavailable(AppError):

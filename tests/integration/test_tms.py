@@ -140,7 +140,7 @@ async def test_retry_after_is_shared_between_two_instances(db, clock, migrated_u
 async def test_every_call_works_over_http(factory, fake, clock, db):
     tms = factory.own()
     pages = [p async for p in iter_pages(tms, "open", 1, priority=Priority.P1, deadline_per_page_s=60)]
-    assert [len(p.data) for p in pages] == [50, 50, 20] and pages[-1].next_page is None
+    assert [len(p.items) for p in pages] == [50, 50, 20] and pages[-1].next_page is None
 
     awb = "FAKE000001"
     assert (await tms.find_ndr(awb, priority=Priority.P1, deadline=soon(clock))).status == "open"
@@ -157,7 +157,7 @@ async def test_every_call_works_over_http(factory, fake, clock, db):
     assert written.shipment.status == "REATTEMPT_SCHEDULED" and not written.replayed
     assert (await tms.find_ndr(awb, priority=Priority.P1, deadline=soon(clock))).status == "closed"
     closed = await tms.list_ndr("closed", 1, priority=Priority.P2, deadline=soon(clock))
-    assert [n.awb for n in closed.data] == [awb]
+    assert [n.awb for n in closed.items] == [awb]
 
     rto = await tms.rto(awb, RtoBody(reason="test"), idempotency_key="t", deadline=soon(clock))
     assert rto.shipment.status == "RTO_CONFIRMED" and rto.shipment.next_attempt is not None

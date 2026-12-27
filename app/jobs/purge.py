@@ -34,6 +34,7 @@ class PurgeReport:
     writes: int = 0
     ndrs: int = 0
     contacts: int = 0
+    parked: int = 0  # feed records that could not be used: deleted
     skipped_busy: int = 0  # old enough, but a turn or an unsent write still needs the data
 
 
@@ -76,6 +77,8 @@ class Purger:
         await self._conversations(before, apply, report)
         await self._ndrs(before, apply, report)
         await self._contacts(before, apply, report)
+        async with _transaction(self._db, apply) as tx:
+            report.parked = await self._repo.drop_parked(tx, before)
         return report
 
     async def _conversations(self, before: datetime, apply: bool, report: PurgeReport) -> None:

@@ -30,6 +30,7 @@ from app.tms.errors import (
     TmsClientError,
     TmsDeadline,
     TmsError,
+    TmsNoSlot,
     TmsNotFound,
     TmsProtocolError,
     TmsRateLimited,
@@ -41,9 +42,11 @@ from app.tms.eval_keys import EvalKeyStore
 from app.tms.limiter import DeadlineExceeded, PgRateLimiter, RateLimiter
 from app.tms.models import (
     AddressBody,
+    BadItem,
+    FeedPage,
     KeyRef,
+    NdrEnvelope,
     NdrItem,
-    NdrPage,
     OptOutBody,
     PaymentModeBody,
     PincodeInfo,
@@ -53,6 +56,7 @@ from app.tms.models import (
     ShipmentSnapshot,
     WriteResponse,
     canonical_json,
+    read_item,
 )
 
 log = logging.getLogger(__name__)
@@ -164,14 +168,29 @@ class TmsClient:
         *,
         priority: Priority,
         deadline: Deadline,
-    ) -> NdrPage:
+    ) -> FeedPage:
+        """A record that cannot be read is a BadItem in its place; the others are intact."""
         params = {"status": status, "page": page, "per_page": PER_PAGE}
-        return await self._read(NdrPage, "/v1/ndr", "/v1/ndr", priority, deadline, params)
+        found = await self._read(NdrEnvelope, "/v1/ndr", "/v1/ndr", priority, deadline, params)
+        items = [read_item(raw) for raw in found.data]
+        return FeedPage(items, found.page, found.total, found.next_page)
 
-    async def find_ndr(self, awb: str, *, priority: Priority, deadline: Deadline) -> NdrItem | None:
-        """The NDR for one AWB, with its own ``status``. The TMS ignores a status filter here."""
-        page = await self._read(NdrPage, "/v1/ndr", "/v1/ndr", priority, deadline, {"awb": awb})
-        return next((item for item in page.data if item.awb == awb), None)
+    async def find_ndr(
+        self, awb: str, *, ndr_id: str | None = None, priority: Priority, deadline: Deadline
+    ) -> NdrItem | None:
+        """One NDR of an AWB, with its own ``status``: the one named, else the open one, else the
+        first. The TMS ignores a status filter here."""
+        page = await self._read(NdrEnvelope, "/v1/ndr", "/v1/ndr", priority, deadline, {"awb": awb})
+        mine = [r for r in page.data if isinstance(r, dict) and r.get("awb") == awb]
+        if ndr_id is not None:
+            mine = [r for r in mine if r.get("ndr_id") == ndr_id]
+        mine.sort(key=lambda r: r.get("status") == "closed")  # stable: open ones first
+        if not mine:
+            return None
+        item = read_item(mine[0])
+        if isinstance(item, BadItem):
+            raise await self._mismatch("NdrItem", "/v1/ndr", item.field)
+        return item
 
     async def get_shipment(self, awb: str, *, priority: Priority, deadline: Deadline) -> Shipment:
         template = "/v1/shipments/{awb}"
@@ -264,7 +283,7 @@ class TmsClient:
         if deadline.expired():
             raise TmsDeadline("deadline passed")
         if isinstance(await self._limiter.admit(self.key, priority, deadline), DeadlineExceeded):
-            raise TmsDeadline("no rate-limit slot before the deadline")
+            raise TmsNoSlot("no rate-limit slot before the deadline")
         timeout = httpx.Timeout(
             connect=deadline.cap(CONNECT_TIMEOUT_S),
             read=deadline.cap(READ_TIMEOUT_S),
@@ -377,10 +396,13 @@ class TmsClient:
             field = ".".join(str(part) for part in exc.errors()[0]["loc"]) or "body"
         except ValueError:  # not JSON
             pass
+        raise await self._mismatch(model.__name__, template, field)
+
+    async def _mismatch(self, model: str, template: str, field: str) -> TmsProtocolError:
         field = re.sub(r"[^A-Za-z0-9_.]", "_", field)[:64]
         log.error("tms.schema_mismatch", extra={"path_template": template, "code": field})
-        await self._alert(AlertKind.TMS_SCHEMA_MISMATCH, {"model": model.__name__, "field": field})
-        raise TmsProtocolError(f"unexpected response: {model.__name__}.{field}")
+        await self._alert(AlertKind.TMS_SCHEMA_MISMATCH, {"model": model, "field": field})
+        return TmsProtocolError(f"unexpected response: {model}.{field}")
 
     async def _refused(self, template: str, response: httpx.Response) -> TmsError:
         error = _classify(response)
@@ -408,7 +430,7 @@ async def iter_pages(
     *,
     priority: Priority,
     deadline_per_page_s: float,
-) -> AsyncIterator[NdrPage]:
+) -> AsyncIterator[FeedPage]:
     """Follows ``next_page``. The caller decides how far to go."""
     page: int | None = start_page
     while page is not None:
