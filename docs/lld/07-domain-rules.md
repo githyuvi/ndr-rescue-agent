@@ -187,19 +187,31 @@ detect_spans(raw, known_cities):
                address keyword (flat, house, h.no, plot, sector, gali, road, nagar, colony, apartment, फ्लैट, गली,
                தெரு, …) and a digit or no talk, or, with no talk, a number shaped or placed like a house number
                ("B-17", "14/2", "3B", "14 Shanti Kunj"; not "2 parcels", "20%", "₹500", a date or a time).
-               Line 1 is kept only if at least one segment is address-like and it has 6 or more letters and digits.
+               Line 1 is kept only if at least one segment is address-like, and it has 6 or more letters and digits
+               or is exactly one house number ("Flat 9", "C-204"; not "14", "3B" or "28/12").
 
 parse_address(raw, previous, known_cities):
   t = normalise_digits(NFC(raw)), runs of spaces collapsed
   pincode: if found, (candidate, fmt) = pincode_format(digits); this message supplies the pincode if fmt
            is ok, and supplies "no pincode" (clearing the old one) if it is not, so a bad pincode is never
            confirmed by accident
-  landmark, city: from their spans; line1: the line1 segments joined with ", "
+  landmark, city: from their spans; line1: the line1 segments joined with ", ", then merge_line1
   values are trimmed of spaces and of , ; : - – . ।
   merged = previous with each supplied field replaced; a supplied pincode sets pincode_status = unchecked
   added = the fields supplied with a value
   missing = [f for f in (line1, landmark, pincode) if merged.f is None]
+
+merge_line1(previous, added):                  # the address comes in several messages
+  no previous line 1 → added
+  split both at commas and after each number that has its own word ("Flat 9", "Sector 21"), or a leading number
+    ("C-204"). A house number is a number after a word of data/house_units.yaml, or a leading number
+  both have a house number and something more → added   (a whole new address)
+  otherwise join them, house numbers first. An earlier part is dropped if the new text repeats it, or has a
+    number of the same kind ("Flat 302" then "flat 303"; "Sector 9" then "Sector 8")
+  longer than 300 characters → added
 ```
+
+So a house number that the customer sent is never lost without a new one in its place, and the confirm-back shows the joined address.
 
 The parser is deliberately simple. The confirm-back catches mistakes. It is tested on patterns from the gold address samples **and** a synthetic paraphrase set across the 4 languages, because the hidden conversations will be phrased more freely than the gold samples (T25).
 
