@@ -1,0 +1,426 @@
+group: model-vague
+cases:
+- id: N-MVAGUE-001
+  about: No day can be taken from the words
+  level: 3
+  lang: en
+  event:
+    code: DOOR_SHUT
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - sometime later, not sure when
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-001
+  about: No day can be taken from the words
+  level: 3
+  lang: en
+  ndr: 389
+  chat:
+  - after the wedding season is over
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-002
+  about: No day can be taken from the words
+  level: 3
+  lang: en
+  event:
+    code: CNEE_DEFERRED
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - when my salary comes, I'll let you know
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-003
+  about: No day can be taken from the words
+  level: 3
+  lang: en
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - I'm out of station, will tell once I'm back
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-002
+  about: No day can be taken from the words
+  level: 3
+  lang: en
+  ndr: 410
+  chat:
+  - maybe some day, can't say now
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-003
+  about: No day can be taken from the words
+  level: 3
+  lang: hinglish
+  ndr: 581
+  chat:
+  - baad me kabhi, abhi pata nahi
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-004
+  about: No day can be taken from the words
+  level: 3
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - shaadi ka season nikal jaane do
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-004
+  about: No day can be taken from the words
+  level: 3
+  lang: hinglish
+  ndr: 656
+  chat:
+  - salary aayegi tab bataunga
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-005
+  about: No day can be taken from the words
+  level: 3
+  lang: hinglish
+  event:
+    code: DEL_LATER_REQ
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - bahar gaya hu, wapas aake bataunga
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-006
+  about: No day can be taken from the words
+  level: 3
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - dekhte hain kabhi, abhi nahi bol sakta
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-007
+  about: No day can be taken from the words
+  level: 3
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बाद में कभी, अभी पता नहीं
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-005
+  about: No day can be taken from the words
+  level: 3
+  lang: hi
+  ndr: 1303
+  chat:
+  - शादियों का सीज़न निकल जाने दीजिए
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-008
+  about: No day can be taken from the words
+  level: 3
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - जब तनख्वाह आएगी तब बताऊँगा
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-009
+  about: No day can be taken from the words
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - शहर से बाहर हूँ, लौटकर बताऊँगा
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-006
+  about: No day can be taken from the words
+  level: 3
+  lang: hi
+  ndr: 1323
+  chat:
+  - देखेंगे कभी, अभी कह नहीं सकता
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-007
+  about: No day can be taken from the words
+  level: 3
+  lang: ta
+  ndr: 938
+  chat:
+  - அப்புறம் எப்பவாவது, இப்போ தெரியாது
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-010
+  about: No day can be taken from the words
+  level: 3
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - கல்யாண சீசன் முடியட்டும்
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: E-MVAGUE-008
+  about: No day can be taken from the words
+  level: 3
+  lang: ta
+  ndr: 1898
+  chat:
+  - சம்பளம் வந்ததும் சொல்றேன்
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-011
+  about: No day can be taken from the words
+  level: 3
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - ஊருக்கு வெளியே இருக்கேன், வந்துட்டு சொல்றேன்
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'
+- id: N-MVAGUE-012
+  about: No day can be taken from the words
+  level: 3
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - பார்க்கலாம், இப்போ சொல்ல முடியாது
+  expect:
+    end: open
+    says:
+      1:
+      - ask_day
+      - clarify
+      - ask_day_invalid
+      - ask_slot
+    never:
+    - confirm_reattempt
+    - booking_confirmed
+  why: 'SD-04 and PROJECT_REQUIREMENTS §2: no write without a confirmed day; nothing is guessed'

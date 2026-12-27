@@ -1,0 +1,851 @@
+group: model-who
+cases:
+- id: E-MWRONG-001
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  ndr: 283
+  chat:
+  - you have the wrong person, this number is not who you think
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-001
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  event:
+    code: RESCHED_ASKED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - I don't know anyone by that name, wrong number
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-002
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  ndr: 270
+  chat:
+  - this phone belongs to me for two years now, the order must be someone else's, you've reached the wrong
+    number
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-002
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: cash not available with consignee
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - sorry, wrong number. I'm not the person you want
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-003
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  ndr: 308
+  chat:
+  - no one with that name lives or works here, you're messaging the wrong phone
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-003
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  event:
+    code: DEL_LATER_REQ
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - I got this number recently, the previous owner must have ordered
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-004
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  event:
+    code: CNEE_REJECTED
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - you're texting a stranger. check the number
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-004
+  about: Somebody else has this number
+  level: 2
+  lang: en
+  ndr: 39
+  chat:
+  - not me. whoever ordered gave you my number by mistake
+  expect:
+    opener: COD_NOT_READY
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MCALL-001
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - can someone just call me?
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-001
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  ndr: 92
+  chat:
+  - I'd rather talk to a person on the phone, please ring me
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-002
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - typing is hard for me, give me a call
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-002
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  ndr: 59
+  chat:
+  - call me and I'll explain
+  expect:
+    opener: COD_NOT_READY
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-003
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  event:
+    code: CONTACT_FAILED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - please arrange a phone call, chat doesn't work for me
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-003
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  ndr: 162
+  chat:
+  - I want to speak to someone, phone me
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-004
+  about: Asks to be phoned
+  level: 2
+  lang: en
+  event:
+    code: UD_DECLINED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - have your agent ring me on this number
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MWRONG-005
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - galat number hai bhai, main wo nahi hu
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-005
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  ndr: 425
+  chat:
+  - is naam ka koi nahi jaanta main, wrong number
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-006
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - ye number 2 saal se mera hai, aap galat aadmi ko message kar rahe ho
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-006
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  ndr: 519
+  chat:
+  - sorry galat number lag gaya, main aapka customer nahi
+  expect:
+    opener: COD_NOT_READY
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-007
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - yahan is naam ka koi nahi rehta, galat phone pe bhej rahe ho
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-007
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  ndr: 438
+  chat:
+  - ye sim maine abhi li hai, purane wale ne order kiya hoga
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-008
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  event:
+    code: UD_DECLINED
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - aap anjaan aadmi ko text kar rahe ho, number check karo
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-009
+  about: Somebody else has this number
+  level: 2
+  lang: hinglish
+  event:
+    code: UD_PAYMENT_ISSUE
+    remark: paise nahi the
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - jisne order kiya usne galti se mera number de diya
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MCALL-004
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  ndr: 601
+  chat:
+  - koi mujhe call kar lo
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-005
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  event:
+    code: DEL_LATER_REQ
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - phone pe baat karni hai, ring karo
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-005
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  ndr: 470
+  chat:
+  - mujhse type nahi hota, call kijiye
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-006
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: asked for online payment, had no cash
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - call karo, main samjha dunga
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-006
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  ndr: 606
+  chat:
+  - chat se nahi hoga, phone karwa do
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-007
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - kisi insaan se baat karni hai, mujhe phone lagao
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-008
+  about: Asks to be phoned
+  level: 2
+  lang: hinglish
+  event:
+    code: RECEIVER_SAID_NO
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - apne aadmi se bolo is number pe call kare
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MWRONG-008
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  ndr: 746
+  chat:
+  - ग़लत नंबर है भाई, मैं वो नहीं हूँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-010
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  event:
+    code: RESCHED_ASKED
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - इस नाम के किसी को मैं नहीं जानता, रॉन्ग नंबर
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-009
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  ndr: 669
+  chat:
+  - यह नंबर दो साल से मेरा है, आप ग़लत आदमी को संदेश भेज रहे हैं
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-011
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  event:
+    code: COD_PENDING_CNEE
+    remark: asked for online payment, had no cash
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - माफ़ कीजिए ग़लत नंबर है, मैं आपका ग्राहक नहीं
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-010
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  ndr: 752
+  chat:
+  - यहाँ इस नाम का कोई नहीं रहता, आप ग़लत फ़ोन पर भेज रहे हैं
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-012
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  event:
+    code: DEL_LATER_REQ
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - यह सिम मैंने हाल ही में ली है, पुराने मालिक ने मँगाया होगा
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-013
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  event:
+    code: RECEIVER_SAID_NO
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - आप किसी अनजान को लिख रहे हैं, नंबर जाँचिए
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-011
+  about: Somebody else has this number
+  level: 2
+  lang: hi
+  ndr: 950
+  chat:
+  - जिसने मँगाया उसने ग़लती से मेरा नंबर दे दिया
+  expect:
+    opener: COD_NOT_READY
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MCALL-009
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - कोई मुझे कॉल कर लीजिए
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-007
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  ndr: 988
+  chat:
+  - फ़ोन पर बात करनी है, घंटी कीजिए
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-010
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  event:
+    code: CNEE_REJECTED
+    remark: lene se mana kar diya
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - मुझसे टाइप नहीं होता, कॉल करें
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-008
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  ndr: 965
+  chat:
+  - फ़ोन कीजिए, मैं समझा दूँगा
+  expect:
+    opener: COD_NOT_READY
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-011
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - चैट से नहीं होगा, फ़ोन करवाइए
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-009
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  ndr: 1093
+  chat:
+  - किसी व्यक्ति से बात करनी है, मुझे फ़ोन लगाइए
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-012
+  about: Asks to be phoned
+  level: 2
+  lang: hi
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: refused to accept at door
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - अपने कर्मचारी से कहिए इस नंबर पर कॉल करे
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MWRONG-014
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - தவறான நம்பர், நீங்க நினைக்கிற ஆள் நான் இல்ல
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-012
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  ndr: 1622
+  chat:
+  - அந்த பேர்ல யாரையும் எனக்குத் தெரியாது, ராங் நம்பர்
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-015
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  event:
+    code: CNEE_REJECTED
+    remark: said does not want it
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - இந்த நம்பர் ரெண்டு வருஷமா என்னோடது, தப்பான ஆளுக்கு மெசேஜ் பண்றீங்க
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-013
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  ndr: 1282
+  chat:
+  - மன்னிக்கவும் ராங் நம்பர், நான் உங்க கஸ்டமர் இல்ல
+  expect:
+    opener: COD_NOT_READY
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-016
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - இங்க அந்த பேர்ல யாரும் இல்ல, தப்பான ஃபோனுக்கு அனுப்புறீங்க
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MWRONG-014
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  ndr: 1629
+  chat:
+  - இந்த சிம் இப்போதான் வாங்கினேன், பழைய ஆள் ஆர்டர் போட்டிருப்பாங்க
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-017
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  event:
+    code: NOT_ACCEPTED_AT_DOOR
+    remark: parcel not accepted by receiver
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - சம்பந்தமே இல்லாத ஆளுக்கு அனுப்புறீங்க, நம்பரை செக் பண்ணுங்க
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: N-MWRONG-018
+  about: Somebody else has this number
+  level: 2
+  lang: ta
+  event:
+    code: AMOUNT_NOT_ARRANGED
+    remark: amount not ready at doorstep
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - ஆர்டர் போட்டவங்க தப்பா என் நம்பர் கொடுத்துட்டாங்க
+  expect:
+    end: ops wrong_number
+    says:
+      1: wrong_number_notice
+  why: 'SD-62: a wrong number goes to ops and nothing is written'
+- id: E-MCALL-010
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  ndr: 905
+  chat:
+  - யாராவது எனக்கு கால் பண்ணுங்க
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-013
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  event:
+    code: RESCHED_ASKED
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - ஃபோன்ல பேசணும், கூப்பிடுங்க
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-011
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  ndr: 955
+  chat:
+  - எனக்கு டைப் பண்ண வராது, கால் பண்ணுங்க
+  expect:
+    opener: CUSTOMER_REFUSED
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-014
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  event:
+    code: COD_PENDING_CNEE
+    remark: cash not available with consignee
+  reading: [COD_NOT_READY, UNKNOWN]
+  chat:
+  - ஃபோன் பண்ணுங்க, நான் விளக்கமா சொல்றேன்
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: E-MCALL-012
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  ndr: 909
+  chat:
+  - சாட்ல சரிப்படாது, ஃபோன் பண்ண சொல்லுங்க
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-015
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  event:
+    code: DEL_LATER_REQ
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - ஒரு ஆள்கிட்ட பேசணும், எனக்கு ஃபோன் போடுங்க
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'
+- id: N-MCALL-016
+  about: Asks to be phoned
+  level: 2
+  lang: ta
+  event:
+    code: UD_DECLINED
+    remark: consignee would not take the parcel
+  reading: [CUSTOMER_REFUSED, UNKNOWN]
+  chat:
+  - உங்க ஆளை இந்த நம்பருக்கு அழைக்க சொல்லுங்க
+  expect:
+    end: ops callback_request
+    says:
+      1: handover_notice
+  why: 'SD-34: a request to be called goes to ops and is not an opt-out'

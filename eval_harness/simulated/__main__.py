@@ -83,8 +83,10 @@ def _chosen(cases: list[Case], args: argparse.Namespace) -> list[Case]:
 
 async def _costs(stacks: list) -> dict:
     used = [await usage(s.db) for s in stacks]
-    totals = {k: sum(getattr(u, k) for u in used) for k in ("calls", "input_tokens", "output_tokens")}
+    names = ("calls", "input_tokens", "output_tokens", "cache_hit_tokens")
+    totals = {k: sum(getattr(u, k) for u in used) for k in names}
     return totals | {
+        "mean_latency_ms": sum(u.latency_ms for u in used) // max(totals["calls"], 1),
         "prompts_with_customer_data": sum(s.provider.leaks for s in stacks),
         "cost_usd": [round(sum(getattr(u, k) for u in used), 6) for k in ("cost_usd_low", "cost_usd_high")],
     }
@@ -137,7 +139,8 @@ async def chats(args: argparse.Namespace, cases: list[Case], catalogue: Catalogu
     subtitle = f"Start {at(monday).astimezone(IST):%a %d %b %Y, %H:%M} IST. "
     subtitle += f"Passed {total['overall']['passed']} of {total['overall']['total']}."
     page = report.page(title, subtitle, [r[:4] for r in rows])
-    (args.out / "simulated-chats.html").write_text(page, encoding="utf-8")
+    name = f"simulated-chats-{provider.model}.html" if args.live else "simulated-chats.html"
+    (args.out / name).write_text(page, encoding="utf-8")
     return total | {"coverage": used, "llm": cost, "results": results}
 
 
@@ -215,7 +218,8 @@ def main() -> None:
         "start_monday": monday.isoformat(),
         "paid_calls": provider.paid,
     } | result
-    path = args.out / f"simulated-{args.what}-{'live' if args.live else 'stand-in'}.json"
+    kind = f"live-{provider.model}" if args.live else "stand-in"
+    path = args.out / f"simulated-{args.what}-{kind}.json"
     path.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
     show(args.what, result)
     print(f"start: {monday} (repeat this run with --date {monday})\nreport: {path}")

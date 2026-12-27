@@ -1,0 +1,618 @@
+group: model-change
+cases:
+- id: E-MCHG-001
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  ndr: 86
+  chat:
+  - tomorrow morning
+  - actually no, make that the evening
+  - yes, that's right
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-001
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - Wednesday evening
+  - sorry, Wednesday won't do. Thursday evening
+  - 'yes'
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-002
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  ndr: 240
+  chat:
+  - day after tomorrow afternoon
+  - can we do tomorrow afternoon instead
+  - yes please
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-002
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - send it today evening
+  - hmm I may be late today, tomorrow evening
+  - ok
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-003
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  event:
+    code: DOOR_SHUT
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - Thursday morning
+  - wait, afternoon is better that day
+  - yes, that's right
+  expect:
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-003
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  ndr: 261
+  chat:
+  - tomorrow after 6
+  - no no, before noon tomorrow
+  - 'yes'
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-004
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  event:
+    code: CNEE_DEFERRED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - '{+2 date} morning'
+  - change it to the {+3 day}th, morning
+  - yes please
+  expect:
+    end: booked +3 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-004
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  ndr: 279
+  chat:
+  - Tuesday afternoon
+  - I just got a doctor's appointment then, Wednesday afternoon
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-005
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: en
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - evening of {+3 date}
+  - sooner please, day after tomorrow evening
+  - yes, that's right
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-006
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  event:
+    code: DOOR_SHUT
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal subah
+  - arre nahi, shaam kar do
+  - haan sahi hai
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-005
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  ndr: 378
+  chat:
+  - budhwar shaam
+  - sorry budh ko nahi ho payega, guruvar shaam
+  - haan
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-007
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - parso dopahar
+  - kal dopahar ho sakta hai kya, wahi kar do
+  - haan ji
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-008
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - aaj shaam bhej do
+  - aaj late ho jaunga, kal shaam
+  - theek hai
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-006
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  ndr: 382
+  chat:
+  - Thursday subah
+  - ruko, us din dopahar behtar hai
+  - haan sahi hai
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-009
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - kal 6 ke baad
+  - nahi nahi, kal 12 se pehle
+  - haan
+  expect:
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-007
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  ndr: 576
+  chat:
+  - '{+2 day} tareekh subah'
+  - badal ke {+3 day} tareekh subah kar do
+  - haan ji
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +3 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-010
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  event:
+    code: RESCHED_ASKED
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - mangalwar dopahar
+  - us time doctor ke paas jana hai, budhwar dopahar
+  - theek hai
+  expect:
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-008
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hinglish
+  ndr: 597
+  chat:
+  - '{+3 day} ko shaam'
+  - thoda jaldi chahiye, parso shaam
+  - haan sahi hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-009
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  ndr: 736
+  chat:
+  - कल सुबह
+  - अरे नहीं, शाम कर दीजिए
+  - जी हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-011
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  event:
+    code: CONTACT_FAILED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - बुधवार शाम
+  - माफ़ कीजिए बुधवार को नहीं हो पाएगा, गुरुवार शाम
+  - हाँ
+  expect:
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-010
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  ndr: 907
+  chat:
+  - परसों दोपहर
+  - क्या कल दोपहर हो सकता है, वही कर दीजिए
+  - हाँ जी
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-012
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - आज शाम भेज दीजिए
+  - आज देर हो जाएगी, कल शाम
+  - ठीक है
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-013
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - गुरुवार सुबह
+  - रुकिए, उस दिन दोपहर बेहतर है
+  - जी हाँ
+  expect:
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-011
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  ndr: 961
+  chat:
+  - कल छह बजे के बाद
+  - नहीं नहीं, कल बारह से पहले
+  - हाँ
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-014
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - '{+2 day} तारीख सुबह'
+  - बदलकर {+3 day} तारीख सुबह कर दीजिए
+  - हाँ जी
+  expect:
+    end: booked +3 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-012
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  ndr: 744
+  chat:
+  - मंगलवार दोपहर
+  - उस समय डॉक्टर के पास जाना है, बुधवार दोपहर
+  - ठीक है
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-015
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_DEFERRED
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - '{+3 day} तारीख को शाम'
+  - थोड़ा जल्दी चाहिए, परसों शाम
+  - जी हाँ
+  expect:
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-016
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - நாளை காலை
+  - ஐயோ வேண்டாம், மாலையா மாத்துங்க
+  - ஓகே சரி
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-013
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  ndr: 874
+  chat:
+  - புதன் மாலை
+  - மன்னிக்கவும், புதன் முடியாது. வியாழன் மாலை
+  - ஆமாம்
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-017
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளை மறுநாள் மதியம்
+  - நாளைக்கே மதியம் முடியுமா, அப்படி பண்ணுங்க
+  - சரி
+  expect:
+    end: booked +1 afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-018
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  event:
+    code: CNEE_DEFERRED
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - இன்று மாலை அனுப்புங்க
+  - இன்னைக்கு லேட் ஆகும், நாளை மாலை
+  - ஆமா
+  expect:
+    end: booked +1 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-014
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  ndr: 878
+  chat:
+  - வியாழன் காலை
+  - இருங்க, அன்னைக்கு மதியம் நல்லது
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-019
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - நாளைக்கு ஆறு மணிக்கு மேல
+  - இல்ல இல்ல, நாளைக்கு பன்னிரண்டுக்கு முன்னாடி
+  - ஆமாம்
+  expect:
+    end: booked +1 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-015
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  ndr: 1567
+  chat:
+  - '{+2 day} ஆம் தேதி காலை'
+  - அதை {+3 day} ஆம் தேதி காலையா மாத்துங்க
+  - சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +3 morning
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: N-MCHG-020
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - செவ்வாய் மதியம்
+  - அப்போ டாக்டர்கிட்ட போகணும், புதன் மதியம்
+  - ஆமா
+  expect:
+    end: booked wed afternoon
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'
+- id: E-MCHG-016
+  about: A new day or slot instead of the yes
+  level: 3
+  lang: ta
+  ndr: 897
+  chat:
+  - '{+3 day} ஆம் தேதி மாலை'
+  - கொஞ்சம் சீக்கிரம் வேணும், நாளை மறுநாள் மாலை
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 evening
+    says:
+      1: confirm_reattempt
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8: a correction while confirming is asked back again; only the last yes writes'

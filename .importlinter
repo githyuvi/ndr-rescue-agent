@@ -96,6 +96,7 @@ source_modules =
     app.cli
 forbidden_modules =
     openai
+    anthropic
 
 [importlinter:contract:i2-providers]
 name = I2: only the gateway (through the registry) can call a model
@@ -116,6 +117,7 @@ source_modules =
     app.llm.pricing
 forbidden_modules =
     openai
+    anthropic
     httpx
     app.config
     app.db
@@ -152,6 +154,7 @@ forbidden_modules =
     httpx
     asyncpg
     openai
+    anthropic
     app.db
     app.tms
     app.recorder

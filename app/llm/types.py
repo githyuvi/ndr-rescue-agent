@@ -14,6 +14,7 @@ class Usage:
     input_tokens: int  # includes the cache hits
     output_tokens: int  # includes reasoning tokens, which are billed as output
     cache_read_tokens: int = 0
+    cache_write_tokens: int = 0  # also part of input_tokens
 
 
 @dataclass(frozen=True)
@@ -37,10 +38,11 @@ class ProviderResult:
     cache_read_tokens: int
     latency_ms: int
     request_id: str | None
+    cache_write_tokens: int = 0
 
     @property
     def usage(self) -> Usage:
-        return Usage(self.input_tokens, self.output_tokens, self.cache_read_tokens)
+        return Usage(self.input_tokens, self.output_tokens, self.cache_read_tokens, self.cache_write_tokens)
 
 
 class ProviderError(Exception):

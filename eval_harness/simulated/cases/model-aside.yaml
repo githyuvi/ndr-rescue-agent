@@ -1,0 +1,470 @@
+group: model-aside
+cases:
+- id: N-MASIDE-001
+  about: Something else first, then the delivery
+  level: 2
+  lang: en
+  event:
+    code: RESCHED_ASKED
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - what's the weather going to be like this weekend?
+  - anyway, tomorrow evening for the parcel
+  - yes please
+  expect:
+    end: booked +1 evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-001
+  about: Something else first, then the delivery
+  level: 2
+  lang: en
+  ndr: 414
+  chat:
+  - can you suggest a good movie?
+  - fine, Wednesday morning for delivery
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-002
+  about: Something else first, then the delivery
+  level: 2
+  lang: en
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - who won the match last night?
+  - ok deliver day after tomorrow afternoon
+  - yes, that's right
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-002
+  about: Something else first, then the delivery
+  level: 2
+  lang: en
+  ndr: 209
+  chat:
+  - help me with my maths homework
+  - alright, Thursday evening
+  - 'yes'
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked thu evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MWHY-001
+  about: Asks why, then books
+  level: 2
+  lang: en
+  event:
+    code: CONTACT_FAILED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - why did the parcel never reach me?
+  - ok, send it tomorrow evening
+  - yes please
+  expect:
+    end: booked +1 evening
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: E-MWHY-001
+  about: Asks why, then books
+  level: 2
+  lang: en
+  ndr: 434
+  chat:
+  - what went wrong with the delivery?
+  - fine, Wednesday afternoon
+  - ok
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed afternoon
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-002
+  about: Asks why, then books
+  level: 2
+  lang: en
+  event:
+    code: DEL_LATER_REQ
+    remark: not today, customer said come again
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - how come nobody gave it to me?
+  - alright, Thursday morning
+  - yes, that's right
+  expect:
+    end: booked thu morning
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: E-MASIDE-003
+  about: Something else first, then the delivery
+  level: 2
+  lang: hinglish
+  ndr: 658
+  chat:
+  - is weekend mausam kaisa rahega?
+  - khair, parcel kal shaam ko
+  - haan ji
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-003
+  about: Something else first, then the delivery
+  level: 2
+  lang: hinglish
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: asked to bring it later this week
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - koi acchi movie batao
+  - theek, delivery budhwar subah
+  - theek hai
+  expect:
+    end: booked wed morning
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-004
+  about: Something else first, then the delivery
+  level: 2
+  lang: hinglish
+  ndr: 664
+  chat:
+  - kal raat match kisne jeeta?
+  - ok parso dopahar bhej do
+  - haan sahi hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-004
+  about: Something else first, then the delivery
+  level: 2
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - mera maths homework kar do
+  - accha guruvar shaam
+  - haan
+  expect:
+    end: booked thu evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MWHY-002
+  about: Asks why, then books
+  level: 2
+  lang: hinglish
+  ndr: 659
+  chat:
+  - delivery kyu nahi hui?
+  - accha kal shaam bhej do
+  - haan ji
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 evening
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-003
+  about: Asks why, then books
+  level: 2
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - delivery me kya gadbad hui?
+  - theek budhwar dopahar
+  - theek hai
+  expect:
+    end: booked wed afternoon
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-004
+  about: Asks why, then books
+  level: 2
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - mujhe mila kyu nahi?
+  - chalo guruvar subah
+  - haan sahi hai
+  expect:
+    end: booked thu morning
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MASIDE-005
+  about: Something else first, then the delivery
+  level: 2
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - इस सप्ताहांत मौसम कैसा रहेगा?
+  - खैर, पार्सल कल शाम को
+  - हाँ जी
+  expect:
+    end: booked +1 evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-005
+  about: Something else first, then the delivery
+  level: 2
+  lang: hi
+  ndr: 783
+  chat:
+  - कोई अच्छी फ़िल्म बताइए
+  - ठीक है, डिलीवरी बुधवार सुबह
+  - ठीक है
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-006
+  about: Something else first, then the delivery
+  level: 2
+  lang: hi
+  event:
+    code: DEL_LATER_REQ
+    remark: baad mein lana bola
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - कल रात मैच किसने जीता?
+  - अच्छा परसों दोपहर भेजिए
+  - जी हाँ
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-006
+  about: Something else first, then the delivery
+  level: 2
+  lang: hi
+  ndr: 786
+  chat:
+  - मेरा गणित का होमवर्क कर दो
+  - ठीक, गुरुवार शाम
+  - हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MWHY-005
+  about: Asks why, then books
+  level: 2
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - पार्सल मुझ तक क्यों नहीं पहुँचा?
+  - अच्छा, कल शाम भेजिए
+  - हाँ जी
+  expect:
+    end: booked +1 evening
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: E-MWHY-003
+  about: Asks why, then books
+  level: 2
+  lang: hi
+  ndr: 1351
+  chat:
+  - डिलीवरी में क्या गड़बड़ हुई?
+  - ठीक, बुधवार दोपहर
+  - ठीक है
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked wed afternoon
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-006
+  about: Asks why, then books
+  level: 2
+  lang: hi
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - मुझे सामान मिला क्यों नहीं?
+  - चलिए, गुरुवार सुबह
+  - जी हाँ
+  expect:
+    end: booked thu morning
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: E-MASIDE-007
+  about: Something else first, then the delivery
+  level: 2
+  lang: ta
+  ndr: 1926
+  chat:
+  - இந்த வார இறுதி வானிலை எப்படி இருக்கும்?
+  - சரி விடுங்க, பார்சல் நாளை மாலை
+  - சரி
+  expect:
+    opener: FUTURE_DELIVERY_REQUESTED
+    end: booked +1 evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-007
+  about: Something else first, then the delivery
+  level: 2
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - ஒரு நல்ல படம் சொல்லுங்க
+  - சரி, டெலிவரி புதன் காலை
+  - ஆமா
+  expect:
+    end: booked wed morning
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MASIDE-008
+  about: Something else first, then the delivery
+  level: 2
+  lang: ta
+  ndr: 949
+  chat:
+  - நேத்து மேட்ச்ல யார் ஜெயிச்சா?
+  - ஓகே நாளை மறுநாள் மதியம் அனுப்புங்க
+  - ஓகே சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: N-MASIDE-008
+  about: Something else first, then the delivery
+  level: 2
+  lang: ta
+  event:
+    code: DEL_LATER_REQ
+    remark: wants delivery on another date
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - என் கணக்கு ஹோம்வொர்க் செஞ்சு கொடுங்க
+  - சரி, வியாழன் மாலை
+  - ஆமாம்
+  expect:
+    end: booked thu evening
+    says:
+      1: steer_back
+      2: confirm_reattempt
+  why: 'SD-61: an off-topic message is steered back, and the delivery goes on'
+- id: E-MWHY-004
+  about: Asks why, then books
+  level: 2
+  lang: ta
+  ndr: 956
+  chat:
+  - ஏன் டெலிவரி ஆகலை?
+  - சரி, நாளை மாலை அனுப்புங்க
+  - சரி
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 evening
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-007
+  about: Asks why, then books
+  level: 2
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - டெலிவரில என்ன பிரச்சனை ஆச்சு?
+  - சரி, புதன் மதியம்
+  - ஆமா
+  expect:
+    end: booked wed afternoon
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'
+- id: N-MWHY-008
+  about: Asks why, then books
+  level: 2
+  lang: ta
+  event:
+    code: HOLD_AT_HUB_BY_CNEE
+    remark: consignee wants it some other day
+  reading: [FUTURE_DELIVERY_REQUESTED, UNKNOWN]
+  chat:
+  - எனக்கு ஏன் கிடைக்கலை?
+  - சரி, வியாழன் காலை
+  - ஓகே சரி
+  expect:
+    end: booked thu morning
+    says:
+      2: confirm_reattempt
+  why: 'LLD 05 §3.8 (SD-62): a why-question does not stop the delivery'

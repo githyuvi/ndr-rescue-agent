@@ -183,7 +183,7 @@ def prompt_text(module_file: str) -> str: ...                 # the .md next to 
 
 # app/llm/registry.py
 def spec_for(model: str) -> ModelSpec: ...                    # ConfigError for an unregistered model
-def build_provider(settings: Settings) -> LlmClient: ...      # by LLM_MODEL; needs LLM_API_KEY
+def build_provider(settings: Settings) -> LlmClient: ...      # by LLM_MODEL; needs that provider's key
 ```
 
 ## 3. Algorithms
@@ -345,7 +345,25 @@ Everything that depends on the model is in `app/llm/`, one folder per feature. E
 | Blank content | `empty` (DeepSeek's signal for output that was not JSON) |
 | An exception that is not the provider's | raised: our own bug |
 
-`registry.py` builds one `ModelSpec` per model (`id, provider, completion, usage, errors, retry, prompt, reason_prompt, limits, pricing`). Every field is required, and `LLM_MODEL` must name a registered model, or the process does not start. Only `deepseek-flash` is registered. Models may share implementations. To add a model: implement or reuse each feature, add the spec, and test it.
+`registry.py` builds one `ModelSpec` per model (`id, api_model, provider, key_setting, completion, usage, errors, retry, prompt, reason_prompt, limits, pricing`). Every field is required, and `LLM_MODEL` must name a registered `id`, or the process does not start. `api_model` is what the provider is asked for, so one model can be registered with several settings. Models may share implementations. To add a model: implement or reuse each feature, add the spec, and test it.
+
+`deepseek-flash` is the model in use. The others are registered so that the eval harness can compare them; which one production uses is not decided.
+
+| `LLM_MODEL` | Key | Request | Reasoning | Output limit |
+|---|---|---|---|---|
+| `deepseek-flash` | `LLM_API_KEY` | JSON mode | off | 400 |
+| `claude-haiku-5-5` | `ANTHROPIC_API_KEY` | schema | off | 400 |
+| `claude-haiku-5-5-medium`, `-high` | `ANTHROPIC_API_KEY` | schema | adaptive, that effort | 2000 |
+| `claude-sonnet-5-6` | `ANTHROPIC_API_KEY` | schema | adaptive, `low` (cannot be turned off) | 2000 |
+| `gpt-6-luna` | `OPENAI_API_KEY` | schema, `temperature=0` | `none` | 400 |
+| `sarvam-105b-conversations` | `SARVAM_API_KEY` | schema, `temperature=0` | never reasons | 400 |
+
+For the other models:
+
+- **Claude** (`completion/claude_messages.py`): the official `anthropic` SDK at `api.anthropic.com`, `max_retries=0`. The schema goes in `output_config.format`, with each nullable enum written as two `anyOf` branches. No sampling parameters. The system prompt carries `cache_control`. `usage/claude.py` adds cache reads and writes to the input count. `errors/claude.py`: stop reason `refusal` is `refused`; `max_tokens`, `model_context_window_exceeded` and `schema_enforcement_failed` are `truncated`; a status of 400, 401, 403 or 404 is `misconfigured`.
+- **OpenAI and Sarvam** (`completion/openai_chat.py`): the `openai` SDK with `response_format` as a strict `json_schema`, at `api.openai.com/v1` and `api.sarvam.ai/v2`. `errors/openai_compatible.py` follows `DeepSeekErrors`, except that an exhausted quota is `misconfigured` and a `refusal` in the message is `refused`.
+- All use `OneRetry(call_timeout_s=8)` and the same two prompts.
+- **Prices** (`pricing/flat.py`, per million tokens in USD: cache read, input, cache write, output; read on 2026-12-27): Haiku 0.01, 0.10, 0.125, 0.50; Sonnet 0.10, 2, 2.50, 10; GPT-6 Luna 0.01, 0.10, 0.125, 0.50; Sarvam ₹0.25, ₹10, ₹10, ₹25 at 90 INR per USD (SD-49). Sarvam's are introductory prices until the end of 2026.
 
 Prices of `deepseek-flash` per million tokens, read on 2026-12-24 from api-docs.deepseek.com/quick_start/pricing. Peak is 01:00–04:00 and 06:00–10:00 UTC on working days in China:
 
@@ -408,7 +426,7 @@ The prompts are versioned. The version is stored in the `LLM_CALL` timeline deta
 | Invalid JSON or a failed validation | `ValueError` (pydantic's `ValidationError` is one) or `RecursionError` | One retry, then `GatewayError("invalid_output")`. The cost is recorded. | A clarifying question. Never a write [Arch §8]. |
 | Refusal, truncation or blank content | Finish reason or empty text (§3.6) | Retry once. Truncation and blank content end as `invalid_output`, a refusal as `refused`. The cost is recorded. | A clarifying question |
 | Bad API key, no balance, bad request | `ProviderError(misconfigured)` | No retry. Alert `llm_misconfigured`, cleared by the next valid answer. Every LLM turn meanwhile gets the clarifying reply. | The agent can't understand free text. The desk sees the alert. |
-| Unregistered `LLM_MODEL`, or no `LLM_API_KEY` | `ConfigError` from `build_provider` | The process does not start | Deploy fails visibly |
+| Unregistered `LLM_MODEL`, or no key for its provider | `ConfigError` from `build_provider` | The process does not start | Deploy fails visibly |
 | Deadline nearly spent | `deadline.fits(1)` fails | `GatewayError("deadline")` | A clarifying question |
 | Any of the above in `read_reason` | `GatewayError` | The caller takes the reason as `UNKNOWN` (05) | The general question (SD-59) instead of the reason's own opener |
 | Raw PII would reach the gateway | `UnderstandInput` and `ReasonInput` accept only `MaskedText` instances | Rejected at construction. The PII canary catches the rest (§6). | — |
@@ -416,9 +434,9 @@ The prompts are versioned. The version is stored in the `LLM_CALL` timeline deta
 
 ## 5. Dependencies
 
-- `openai` (async client pointed at DeepSeek's OpenAI-compatible API) and `pydantic`.
+- `openai` (async client, for DeepSeek, OpenAI and Sarvam), `anthropic` (async client) and `pydantic`.
 - Internal: `app.recorder` (cost, timeline, alerts), `app.domain.address` (`detect_spans`, `normalise_digits`, `KNOWN_CITIES`), `app.domain.dates` (`DayExpr`), `app.core`.
-- Configuration: `LLM_MODEL` (a registered model, `deepseek-flash` by default) and `LLM_API_KEY`. Prices are not configuration (§3.6).
+- Configuration: `LLM_MODEL` (a registered model, `deepseek-flash` by default) and the key of its provider: `LLM_API_KEY` (DeepSeek), `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `SARVAM_API_KEY`. Prices are not configuration (§3.6).
 
 ## 6. Test plan
 

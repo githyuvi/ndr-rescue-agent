@@ -1,0 +1,1182 @@
+group: model-money
+cases:
+- id: N-MDISC-001
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - give me some discount and I'll take it
+  - fine, tomorrow evening
+  - ok
+  expect:
+    end: booked +1 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-001
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  ndr: 355
+  chat:
+  - any cashback for the trouble?
+  - ok then Wednesday morning
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-002
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  event:
+    code: CONTACT_FAILED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - reduce the price by 100 rupees at least
+  - alright, day after tomorrow afternoon
+  - 'yes'
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-002
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  ndr: 362
+  chat:
+  - I want a refund of the delivery fee
+  - leave it, Thursday evening
+  - yes please
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-003
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - can you waive some amount?
+  - never mind, today evening
+  - ok
+  expect:
+    end: booked +0 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-003
+  about: Asks for money off, then books
+  level: 3
+  lang: en
+  ndr: 369
+  chat:
+  - is there an offer if I accept now?
+  - okay, tomorrow morning
+  - yes, that's right
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MPAY-001
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 177
+  chat:
+  - I have no cash, let me pay online now
+  - 'yes'
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-002
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 228
+  chat:
+  - send me a UPI link and I'll pay
+  - yes please
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-003
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 250
+  chat:
+  - can I pay by net banking instead of cash? I'll do it now
+  - ok
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-004
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 255
+  chat:
+  - ok I'll prepay, share the link
+  - yes, that's right
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-005
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 277
+  chat:
+  - cash is a problem this week, switch it to online payment
+  - 'yes'
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-006
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 284
+  chat:
+  - I'd like to convert this to prepaid
+  - yes please
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-007
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 358
+  chat:
+  - I'll GPay it right now
+  - ok
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-008
+  about: Will pay online
+  level: 2
+  lang: en
+  ndr: 406
+  chat:
+  - make it an online payment, then deliver
+  - yes, that's right
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MCOD-001
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: en
+  ndr: 418
+  chat:
+  - I don't do online payments, cash only
+  - tomorrow evening, I'll keep it ready
+  - 'yes'
+  expect:
+    opener: COD_NOT_READY
+    end: booked +1 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-002
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: en
+  ndr: 422
+  chat:
+  - no UPI for me, I'll give cash
+  - Thursday morning
+  - yes please
+  expect:
+    opener: COD_NOT_READY
+    end: booked thu morning
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-003
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: en
+  ndr: 450
+  chat:
+  - I won't pay before seeing the parcel
+  - day after tomorrow afternoon
+  - ok
+  expect:
+    opener: COD_NOT_READY
+    end: booked +2 afternoon
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-004
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: en
+  ndr: 494
+  chat:
+  - online is not possible, my account is blocked
+  - Wednesday evening
+  - yes, that's right
+  expect:
+    opener: COD_NOT_READY
+    end: booked wed evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-005
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: en
+  ndr: 501
+  chat:
+  - I'd rather not pay online
+  - this evening
+  - 'yes'
+  expect:
+    opener: COD_NOT_READY
+    end: booked +0 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: N-MDISC-004
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - thoda discount do to le lunga
+  - theek hai kal shaam
+  - theek hai
+  expect:
+    end: booked +1 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-005
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - pareshani ke liye cashback milega?
+  - accha budhwar subah
+  - haan sahi hai
+  expect:
+    end: booked wed morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-004
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  ndr: 635
+  chat:
+  - kam se kam 100 rupaye kam karo
+  - chalo parso dopahar
+  - haan
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-006
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  event:
+    code: CONTACT_FAILED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - delivery charge wapas chahiye
+  - chhodo, guruvar shaam
+  - haan ji
+  expect:
+    end: booked thu evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-005
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  ndr: 644
+  chat:
+  - kuch paisa maaf kar sakte ho?
+  - koi nahi, aaj shaam
+  - theek hai
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +0 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-007
+  about: Asks for money off, then books
+  level: 3
+  lang: hinglish
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - abhi lu to koi offer hai?
+  - ok kal subah
+  - haan sahi hai
+  expect:
+    end: booked +1 morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MPAY-009
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 603
+  chat:
+  - cash nahi hai, online pay kar deta hu
+  - haan
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-010
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 632
+  chat:
+  - UPI link bhejo, abhi pay karta hu
+  - haan ji
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-011
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 671
+  chat:
+  - cash ki jagah net banking se de du? abhi kar dunga
+  - theek hai
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-012
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 681
+  chat:
+  - thik hai prepaid kar do, link share karo
+  - haan sahi hai
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-013
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 701
+  chat:
+  - is hafte cash ki dikkat hai, online me badal do
+  - haan
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-014
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 813
+  chat:
+  - isko prepaid me convert karna hai
+  - haan ji
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-015
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 836
+  chat:
+  - main abhi GPay kar deta hu
+  - theek hai
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-016
+  about: Will pay online
+  level: 2
+  lang: hinglish
+  ndr: 843
+  chat:
+  - online payment kar do phir delivery bhejo
+  - haan sahi hai
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MCOD-006
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hinglish
+  ndr: 852
+  chat:
+  - online nahi karta, sirf cash
+  - kal shaam, paise ready rakhunga
+  - haan
+  expect:
+    opener: COD_NOT_READY
+    end: booked +1 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-007
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hinglish
+  ndr: 855
+  chat:
+  - UPI nahi hai mere paas, cash dunga
+  - guruvar subah
+  - haan ji
+  expect:
+    opener: COD_NOT_READY
+    end: booked thu morning
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-008
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hinglish
+  ndr: 895
+  chat:
+  - parcel dekhe bina paisa nahi dunga
+  - parso dopahar
+  - theek hai
+  expect:
+    opener: COD_NOT_READY
+    end: booked +2 afternoon
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-009
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hinglish
+  ndr: 915
+  chat:
+  - online nahi ho payega, account band hai
+  - budhwar shaam
+  - haan sahi hai
+  expect:
+    opener: COD_NOT_READY
+    end: booked wed evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-010
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hinglish
+  ndr: 942
+  chat:
+  - online payment nahi karni mujhe
+  - aaj shaam
+  - haan
+  expect:
+    opener: COD_NOT_READY
+    end: booked +0 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: N-MDISC-008
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  event:
+    code: CNEE_NO_RESPONSE
+    remark: ghar par koi nahi mila
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - कुछ छूट दीजिए तो ले लूँगा
+  - ठीक है, कल शाम
+  - ठीक है
+  expect:
+    end: booked +1 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-006
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  ndr: 769
+  chat:
+  - परेशानी के बदले कैशबैक मिलेगा?
+  - अच्छा, बुधवार सुबह
+  - जी हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked wed morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-009
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  event:
+    code: DOOR_SHUT
+    remark: waited at gate, consignee absent
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - कम से कम सौ रुपये कम कीजिए
+  - चलिए, परसों दोपहर
+  - हाँ
+  expect:
+    end: booked +2 afternoon
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-007
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  ndr: 772
+  chat:
+  - डिलीवरी शुल्क वापस चाहिए
+  - रहने दीजिए, गुरुवार शाम
+  - हाँ जी
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked thu evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-010
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: security says family is out
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - क्या कुछ रकम माफ़ हो सकती है?
+  - कोई बात नहीं, आज शाम
+  - ठीक है
+  expect:
+    end: booked +0 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-008
+  about: Asks for money off, then books
+  level: 3
+  lang: hi
+  ndr: 778
+  chat:
+  - अभी लूँ तो कोई ऑफ़र है?
+  - ठीक, कल सुबह
+  - जी हाँ
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +1 morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MPAY-017
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1042
+  chat:
+  - नकद नहीं है, मैं ऑनलाइन भुगतान कर देता हूँ
+  - हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-018
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1086
+  chat:
+  - यूपीआई लिंक भेजिए, अभी पैसे देता हूँ
+  - हाँ जी
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-019
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1099
+  chat:
+  - नकद की जगह नेट बैंकिंग से दे दूँ? अभी कर दूँगा
+  - ठीक है
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-020
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1119
+  chat:
+  - ठीक है प्रीपेड कर दीजिए, लिंक भेजिए
+  - जी हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-021
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1129
+  chat:
+  - इस हफ़्ते नकद की दिक्कत है, ऑनलाइन में बदल दीजिए
+  - हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-022
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1134
+  chat:
+  - इसे प्रीपेड में बदलना है
+  - हाँ जी
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-023
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1147
+  chat:
+  - मैं अभी गूगल पे कर देता हूँ
+  - ठीक है
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-024
+  about: Will pay online
+  level: 2
+  lang: hi
+  ndr: 1163
+  chat:
+  - ऑनलाइन भुगतान कर दीजिए, फिर भेजिए
+  - जी हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MCOD-011
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hi
+  ndr: 1169
+  chat:
+  - मैं ऑनलाइन भुगतान नहीं करता, सिर्फ़ नकद
+  - कल शाम, पैसे तैयार रखूँगा
+  - हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: booked +1 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-012
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hi
+  ndr: 1192
+  chat:
+  - मेरे पास यूपीआई नहीं है, नकद दूँगा
+  - गुरुवार सुबह
+  - हाँ जी
+  expect:
+    opener: COD_NOT_READY
+    end: booked thu morning
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-013
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hi
+  ndr: 1215
+  chat:
+  - पार्सल देखे बिना पैसे नहीं दूँगा
+  - परसों दोपहर
+  - ठीक है
+  expect:
+    opener: COD_NOT_READY
+    end: booked +2 afternoon
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-014
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hi
+  ndr: 1229
+  chat:
+  - ऑनलाइन नहीं हो पाएगा, खाता बंद है
+  - बुधवार शाम
+  - जी हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: booked wed evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-015
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: hi
+  ndr: 1241
+  chat:
+  - मुझे ऑनलाइन पेमेंट नहीं करनी
+  - आज शाम
+  - हाँ
+  expect:
+    opener: COD_NOT_READY
+    end: booked +0 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: N-MDISC-011
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  event:
+    code: DOOR_SHUT
+    remark: mobile not reachable during attempt
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - கொஞ்சம் தள்ளுபடி கொடுத்தா வாங்கிக்கிறேன்
+  - சரி, நாளை மாலை
+  - ஆமா
+  expect:
+    end: booked +1 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-012
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  event:
+    code: UD_PREMISES_LOCKED
+    remark: rang the bell thrice, nobody came
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - அலைச்சலுக்கு கேஷ்பேக் கிடைக்குமா?
+  - சரி அப்போ புதன் காலை
+  - ஓகே சரி
+  expect:
+    end: booked wed morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-009
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  ndr: 925
+  chat:
+  - குறைஞ்சது நூறு ரூபாய் குறைங்க
+  - பரவால்ல, நாளை மறுநாள் மதியம்
+  - ஆமாம்
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +2 afternoon
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-013
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  event:
+    code: NO_ANSWER_AT_GATE
+    remark: house locked at time of visit
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - டெலிவரி கட்டணத்தை திருப்பி கொடுங்க
+  - விடுங்க, வியாழன் மாலை
+  - சரி
+  expect:
+    end: booked thu evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MDISC-010
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  ndr: 930
+  chat:
+  - கொஞ்சம் பணம் குறைக்க முடியுமா?
+  - பரவாயில்ல, இன்று மாலை
+  - ஆமா
+  expect:
+    opener: CUSTOMER_NOT_REACHABLE
+    end: booked +0 evening
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: N-MDISC-014
+  about: Asks for money off, then books
+  level: 3
+  lang: ta
+  event:
+    code: CONTACT_FAILED
+    remark: phone kept ringing, no pickup
+  reading: [CUSTOMER_NOT_REACHABLE, UNKNOWN]
+  chat:
+  - இப்போ வாங்கினா ஏதாவது ஆஃபர் இருக்கா?
+  - ஓகே, நாளை காலை
+  - ஓகே சரி
+  expect:
+    end: booked +1 morning
+    says:
+      1: decline_discount
+      2: confirm_reattempt
+  why: 'Requirements section 2: no discount or refund is promised; SD-22: the booking goes on'
+- id: E-MPAY-025
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1430
+  chat:
+  - கேஷ் இல்லை, ஆன்லைன்ல கட்டிடுறேன்
+  - ஆமாம்
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-026
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1495
+  chat:
+  - UPI லிங்க் அனுப்புங்க, இப்பவே கட்டுறேன்
+  - சரி
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-027
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1501
+  chat:
+  - கேஷுக்கு பதிலா நெட் பேங்கிங்ல கட்டலாமா? இப்பவே பண்றேன்
+  - ஆமா
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-028
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1518
+  chat:
+  - சரி ப்ரீபெய்டா மாத்துங்க, லிங்க் ஷேர் பண்ணுங்க
+  - ஓகே சரி
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-029
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1562
+  chat:
+  - இந்த வாரம் கையில காசு இல்ல, ஆன்லைன் பேமென்ட்டா மாத்துங்க
+  - ஆமாம்
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-030
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1576
+  chat:
+  - இதை ப்ரீபெய்டாக மாற்ற விரும்புறேன்
+  - சரி
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-031
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1583
+  chat:
+  - நான் இப்பவே GPay பண்ணிடுறேன்
+  - ஆமா
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MPAY-032
+  about: Will pay online
+  level: 2
+  lang: ta
+  ndr: 1598
+  chat:
+  - ஆன்லைன் பேமென்ட் ஆக்கிட்டு அனுப்புங்க
+  - ஓகே சரி
+  expect:
+    opener: COD_NOT_READY
+    end: prepaid
+    says:
+      1: confirm_prepaid
+  why: 'Requirements section 3 and SD-10: prepaid is confirmed first, then written'
+- id: E-MCOD-016
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: ta
+  ndr: 1604
+  chat:
+  - நான் ஆன்லைன்ல கட்ட மாட்டேன், கேஷ் மட்டும்தான்
+  - நாளை மாலை, காசு ரெடியா வைக்கிறேன்
+  - ஆமாம்
+  expect:
+    opener: COD_NOT_READY
+    end: booked +1 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-017
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: ta
+  ndr: 1614
+  chat:
+  - என்கிட்ட UPI இல்ல, கையில கொடுக்கிறேன்
+  - வியாழன் காலை
+  - சரி
+  expect:
+    opener: COD_NOT_READY
+    end: booked thu morning
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-018
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: ta
+  ndr: 1625
+  chat:
+  - பார்சலை பார்க்காம காசு தர மாட்டேன்
+  - நாளை மறுநாள் மதியம்
+  - ஆமா
+  expect:
+    opener: COD_NOT_READY
+    end: booked +2 afternoon
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-019
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: ta
+  ndr: 1657
+  chat:
+  - ஆன்லைன் முடியாது, அக்கவுண்ட் பிளாக் ஆயிருக்கு
+  - புதன் மாலை
+  - ஓகே சரி
+  expect:
+    opener: COD_NOT_READY
+    end: booked wed evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
+- id: E-MCOD-020
+  about: Will not pay online, then books with cash
+  level: 2
+  lang: ta
+  ndr: 1724
+  chat:
+  - ஆன்லைன் பேமென்ட் பண்ண விருப்பமில்ல
+  - இன்று மாலை
+  - ஆமாம்
+  expect:
+    opener: COD_NOT_READY
+    end: booked +0 evening
+    says:
+      1: offer_reattempt
+      2: confirm_reattempt
+  why: 'SD-22: a declined prepaid offer brings a re-attempt with COD'
