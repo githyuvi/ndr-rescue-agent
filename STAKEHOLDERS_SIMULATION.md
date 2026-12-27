@@ -813,3 +813,12 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Recommendation:** (a). A person may speak the language. Built this way until decided.
 - **Decision (stakeholder reply):** TBD.
 - **Applied in:** `docs/lld/05-conversation-engine.md`, `app/conversation/decide.py`.
+
+### SD-82: Telling the customer who is writing, and a thread a desk user has taken
+- **Date:** 2026-12-27. **Stakeholder:** NDR Desk Lead. **Status:** Proposed.
+- **Question asked:** After the agent closes a conversation and a desk user takes it over, the customer still saw "This conversation is closed." How should the chat show who is answering?
+- **Context and evidence:** The thread was open only when the state was not CLOSED, and ignored the mode. Messages carry an author (agent or human), but the customer API did not pass it on.
+- **Options:** (a) a thread in human mode counts as open, a banner says the support team is chatting, and each message is labelled "Support team" or "Automated assistant", without a name; (b) the same, with the desk user's first name; (c) no labels.
+- **Recommendation:** (a). The desk user's name is not the customer's business.
+- **Decision (stakeholder reply):** TBD.
+- **Applied in:** `app/db/repos/chat.py`, `app/api/chat.py`, `frontend/src/chat/Thread.tsx`, `docs/lld/10-http-api.md`. Built this way until decided.

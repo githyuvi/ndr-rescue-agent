@@ -91,7 +91,7 @@ export interface BrandConfig {
 }
 
 export interface ChatThread {
-  id: string; brand: string; item: string; open: boolean; last_text: string | null;
+  id: string; brand: string; item: string; open: boolean; mode: Mode; last_text: string | null;
   last_at: string | null; unread: number;
 }
-export interface ChatMessage { id: string; mine: boolean; text: string; at: string }
+export interface ChatMessage { id: string; mine: boolean; from_desk: boolean; text: string; at: string }

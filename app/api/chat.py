@@ -70,6 +70,7 @@ class ChatRead(_Body):
 class ChatMessage(BaseModel):
     id: str
     mine: bool  # written by the customer
+    from_desk: bool = False  # written by a desk user, not the agent
     text: str
     at: datetime
 
@@ -145,7 +146,13 @@ class ChatService:
             await self._inbound.mark_delivered(thread, outbound, self._clock.now())
         return MessagePage(
             items=[
-                ChatMessage(id=m.id, mine=m.direction == "in", text=m.text or "", at=m.created_at)
+                ChatMessage(
+                    id=m.id,
+                    mine=m.direction == "in",
+                    from_desk=m.author == "human",
+                    text=m.text or "",
+                    at=m.created_at,
+                )
                 for m in rows
             ],
             next_cursor=rows[-1].id if len(rows) == PAGE_SIZE else None,

@@ -57,8 +57,8 @@ class BrandConfigView(BrandConfig): updated_at: datetime; updated_by: str | None
 # metrics: a JSON object, §3.6
 
 # customer chat
-class ThreadRow(BaseModel):   id: str; brand: str; item: str; open: bool; last_text: str | None; last_at: datetime | None; unread: int
-class ChatMessage(BaseModel): id: str; mine: bool; text: str; at: datetime      # mine: written by the customer
+class ThreadRow(BaseModel):   id: str; brand: str; item: str; open: bool; mode: str; last_text: str | None; last_at: datetime | None; unread: int
+class ChatMessage(BaseModel): id: str; mine: bool; from_desk: bool; text: str; at: datetime      # mine: written by the customer; from_desk: author is a desk user (SD-82)
 class MessagePage(BaseModel): items: list[ChatMessage]; next_cursor: str | None
 ```
 
@@ -213,7 +213,7 @@ POST /api/chat/threads/{id}/read: check ownership; inbound_router.mark_read(id, 
 
 GET /api/chat/threads (ChatRepo.threads): the contact's web chat conversations in every state, but not one
   that has nothing visible, was never opened and is past NEW (09 §3.4). Each with brand, the first item's
-  name, open = state != CLOSED, the last visible message, and unread = outbound visible messages not yet
+  name, open = state != CLOSED or mode = human (SD-82), mode, the last visible message, and unread = outbound visible messages not yet
   read; newest first by the last visible message, or by creation
 ```
 

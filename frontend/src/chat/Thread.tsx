@@ -103,7 +103,7 @@ function Thread({ id }: { id: string }) {
               <div key={message.id} className={message.mine ? "msg mine" : "msg"}>
                 {newDay && <p className="day">{day}</p>}
                 <p className="meta">
-                  <span>{message.mine ? "You" : brand || "Support"}</span>
+                  <span>{message.mine ? "You" : message.from_desk ? "Support team" : "Automated assistant"}</span>
                   <time dateTime={message.at}>{formatTime(message.at)}</time>
                 </p>
                 <p className="bubble">{message.text}</p>
@@ -129,6 +129,7 @@ function Thread({ id }: { id: string }) {
         </div>
         <div ref={end} />
       </main>
+      {thread?.mode === "human" && <p className="muted note">You are chatting with our support team.</p>}
       {thread && !thread.open && <p className="muted note">This conversation is closed.</p>}
       <form className="composer" onSubmit={submit}>
         <label htmlFor="text" className="sr-only">Your message</label>
