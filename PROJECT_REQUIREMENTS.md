@@ -101,7 +101,7 @@ The client wants cost per rescued shipment but did not define how to compute it.
 | **Effective cost per rescue** *(proposed name for the headline metric)* | Total cost ÷ number of rescued shipments |
 
 Notes:
-- Effective cost per rescue deliberately includes the spend on failed attempts, so it is the honest number to show finance. The target is **≤ $0.111**. All costs are reported in US dollars as a lower and an upper limit, and the target is met only if the upper limit is within it (SD-49; the original ₹10 converted at 1 USD = 90 INR).
+- Effective cost per rescue deliberately includes the spend on failed attempts, so it is the honest number to show finance. The target is **≤ $0.111**. All costs are reported in US dollars as a lower and an upper limit, and the target is met only if the upper limit is within it (SD-49; the original ₹10 converted at 1 USD = 90 INR). The console shows these costs in rupees at 1 USD = ₹92 (SD-83); the API, the stored costs and the target check stay in USD.
 - Cost components: LLM calls only, at the provider's published prices (SD-49). Web chat messages cost nothing (SD-16), and voice is not built (SD-17).
 
 ---

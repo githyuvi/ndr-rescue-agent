@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../shared/api";
-import { addDays, formatDuration, formatFraction, formatUsd, formatPercent, humanise, isoDay } from "../shared/format";
+import { addDays, formatDuration, formatCostAmount, formatFraction, formatCost, formatPercent, humanise, isoDay } from "../shared/format";
 import { CHANNELS, type Figures, type Metrics } from "../shared/types";
 import { ErrorNote, Loading } from "../shared/ui";
 import { useLoad } from "../shared/useLoad";
@@ -31,11 +31,11 @@ function rows(figures: Figures[]): [string, (f: Figures) => string | number][] {
     ["Time to resolve (p50)", (f) => formatDuration(f.time_to_resolve.p50)],
     ["Time to resolve (p90)", (f) => formatDuration(f.time_to_resolve.p90)],
     ["From failed attempt to resolved (p50)", (f) => formatDuration(f.time_to_resolve.from_failed_attempt_p50)],
-    ["Cost, total", (f) => formatUsd(f.cost.total)],
-    ["Cost on rescued", (f) => formatUsd(f.cost.rescued_cost)],
-    ["Cost on not rescued", (f) => formatUsd(f.cost.non_rescued_cost)],
-    ["Average cost per attempt", (f) => formatUsd(f.cost.avg_cost_per_attempt)],
-    ["Effective cost per rescue", (f) => formatUsd(f.cost.effective_cost_per_rescue)],
+    ["Cost, total", (f) => formatCost(f.cost.total)],
+    ["Cost on rescued", (f) => formatCost(f.cost.rescued_cost)],
+    ["Cost on not rescued", (f) => formatCost(f.cost.non_rescued_cost)],
+    ["Average cost per attempt", (f) => formatCost(f.cost.avg_cost_per_attempt)],
+    ["Effective cost per rescue", (f) => formatCost(f.cost.effective_cost_per_rescue)],
     ["Within cost target", (f) => (f.cost.target_met === null ? "—" : f.cost.target_met ? "Yes" : "No")],
   ];
 }
@@ -82,7 +82,7 @@ export default function MetricsPage() {
         <div className="card wide">
           <p className="muted">
             Conversations opened in this window (India time). Open NDRs are counted now, whatever the window.
-            {` Costs are in USD, off-peak to peak. Target: at most $${m.cost.target_per_rescue} per rescue.`}
+            {` Costs are in rupees (US dollars × 92), off-peak to peak. Target: at most ${formatCostAmount(m.cost.target_per_rescue)} per rescue.`}
           </p>
           <table className="figures">
             <thead>

@@ -26,21 +26,27 @@ export function formatDuration(seconds: number | null): string {
   return `${Math.floor(total / 86400)}d ${Math.floor((total % 86400) / 3600)}h`;
 }
 
-/** Order money, such as a COD amount. Our own costs are in USD: see formatUsd. */
+/** The API reports our costs in USD; the screens show rupees at this fixed rate (SD-83). */
+export const USD_TO_INR = 92;
+
+/** Order money, such as a COD amount. Our own costs are converted from USD: see formatCost. */
 export const formatRupees = (value: string | number | null) =>
   value === null ? "—" : `₹${Number(value).toFixed(2)}`;
 
-const dollars = (value: string | number) => {
-  const n = Number(value);
-  return `$${n.toFixed(n > 0 && n < 1 ? 6 : 2)}`; // one model call costs a fraction of a cent
+const rupees = (usd: string | number) => {
+  const n = Number(usd) * USD_TO_INR;
+  return `₹${n.toFixed(n > 0 && n < 1 ? 6 : 2)}`; // one model call costs a fraction of a rupee
 };
 
-/** A cost from its lower to its upper limit. */
-export function formatUsd(range: UsdRange | null): string {
+/** A cost in rupees, from its lower to its upper limit. The API sends USD. */
+export function formatCost(range: UsdRange | null): string {
   if (range === null) return "—";
-  const low = dollars(range.low), high = dollars(range.high);
+  const low = rupees(range.low), high = rupees(range.high);
   return low === high ? low : `${low} – ${high}`;
 }
+
+/** A USD amount from the API, such as the cost target, in rupees. */
+export const formatCostAmount = (usd: number) => rupees(usd);
 
 /** reattempt_success_rate is a fraction. */
 export const formatFraction = (value: number | null) => (value === null ? "—" : `${(value * 100).toFixed(1)}%`);
