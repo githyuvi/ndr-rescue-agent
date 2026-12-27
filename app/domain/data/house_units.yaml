@@ -1,0 +1,12 @@
+# Words that stand in front of a house number, grouped by what they mean (LLD 07 §3.2). When a customer
+# sends the same kind again ("flat 303" after "Flat 302"), the new number replaces the old one. Reviewed
+# like code. Lower case.
+
+house: [
+  house, house no, house number, h.no, hno, door, makan, makaan, ghar no, ghar number,
+  मकान, घर नंबर, வீடு, வீட்டு எண், கதவு, கதவு எண், எண்
+]
+flat: [flat, apartment, apt, फ्लैट, फ़्लैट, பிளாட், பிளாட் எண்]
+plot: [plot, प्लॉट]
+room: [room, कमरा]
+shop: [shop, shop no, shop number]
