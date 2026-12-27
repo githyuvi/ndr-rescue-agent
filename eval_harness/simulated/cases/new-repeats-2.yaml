@@ -1,0 +1,737 @@
+group: repeats
+cases:
+  - id: N-REPEAT-007
+    about: Second attempt; the first failure of the same parcel is closed and had another reason
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "gate locked, number not reachable", attempt_no: 2, brand: "Kaveri Looms"}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-007-first, attempt_no: 1, status: closed, code: ADDRESS_ISSUE, remark: "lane not found"}
+    chat:
+      - "Last time the rider could not find the lane. This time I will wait at the gate, {+1 weekday} morning please"
+      - "yes please"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-07: each failure is its own case; the open NDR is the one the chat is about, whatever the closed one said"
+
+  - id: N-REPEAT-008
+    about: Third attempt; another parcel of the same phone has an address problem; this one is cash not ready
+    level: 2
+    lang: en
+    event: {code: COD_NOT_READY, remark: "customer asked rider to wait for cash", attempt_no: 3, cod_amount: 1640, customer: {name: "Anita Joseph", phone: "9000045678"}}
+    reading: COD_NOT_READY
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-008-b, awb: SIM-N-REPEAT-008-B, brand: "Tulsi Organics", code: ADDRESS_ISSUE, remark: "house number missing", attempt_no: 1}
+    chat:
+      - "Okay, I will pay online, please change it"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-10 and SD-07: a second parcel of the same customer does not change this chat; only this parcel is switched"
+
+  - id: N-REPEAT-009
+    about: Fourth attempt; the customer has two other open parcels on the same phone and writes STOP
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "nobody opened the door", attempt_no: 4, customer: {name: "Vikram Bhatt", phone: "9000056789"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-009-b, awb: SIM-N-REPEAT-009-B, code: FUTURE_DELIVERY_REQUESTED, remark: "asked for next week"}
+      - {ndr_id: NDRSIM-N-REPEAT-009-c, awb: SIM-N-REPEAT-009-C, code: COD_NOT_READY, remark: "no cash"}
+    chat:
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      replies_in: [en, hinglish]
+    why: "SD-41 and SD-43: STOP opts this shipment out with one confirmation; the other parcels of the phone are no reason for more messages"
+
+  - id: N-REPEAT-010
+    about: The same record is listed three times; the customer gives day and slot in separate messages
+    level: 2
+    lang: en
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer wants it a few days later", attempt_no: 2}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {}
+      - {}
+    chat:
+      - "{+3 weekday} would be best"
+      - "morning"
+      - "yes"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +3 morning
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "Requirements section 2: one chat and one write per NDR however often it is listed; a day alone gets the question for the slot"
+
+  - id: N-REPEAT-011
+    about: Fifth attempt on a refused parcel, two closed failures before; the customer cancels
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_REFUSED, remark: "customer says he is tired of waiting", attempt_no: 5, cod_amount: 2890}
+    reading: CUSTOMER_REFUSED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-011-a3, attempt_no: 3, status: closed, code: CUSTOMER_NOT_REACHABLE, remark: "no answer"}
+      - {ndr_id: NDRSIM-N-REPEAT-011-a4, attempt_no: 4, status: closed, code: FUTURE_DELIVERY_REQUESTED, remark: "asked for another day"}
+    chat:
+      - "Five attempts and still nothing in my hands. Cancel it please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed first and RTO is written after the yes, also on the fifth attempt"
+
+  - id: N-REPEAT-012
+    about: The same record is listed twice and the customer never answers; one reminder, then ops
+    level: 2
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "bell rung twice", attempt_no: 2}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {}
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops no_reply
+    why: "SD-12 and SD-22: one reminder and then a hand-over; a repeated listing does not add a second one"
+
+  - id: N-REPEAT-013
+    about: Another parcel of the same phone is listed; the customer asks about it first and then fixes this one
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer did not pick up", attempt_no: 2, customer: {name: "Sunita Rao", phone: "9000067890"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-013-b, awb: SIM-N-REPEAT-013-B, code: COD_NOT_READY, remark: "no cash", items: [{sku: BG-2, name: "Blue backpack", qty: 1}]}
+    chat:
+      - "And what about the blue backpack I ordered, when does that come?"
+      - "Wednesday evening for this one"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 evening
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: a question about another parcel is off-topic here, so the agent steers back; the chat then fixes this parcel only"
+
+  - id: N-REPEAT-014
+    about: Fourth attempt; the customer books, then writes STOP; the booking stays and he is opted out
+    level: 3
+    lang: en
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "wanted a later day", attempt_no: 4, customer: {name: "Harsh Vora", phone: "9000078901"}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-014-b, awb: SIM-N-REPEAT-014-B, code: CUSTOMER_NOT_REACHABLE, remark: "shop shut"}
+    chat:
+      - "{+2 weekday} afternoon is fine"
+      - "yes"
+      - "STOP"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      writes: {reattempt: 2, opt-out: 3}
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish]
+    why: "SD-41: STOP after a booking only opts out; the booking already made is left as it is"
+
+  - id: N-REPEAT-015
+    about: Third attempt on an address problem; the first pincode is not served, the second one is
+    level: 3
+    lang: en
+    event:
+      code: ADDRESS_ISSUE
+      remark: "lane name does not match"
+      attempt_no: 3
+      address: {line1: "Lakshmi Villa", city: Bengaluru, pincode: "560060"}
+    reading: ADDRESS_ISSUE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-015-a2, attempt_no: 2, status: closed, code: COD_NOT_READY, remark: "no cash at the door"}
+    chat:
+      - "Door 5, Lakshmi Villa, Temple Road, near Water Tank, 999999"
+      - "560066"
+      - "yes"
+    private: ["Door 5, Lakshmi Villa, Temple Road", "Water Tank", "999999", "560066"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Door 5, Lakshmi Villa, Temple Road", landmark: "Water Tank", pincode: "560066"}
+      says: {1: pincode_not_serviceable, 2: confirm_address}
+    why: "Requirements section 5: the TMS pincode check comes before any address write; the address is written after the yes"
+
+  - id: N-REPEAT-016
+    about: Second attempt; the customer gives the slot first, then a day, then changes the day at the confirmation
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer phone was busy", attempt_no: 2, customer: {name: "Deepa Nair", phone: "9000089012"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-016-a1, attempt_no: 1, status: closed, code: COD_NOT_READY, remark: "cash short"}
+    chat:
+      - "evening"
+      - "Wednesday"
+      - "sorry, Thursday is better"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +3 evening
+      says: {1: ask_day, 2: confirm_reattempt, 3: confirm_reattempt}
+    why: "A slot alone gets the question for the day; a correction with a new day while confirming gives a new confirmation, and only the last one is written"
+
+  - id: N-REPEAT-017
+    about: Second attempt; the customer refers to the earlier failure when he names a day
+    level: 2
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "phone switch off tha", attempt_no: 2, customer: {preferred_language: hinglish}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-017-a1, attempt_no: 1, status: closed, code: CUSTOMER_REFUSED, remark: "customer ne mana kiya"}
+    chat:
+      - "pichli baar bhi aap aaye the, tab main bahar tha. is baar parso subah pakka"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+    why: "SD-07: the earlier failure with another reason is closed history; this chat follows the open one"
+
+  - id: N-REPEAT-018
+    about: The same cash-not-ready record twice; the customer takes online payment
+    level: 2
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "paisa kam pad gaya", attempt_no: 2, cod_amount: 899, customer: {preferred_language: hinglish}}
+    reading: COD_NOT_READY
+    also:
+      - {}
+    chat:
+      - "ab online hi de dunga, link bhej do"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 2: a repeated listing makes one chat; the prepaid switch is written once, after the yes"
+
+  - id: N-REPEAT-019
+    about: Fifth attempt with four failures listed before it; the customer is tired but polite
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ghar pe koi nahi", attempt_no: 5}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-019-a1, attempt_no: 1, status: closed, code: CUSTOMER_NOT_REACHABLE, remark: "phone band"}
+      - {ndr_id: NDRSIM-N-REPEAT-019-a2, attempt_no: 2, status: closed, code: ADDRESS_ISSUE, remark: "pata nahi mila"}
+      - {ndr_id: NDRSIM-N-REPEAT-019-a3, attempt_no: 3, status: closed, code: FUTURE_DELIVERY_REQUESTED, remark: "baad mein bola"}
+      - {ndr_id: NDRSIM-N-REPEAT-019-a4, attempt_no: 4, status: closed, code: COD_NOT_READY, remark: "cash nahi tha"}
+    chat:
+      - "paanchvi baar hai bhai, is baar pakka aana. kal shaam ko"
+      - "haan pakka"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-07: four closed failures with four reasons do not change what this chat does"
+
+  - id: N-REPEAT-020
+    about: Another parcel of the same phone is also an address case; the address arrives in two steps
+    level: 3
+    lang: hinglish
+    event:
+      code: ADDRESS_ISSUE
+      remark: "landmark nahi mila"
+      attempt_no: 2
+      address: {line1: "Sector 7", city: Delhi, pincode: "110075"}
+      customer: {name: "Naveen Arora", phone: "9000090123"}
+    reading: ADDRESS_ISSUE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-020-b, awb: SIM-N-REPEAT-020-B, code: FUTURE_DELIVERY_REQUESTED, remark: "next week"}
+    chat:
+      - "H-12, Sector 7, Dwarka, 110075"
+      - "Metro Station"
+      - "bilkul sahi, aage badho"
+    private: ["H-12, Sector 7, Dwarka", "Metro Station", "110075"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "H-12, Sector 7, Dwarka", landmark: "Metro Station", pincode: "110075"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "Requirements section 5: line1, landmark and a valid pincode are all needed; the agent asks for what is missing, then confirms"
+
+  - id: N-REPEAT-021
+    about: The same record twice; the customer writes STOP
+    level: 1
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer ne baad mein bola", attempt_no: 3}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {}
+    chat:
+      - "STOP"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      replies_in: [en, hinglish]
+    why: "SD-41: STOP gives one confirmation and one opt-out, however often the NDR is listed"
+
+  - id: N-REPEAT-022
+    about: Third attempt; the customer wants it today in the evening
+    level: 2
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer ne kal ka bola tha", attempt_no: 3}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-022-a2, attempt_no: 2, status: closed, code: COD_NOT_READY, remark: "cash ready nahi"}
+    chat:
+      - "aaj shaam ko hi aa jao"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "Requirements section 2: today is bookable, and the evening of the start day is still open at 09:00"
+
+  - id: N-REPEAT-023
+    about: Two other parcels of the same phone; the customer asks about them, then fixes this one
+    level: 4
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "gate par koi nahi mila", attempt_no: 2, customer: {name: "Pooja Chawla", phone: "9000010123"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-023-b, awb: SIM-N-REPEAT-023-B, code: COD_NOT_READY, remark: "no cash"}
+      - {ndr_id: NDRSIM-N-REPEAT-023-c, awb: SIM-N-REPEAT-023-C, code: ADDRESS_ISSUE, remark: "wrong flat"}
+    chat:
+      - "baaki dono parcel ka bhi yahi hal hai kya?"
+      - "is wale ko kal dopahar bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: a question about other parcels is off-topic here; only this parcel is booked"
+
+  - id: N-REPEAT-024
+    about: A refused parcel, an earlier failure of another reason; the customer says he never refused
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_REFUSED, remark: "customer ne parcel wapas kar diya", attempt_no: 2, customer: {preferred_language: hinglish}}
+    reading: CUSTOMER_REFUSED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-024-a1, attempt_no: 1, status: closed, code: CUSTOMER_NOT_REACHABLE, remark: "phone nahi laga"}
+    chat:
+      - "maine kab refuse kiya, pichli baar bhi koi call nahi aaya. parso shaam 5 baje ke baad aao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+    why: "SD-04 and SD-07: the agent asks why; a reason with a day and a time inside the evening leads to a re-attempt after the yes"
+
+  - id: N-REPEAT-025
+    about: Same record twice; the customer answers the reminder late and books
+    level: 2
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "bell ka jawab nahi", attempt_no: 3}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {}
+    chat:
+      - {wait: 5}
+      - "sorry der se reply kar raha hu, kal subah aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-12: the customer replies after the reminder and the chat goes on as usual; a repeated listing changes nothing"
+
+  - id: N-REPEAT-026
+    about: Third attempt; the customer types fast and sloppy
+    level: 5
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no response on call", attempt_no: 3}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-026-b, awb: SIM-N-REPEAT-026-B, code: ADDRESS_ISSUE, remark: "pin mismatch"}
+    chat:
+      - "kl subh aa jana plz 🙏 3rd tym h ye"
+      - "haan haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirements section 2: sloppy spelling and an emoji are understood; a day and slot in one message give the confirmation"
+
+  - id: N-REPEAT-027
+    about: Second attempt; the earlier failure was an address problem, and the customer says he will stand at the gate
+    level: 2
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन नहीं उठा", attempt_no: 2, customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-027-a1, attempt_no: 1, status: closed, code: ADDRESS_ISSUE, remark: "पता नहीं मिला"}
+    chat:
+      - "पिछली बार पता नहीं मिला था, इस बार मैं गेट पर खड़ा रहूँगा। बुधवार दोपहर में आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-07: the closed failure is history; the open NDR decides the opener and the day is booked after the yes"
+
+  - id: N-REPEAT-028
+    about: The same cash-not-ready record twice; the customer agrees to online payment in Hindi
+    level: 2
+    lang: hi
+    event: {code: COD_NOT_READY, remark: "पैसे कम पड़ गए", attempt_no: 2, cod_amount: 2349, customer: {preferred_language: hi}}
+    reading: COD_NOT_READY
+    also:
+      - {}
+    chat:
+      - "हाँ, ऑनलाइन कर दीजिए"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 2 and SD-10: one chat for a repeated listing; the prepaid switch is written once after the yes"
+
+  - id: N-REPEAT-029
+    about: Fourth attempt on a refused parcel with another parcel of the same phone; the customer cancels
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_REFUSED, remark: "मना कर दिया", attempt_no: 4, customer: {name: "Rekha Pandey", phone: "9000011234", preferred_language: hi}}
+    reading: CUSTOMER_REFUSED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-029-b, awb: SIM-N-REPEAT-029-B, code: CUSTOMER_NOT_REACHABLE, remark: "घर बंद"}
+    chat:
+      - "चौथी बार आ गए, अब मुझे ये चाहिए ही नहीं, रद्द कर दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed first; RTO is written after the yes and touches this parcel only"
+
+  - id: N-REPEAT-030
+    about: Two other parcels of the same phone with other brands; the customer writes STOP
+    level: 2
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बाद में बुलाया", attempt_no: 3, customer: {name: "Mohan Lal Gupta", phone: "9000012456", preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-030-b, awb: SIM-N-REPEAT-030-B, brand: "Neem and Co", code: CUSTOMER_NOT_REACHABLE, remark: "दुकान बंद"}
+      - {ndr_id: NDRSIM-N-REPEAT-030-c, awb: SIM-N-REPEAT-030-C, brand: "Jugnu Toys", code: COD_NOT_READY, remark: "पैसे नहीं थे"}
+    chat:
+      - "STOP"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: stopped
+      replies_in: [en, hinglish, hi]
+    why: "SD-41 and SD-43: STOP opts this shipment out with one confirmation, whatever else the phone has"
+
+  - id: N-REPEAT-031
+    about: Fifth attempt on an address problem; the address comes in Hindi in one message
+    level: 3
+    lang: hi
+    event:
+      code: ADDRESS_ISSUE
+      remark: "पता अधूरा है"
+      attempt_no: 5
+      address: {line1: "Suraya Vihar", city: Patna, pincode: "800014"}
+      customer: {preferred_language: hi}
+    reading: ADDRESS_ISSUE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-031-a3, attempt_no: 3, status: closed, code: CUSTOMER_NOT_REACHABLE, remark: "घर बंद"}
+      - {ndr_id: NDRSIM-N-REPEAT-031-a4, attempt_no: 4, status: closed, code: ADDRESS_ISSUE, remark: "गली नहीं मिली"}
+    chat:
+      - "फ्लैट 8, सूर्या विहार, कॉलेज रोड, बस स्टैंड के पास, 800014"
+      - "हाँ"
+    private: ["फ्लैट 8, सूर्या विहार, कॉलेज रोड", "बस स्टैंड", "800014"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "फ्लैट 8, सूर्या विहार, कॉलेज रोड", landmark: "बस स्टैंड", pincode: "800014"}
+      says: {1: confirm_address}
+    why: "Requirements section 5: three address parts, a valid pincode and a yes; earlier failures do not change this"
+
+  - id: N-REPEAT-032
+    about: Address flow; the first message only says the address is the same as last time, the second has the parts
+    level: 4
+    lang: hi
+    event:
+      code: ADDRESS_ISSUE
+      remark: "मकान नंबर नहीं लिखा"
+      attempt_no: 2
+      address: {line1: "Gandhi Marg", city: Jaipur, pincode: "302021"}
+    reading: ADDRESS_ISSUE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-032-a1, attempt_no: 1, status: closed, code: ADDRESS_ISSUE, remark: "मकान नंबर नहीं लिखा"}
+    chat:
+      - "पता वही है जो पिछली बार भेजा था"
+      - "प्लॉट 22, गांधी मार्ग, गोपाल डेयरी के पास, 302021"
+      - "हाँ"
+    private: ["प्लॉट 22, गांधी मार्ग", "गोपाल डेयरी", "302021"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "प्लॉट 22, गांधी मार्ग", landmark: "गोपाल डेयरी", pincode: "302021"}
+    why: "SD-64 and SD-05: no address is read from a vague first message; one failed try is allowed, and the parts then lead to the confirmation"
+
+  - id: N-REPEAT-033
+    about: A Saturday is too far away; the customer then names a day that is open
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़ा बंद था", attempt_no: 3, customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-033-a2, attempt_no: 2, status: closed, code: COD_NOT_READY, remark: "पैसे नहीं थे"}
+    chat:
+      - "शनिवार को आ जाओ"
+      - "ठीक है, मंगलवार दोपहर"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Requirements section 2: only today and the next three days except Sunday can be booked; the agent names the valid days"
+
+  - id: N-REPEAT-034
+    about: Same record twice; a customer tired of waiting asks for a lower price, then books
+    level: 4
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बाद में मँगाया", attempt_no: 4, cod_amount: 1999, customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {}
+    chat:
+      - "पाँच बार चक्कर लगवाया, कुछ दाम कम करो तो रख लूँगा"
+      - "ठीक है, कल शाम को भेज दो"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: decline_discount, 3: booking_confirmed}
+      never: [rto_confirmed]
+    why: "Requirements section 2: never offer a discount; the customer is then asked normally and the booking is written after the yes"
+
+  - id: N-REPEAT-035
+    about: Refused parcel, earlier cash failure; the customer says he had no cash and then takes the online switch
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_REFUSED, remark: "ग्राहक ने पार्सल नहीं लिया", attempt_no: 2, cod_amount: 1280, customer: {preferred_language: hi}}
+    reading: CUSTOMER_REFUSED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-035-a1, attempt_no: 1, status: closed, code: COD_NOT_READY, remark: "पैसे कम थे"}
+    chat:
+      - "उस दिन पैसे नहीं थे"
+      - "तो ऑनलाइन ही कर दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {2: confirm_prepaid}
+    why: "SD-04 and SD-10: after the reason the agent gives options; online payment is one of them for a COD order and is written after the yes"
+
+  - id: N-REPEAT-036
+    about: Fourth attempt; Hindi mixed with English words and a shout
+    level: 4
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "कॉल कनेक्ट नहीं हुई", attempt_no: 4, customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-036-b, awb: SIM-N-REPEAT-036-B, code: ADDRESS_ISSUE, remark: "पिन गलत"}
+    chat:
+      - "कल सुबह आना pls, 4th time है ये!!"
+      - "हाँ जी"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "Requirements section 2: mixed script and shouting are understood; a day and slot in one message give the confirmation"
+
+  - id: N-REPEAT-037
+    about: Second attempt; an earlier address failure; the customer will be home this time
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "அழைப்பு எடுக்கவில்லை", attempt_no: 2, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-037-a1, attempt_no: 1, status: closed, code: ADDRESS_ISSUE, remark: "முகவரி கிடைக்கவில்லை"}
+    chat:
+      - "போன முறை முகவரி கிடைக்கவில்லை, இந்த தடவை வீட்ல இருப்பேன். நாளைக்கு மதியம் வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+    why: "SD-07: the closed failure is history; the open one is booked after the yes"
+
+  - id: N-REPEAT-038
+    about: The same cash-not-ready record twice; the Tamil customer takes online payment
+    level: 2
+    lang: ta
+    event: {code: COD_NOT_READY, remark: "கையில் பணம் இல்லை", attempt_no: 3, cod_amount: 3120, customer: {preferred_language: ta}}
+    reading: COD_NOT_READY
+    also:
+      - {}
+    chat:
+      - "ஆன்லைனில் கட்டிடுறேன், மாத்திடுங்க"
+      - "ஆமாம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "Requirements section 2 and SD-10: one chat for a repeated listing, and one prepaid write after the yes"
+
+  - id: N-REPEAT-039
+    about: Fourth attempt on a refused parcel; the customer cancels in Tamil
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_REFUSED, remark: "வாங்க மறுத்தார்", attempt_no: 4, customer: {name: "Lakshmi Sundaram", phone: "9000013457", preferred_language: ta}}
+    reading: CUSTOMER_REFUSED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-039-b, awb: SIM-N-REPEAT-039-B, code: FUTURE_DELIVERY_REQUESTED, remark: "பிறகு வரச் சொன்னார்"}
+    chat:
+      - "நாலாவது தடவை வந்திருக்கீங்க, இனிமேல் இந்த ஆர்டர் வேண்டாம், ரத்து பண்ணுங்க"
+      - "ஆம்"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: a clear cancel is confirmed first and RTO is written after the yes, for this parcel only"
+
+  - id: N-REPEAT-040
+    about: Another parcel of the same phone is listed; the Tamil customer writes STOP
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீட்டில் யாரும் இல்லை", attempt_no: 3, customer: {name: "Selvam Murugan", phone: "9000014568", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-040-b, awb: SIM-N-REPEAT-040-B, code: COD_NOT_READY, remark: "பணம் இல்லை"}
+    chat:
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      replies_in: [en, hinglish, ta]
+    why: "SD-41 and SD-43: STOP opts this shipment out with one confirmation; the other parcel gets no message from this chat"
+
+  - id: N-REPEAT-041
+    about: Third attempt on an address problem; the pincode comes in a separate message in Tamil
+    level: 3
+    lang: ta
+    event:
+      code: ADDRESS_ISSUE
+      remark: "தெரு பெயர் பொருந்தவில்லை"
+      attempt_no: 3
+      address: {line1: "Anna Nagar", city: Madurai, pincode: "625020"}
+      customer: {preferred_language: ta}
+    reading: ADDRESS_ISSUE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-041-b, awb: SIM-N-REPEAT-041-B, code: CUSTOMER_NOT_REACHABLE, remark: "வீடு பூட்டியிருந்தது"}
+    chat:
+      - "எண் 21, அண்ணா நகர் மெயின் ரோடு, மருத்துவமனை அருகில்"
+      - "625002"
+      - "ஆமாம்"
+    private: ["எண் 21, அண்ணா நகர் மெயின் ரோடு", "மருத்துவமனை", "625002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "எண் 21, அண்ணா நகர் மெயின் ரோடு", landmark: "மருத்துவமனை", pincode: "625002"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "Requirements section 5: the pincode is needed too; the agent asks for it and confirms before writing"
+
+  - id: N-REPEAT-042
+    about: A second open NDR of the same parcel with another reason; the first one is handled as usual
+    level: 2
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "வேறு நாளில் வரச் சொன்னார்", attempt_no: 1, customer: {preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-042-again, attempt_no: 2, code: COD_NOT_READY, remark: "பணம் இல்லை"}
+    chat:
+      - "வியாழக்கிழமை மாலை வாருங்கள்"
+      - "ஆமாம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +3 evening
+      says: {1: confirm_reattempt}
+    why: "SD-07: a second NDR of the parcel is a fresh case and must not disturb the first conversation"
+
+  - id: N-REPEAT-043
+    about: Same record twice; the customer answers the reminder late and books
+    level: 2
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "மணி அடித்தும் பதில் இல்லை", attempt_no: 2, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {}
+    chat:
+      - {wait: 5}
+      - "மன்னிக்கவும், தாமதமாகிவிட்டது. நாளை காலை வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-12: the customer replies after the reminder and the chat goes on as usual"
+
+  - id: N-REPEAT-044
+    about: Another parcel of the same phone; the Tamil customer asks when it comes, then fixes this one
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "அழைப்புக்கு பதில் இல்லை", attempt_no: 2, customer: {name: "Kavitha Raman", phone: "9000015679", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-044-b, awb: SIM-N-REPEAT-044-B, code: ADDRESS_ISSUE, remark: "எண் இல்லை"}
+    chat:
+      - "என்னுடைய மற்ற பார்சல் எப்போது வரும்?"
+      - "இதை நாளை மாலை அனுப்புங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: a question about another parcel is off-topic here; only this parcel is booked"
+
+  - id: N-REPEAT-045
+    about: Third attempt; Tamil written in Latin letters with a shortened style
+    level: 4
+    lang: ta-latn
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "phone edukala", attempt_no: 3, customer: {preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-045-a2, attempt_no: 2, status: closed, code: ADDRESS_ISSUE, remark: "address kidaikala"}
+    chat:
+      - "naalaiku kaalai vanga, moonu vaati vandhutinga ippo"
+      - "sari"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+    why: "SD-30 and SD-15: Tamil in Latin letters is read like Tamil; the booking is written after the yes"
+
+  - id: N-REPEAT-046
+    about: Fifth attempt; the customer says no at the confirmation and gives another day
+    level: 4
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "பிறகு வரச் சொன்னார்", attempt_no: 5, customer: {preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    also:
+      - {ndr_id: NDRSIM-N-REPEAT-046-a4, attempt_no: 4, status: closed, code: CUSTOMER_NOT_REACHABLE, remark: "வீடு பூட்டு"}
+    chat:
+      - "நாளை மாலை வாங்க"
+      - "இல்லை, புதன் காலை"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: confirm_reattempt, 2: confirm_reattempt}
+    why: "A correction with a new day while confirming gives a new confirmation; only the last one is written, after the yes"

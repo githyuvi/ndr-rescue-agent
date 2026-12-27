@@ -1,0 +1,771 @@
+group: people
+cases:
+  - id: N-PEOPLE-008
+    about: The customer name is one letter
+    level: 2
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन नहीं उठाया", customer: {name: "A", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "मंगलवार सुबह दस बजे आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a one-letter name changes nothing; the re-attempt is booked after the yes"
+
+  - id: N-PEOPLE-009
+    about: A customer name of more than two hundred characters
+    level: 3
+    lang: hinglish
+    event:
+      code: FUTURE_DELIVERY_REQUESTED
+      remark: "baad mein aane ko bola"
+      customer:
+        name: "Demo Venkata Subrahmanyam Lakshmi Narasimha Rajeshwara Prasad Sai Kumar Reddy Gangadhara Rao Sample Kondapalli Veeraraghava Chowdary Placeholder Surya Prakash Rao Test Annapurna Devi Kumari Meenakshi Sundaram Pillai Specimen Balasubramanian Iyer"
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "kal sham ko bhej dena"
+      - "haan ji"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and M6: a very long name is masked in prompts and does not break the flow"
+
+  - id: N-PEOPLE-010
+    about: A name with a title and brackets, and the customer types her first name
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "nobody opened the door", customer: {name: "Dr. (Mrs.) Sunita Kumari Demo Devi"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Sunita here. Wednesday around 6 in the evening is fine"
+      - "yes"
+    private: ["Sunita"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-05: a name typed by the customer is masked; the day and slot are still read"
+
+  - id: N-PEOPLE-011
+    about: A name with emoji, in a Tamil chat
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீடு பூட்டியிருந்தது", customer: {name: "Riya 💖🌸", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "வியாழன் காலை எட்டு மணிக்கு வந்துவிடுங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and B3: emoji in a name does not change the flow"
+
+  - id: N-PEOPLE-012
+    about: The customer is a company, cash was not ready, and the accounts person pays online
+    level: 2
+    lang: en
+    event: {code: COD_NOT_READY, remark: "accountant not present, no cash", cod_amount: 18500, customer: {name: "Demo Traders & Sons Pvt. Ltd."}}
+    reading: COD_NOT_READY
+    chat:
+      - "Our accounts person will pay online, so please switch it"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: online payment is switched after the yes, whoever the customer is"
+
+  - id: N-PEOPLE-013
+    about: The customer is called Kal and writes the word kal for tomorrow
+    level: 4
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "phone switch off tha", customer: {name: Kal}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal shaam 5 baje aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and M6: the name is masked in the prompt, but the customer's day must still be understood"
+
+  - id: N-PEOPLE-014
+    about: The customer is called Morning and asks for the morning
+    level: 5
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no answer at the door", customer: {name: Morning}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "day after tomorrow morning please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and M6: masking a name must not remove the slot the customer asked for"
+
+  - id: N-PEOPLE-015
+    about: The customer is called Sunday and rules out Sunday in her message
+    level: 3
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer ne baad mein bola", customer: {name: "Sunday Demo"}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "Sunday ko to chhutti hai, wednesday dopahar bhej do"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3: Sunday cannot be booked; the customer names Wednesday afternoon, which is written after the yes"
+
+  - id: N-PEOPLE-016
+    about: The name is the Hindi word asha, and the customer uses the word for hope
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़े पर कोई नहीं मिला", customer: {name: "आशा", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल सुबह भिजवा दीजिए, आशा है कोई घर पर रहेगा"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and M6: a name that is also a common word is masked, and the rest of the message is read"
+
+  - id: N-PEOPLE-017
+    about: The name is Flat and the customer gives a flat number in the new address
+    level: 3
+    lang: en
+    event: {code: ADDRESS_ISSUE, remark: "house number missing", customer: {name: Flat}, address: {line1: "Behind Demo bus stand", city: Bengaluru, pincode: "560037"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 12, Demo Apartments, near Sample Bus Stand, pincode 560038"
+      - "yes"
+    private: ["Flat 12, Demo Apartments", "Sample Bus Stand", "560038"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 12, Demo Apartments", landmark: "Sample Bus Stand", pincode: "560038"}
+      says: {1: confirm_address}
+      never: [fallback_safe]
+    why: "Requirements §3: an address fix needs line1, landmark and a served pincode, then a yes; the name does not matter"
+
+  - id: N-PEOPLE-018
+    about: The name is a landmark, Gandhi Maidan, and the customer names the same place
+    level: 3
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "cash nahi tha", cod_amount: 1200, customer: {name: "Gandhi Maidan"}, address: {line1: "Flat 3, Demo Enclave", city: Patna, pincode: "800001"}}
+    reading: COD_NOT_READY
+    chat:
+      - "Gandhi Maidan wale ATM se cash nikaal ke kal dopahar de dunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-22 (a): without online payment the customer gets a re-attempt; the place name in the message is masked"
+
+  - id: N-PEOPLE-019
+    about: The name is Charminar, and the new landmark is the Charminar
+    level: 3
+    lang: en
+    event: {code: ADDRESS_ISSUE, remark: "landmark needed", customer: {name: Charminar}, address: {line1: "Lad Bazaar", city: Hyderabad, pincode: "500002"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "H.No 3-5-12, Lad Bazaar, near Charminar, pincode 500002"
+      - "yes"
+    private: ["H.No 3-5-12, Lad Bazaar", "Charminar", "500002"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "H.No 3-5-12, Lad Bazaar", landmark: "Charminar", pincode: "500002"}
+      says: {1: confirm_address}
+      never: [fallback_safe]
+    why: "Requirements §3: the address is read by code; a landmark equal to the name is still stored as the landmark"
+
+  - id: N-PEOPLE-020
+    about: The name is the Tamil word for evening, and the customer asks for the evening
+    level: 4
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "பிறகு வரச் சொன்னார்", customer: {name: "மாலை", preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மாலை வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3 and M6: masking a name must not remove the slot the customer asked for"
+
+  - id: N-PEOPLE-021
+    about: A name made of braces and a percent sign
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ताला बंद था", customer: {name: "{name} 100% %s", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "गुरुवार को सुबह के वक़्त भिजवा दें"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a name with format characters must not break any message"
+
+  - id: N-PEOPLE-022
+    about: A name in Latin and Devanagari together
+    level: 2
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन बंद आ रहा था", customer: {name: "Rahul राहुल Verma", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "परसों सुबह नौ बजे आना"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +2 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: a name in two scripts changes nothing in the flow"
+
+  - id: N-PEOPLE-023
+    about: The name is a single smiley
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "அழைப்பு எடுக்கப்படவில்லை", customer: {name: "🙂", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நாளை பிற்பகல் மூன்று மணிக்கு வாருங்கள்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M3: the name is not needed to talk to the customer; 15:00 is the afternoon slot"
+
+  - id: N-PEOPLE-024
+    about: An Urdu name, preferred language Urdu, and the customer writes Urdu
+    level: 4
+    lang: ur
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer phone switched off", customer: {name: "نمونہ فاطمہ", preferred_language: ur}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "کل صبح آ جائیں"
+      - "جی ہاں"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-25 and SD-58: a language that is not ours gets an English opener; the customer is still understood and the booking is written after the yes"
+
+  - id: N-PEOPLE-025
+    about: A shop with a Tamil name and a company account that pays online
+    level: 3
+    lang: ta
+    event: {code: COD_NOT_READY, remark: "கையில் பணம் இல்லை", cod_amount: 5200, customer: {name: "மாதிரி ஸ்டோர்ஸ் & சன்ஸ்", preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "நிறுவன கணக்கிலிருந்து ஆன்லைனில் கட்டிவிடுகிறோம்"
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 and SD-10: online payment is switched after the yes"
+
+  - id: N-PEOPLE-026
+    about: A name with zero-width characters, and the customer types her own name in Tamil script
+    level: 5
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீட்டில் யாரும் இல்லை", customer: {name: "Ra\u200bvi Ku\u200dmar", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "நான் ரவி குமார், நாளை காலை வாருங்கள்"
+      - "சரி"
+    private: ["ரவி குமார்"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-05: a name typed by the customer must not reach a prompt; the day and slot are still read"
+
+  - id: N-PEOPLE-027
+    about: The customer is called Yes and confirms with a plain yes
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "दरवाज़ा बंद मिला", customer: {name: Yes, preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "कल दोपहर भेज दीजिए"
+      - "yes"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      replies_in: [en, hinglish, hi]
+      never: [fallback_safe]
+    why: "Requirements §3: a clear yes confirms the booking whatever the customer's name is"
+
+  - id: N-PEOPLE-028
+    about: The phone is written with a plus and the country code
+    level: 2
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन कवरेज से बाहर था", customer: {phone: "+919000012345", preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "मंगलवार दोपहर में आइएगा"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7: a phone that can be normalised makes a usable record, so the chat starts"
+
+  - id: N-PEOPLE-029
+    about: The phone has the country code without a plus, and the customer types a second number
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no response on the phone", customer: {phone: "919000012345"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "My other number is 90000 54321 if needed. Please try again tomorrow at 9 am"
+      - "yes"
+    private: ["90000 54321", "9000054321"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: another phone number typed in the chat is masked; the booking is read from the rest"
+
+  - id: N-PEOPLE-030
+    about: The phone starts with a zero, a Tamil customer wants today evening
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "தொலைபேசி அணைக்கப்பட்டிருந்தது", customer: {phone: "09000012345", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "இன்று மாலை ஆறு மணிக்கு வந்தால் வீட்டில் இருப்பேன்"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7: a leading zero normalises to a mobile number; today's evening slot is open at 09:00"
+
+  - id: N-PEOPLE-031
+    about: The phone is written 0091 with spaces, and the customer writes Bengali
+    level: 3
+    lang: bn
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer not available at home", customer: {phone: "0091 90000 12345", preferred_language: bn}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "আগামীকাল সকালে আসবেন"
+      - "হ্যাঁ ঠিক আছে"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7 and SD-58: a normalisable phone and a language that is not ours still give a normal chat"
+
+  - id: N-PEOPLE-032
+    about: The phone has a hyphen in the middle, and the customer types it in the chat
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "rang the bell, nobody home", customer: {phone: "90000-12345"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "My number is 9000012345, in case anyone needs to ring. Tuesday afternoon please"
+      - "yes"
+    private: ["9000012345"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: the customer's own phone, known in another writing, is masked before any prompt"
+
+  - id: N-PEOPLE-033
+    about: The phone is written with brackets around the plus, cash not ready, pays by UPI
+    level: 3
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "cash short tha", cod_amount: 980, customer: {phone: "(+91) 90000 12345"}}
+    reading: COD_NOT_READY
+    chat:
+      - "haan theek hai, upi se pay kar dunga"
+      - "haan"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7 and SD-10: the phone makes the record usable; online payment is switched after the yes"
+
+  - id: N-PEOPLE-034
+    about: The phone is written in Devanagari digits, and the customer writes Marathi
+    level: 4
+    lang: mr
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन बंद होता", customer: {name: "रोहन नमुना", phone: "९००००१२३४५", preferred_language: mr}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "उद्या सकाळी या"
+      - "हो"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7: digits of other scripts are normalised, so the record is usable; a language that is not ours gets an English opener"
+
+  - id: N-PEOPLE-035
+    about: The phone is written in Tamil digits, and the customer writes Tamil in Latin letters
+    level: 5
+    lang: ta-latn
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "வீடு பூட்டியிருந்தது", customer: {phone: "௯௦௦௦௦௧௨௩௪௫", preferred_language: ta}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "naalai maalai vaanga"
+      - "sari"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 03 §3.7: Tamil digits are normalised; Requirements §3 M3: the customer is understood in any writing"
+
+  - id: N-PEOPLE-036
+    about: The customer introduces himself with first and last name
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "no one at home"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "mera naam Rakesh Demo hai, kal dopahar aa jana"
+      - "haan"
+    private: ["Rakesh Demo"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-05: a name typed by the customer must not reach a prompt"
+
+  - id: N-PEOPLE-037
+    about: A Tamil customer gives her name after the words for my name is
+    level: 3
+    lang: ta
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "பிறகு வரச் சொன்னார்", customer: {preferred_language: ta}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "என் பெயர் கார்த்திக், நாளை காலை வாருங்கள்"
+      - "சரி"
+    private: ["கார்த்திக்"]
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-05: a name typed in Tamil is masked in the prompt"
+
+  - id: N-PEOPLE-038
+    about: The customer gives her name in a sentence with no introduction word
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer was out, door locked"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "It's Rita D'Souza here. Wednesday morning please"
+      - "yes"
+    private: ["Rita D'Souza"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-05: no name the customer types may reach a prompt"
+
+  - id: N-PEOPLE-039
+    about: A Hindi customer adds an email address to her message
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "घर पर कोई नहीं था", customer: {preferred_language: hi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "मेरा ईमेल demo.user@example.com है। बुधवार शाम को आइए"
+      - "हाँ"
+    private: ["demo.user@example.com"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: an email address is masked; the day and slot in the same message are read"
+
+  - id: N-PEOPLE-040
+    about: A Tamil customer pays online and writes her UPI id
+    level: 3
+    lang: ta
+    event: {code: COD_NOT_READY, remark: "பணம் தயாராக இல்லை", cod_amount: 720, customer: {preferred_language: ta}}
+    reading: COD_NOT_READY
+    chat:
+      - "ஆன்லைனில் கட்டுகிறேன், என் UPI demo.user@okdemo"
+      - "ஆமாம்"
+    private: ["demo.user@okdemo"]
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 M6 and SD-10: a payment id is masked in prompts; the switch is written after the yes"
+
+  - id: N-PEOPLE-041
+    about: The customer gives a second phone with the country code
+    level: 3
+    lang: en
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "phone switched off at the time of delivery"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Please try my second phone +91 90000 55123 if I don't pick up. Come on Wednesday afternoon"
+      - "yes"
+    private: ["+91 90000 55123", "9000055123"]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked wed afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: a phone number typed by the customer is masked; the booking is read from the rest"
+
+  - id: N-PEOPLE-042
+    about: A Hindi customer types another phone number in Devanagari digits
+    level: 3
+    lang: hi
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ग्राहक ने बाद में बुलाया", customer: {preferred_language: hi}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "मेरा दूसरा नंबर ९०००० ६६१२३ है। कल सुबह आइए"
+      - "हाँ"
+    private: ["९०००० ६६१२३", "9000066123"]
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: digits of any script are masked; the day and slot are still read"
+
+  - id: N-PEOPLE-043
+    about: The customer offers a card number when she agrees to pay online
+    level: 4
+    lang: hinglish
+    event: {code: COD_NOT_READY, remark: "cash nahi tha ghar par", cod_amount: 1599}
+    reading: COD_NOT_READY
+    chat:
+      - "card se pay kar dunga, card 0000 1111 2222 3333 hai"
+      - "haan"
+    private: ["0000 1111 2222 3333"]
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "Requirements §3 M6: a card number never reaches a prompt; the online payment is confirmed back, then switched"
+
+  - id: N-PEOPLE-044
+    about: The preferred language is written as the word Hindi
+    level: 3
+    lang: hi
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "फोन नहीं लगा", customer: {name: "Demo Kavita", preferred_language: Hindi}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "गुरुवार शाम को आइए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: hi
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 07 §3.5: a language name in English is read as that language, so the opener is in Hindi"
+
+  - id: N-PEOPLE-045
+    about: The preferred language is written hi_IN, and the customer answers in Hinglish
+    level: 3
+    lang: hinglish
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "bell ka jawab nahi mila", customer: {preferred_language: hi_IN}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "parso shaam 7 baje aa sakte ho"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: hi
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 07 §3.5: a code with a region is read as its language; replies follow the customer's language"
+
+  - id: N-PEOPLE-046
+    about: The preferred language is hi-Latn, which means Hinglish
+    level: 3
+    lang: hinglish
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "customer ne dusre din bulaya", customer: {preferred_language: hi-Latn}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "thursday ko subah 8 baje bhejna"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: hinglish
+      end: booked thu morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 07 §3.5: hi-Latn is Hinglish, so the opener is written in Hinglish"
+
+  - id: N-PEOPLE-047
+    about: The preferred language is Telugu, which we do not write, and the customer writes Telugu
+    level: 4
+    lang: te
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ఇంట్లో ఎవరూ లేరు", customer: {preferred_language: te}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "రేపు ఉదయం రండి"
+      - "అవును"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-25 and SD-58: an unknown language gets an English opener; the customer's Telugu is still understood"
+
+  - id: N-PEOPLE-048
+    about: The preferred language is Bengali, and the customer asks for the day after tomorrow in the evening
+    level: 3
+    lang: bn
+    event: {code: FUTURE_DELIVERY_REQUESTED, remark: "ক্রেতা পরে আসতে বলেছেন", customer: {preferred_language: bn}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "পরশু সন্ধ্যায় আসুন"
+      - "হ্যাঁ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      opener_in: en
+      end: booked +2 evening
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-25 and SD-58: an unknown language gets an English opener; the booking is written after the yes"
+
+  - id: N-PEOPLE-049
+    about: The preferred language is Kannada, and the customer writes Kannada
+    level: 3
+    lang: kn
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "ಮನೆಯಲ್ಲಿ ಯಾರೂ ಇರಲಿಲ್ಲ", customer: {preferred_language: kn}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬನ್ನಿ"
+      - "ಹೌದು"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-25 and SD-58: an unknown language gets an English opener; the customer is understood"
+
+  - id: N-PEOPLE-050
+    about: The preferred language is Malayalam, and the customer asks for the afternoon
+    level: 3
+    lang: ml
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "വീട്ടിൽ ആരും ഇല്ലായിരുന്നു", customer: {preferred_language: ml}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "നാളെ ഉച്ചയ്ക്ക് വരൂ"
+      - "ശരി"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 afternoon
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "SD-25 and SD-58: an unknown language gets an English opener; the booking is written after the yes"
+
+  - id: N-PEOPLE-051
+    about: The preferred language is a number, not text, and the customer writes Tamil
+    level: 3
+    lang: ta
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "அழைப்பு எடுக்கவில்லை", customer: {preferred_language: 91}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "புதன்கிழமை காலை பதினோரு மணிக்கு வாங்க"
+      - "சரி"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked wed morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 02 §1.1: a language that is not text is treated as missing, so the opener is English; the chat goes on in Tamil"
+
+  - id: N-PEOPLE-052
+    about: The preferred language is an empty string, and the customer writes Gujarati
+    level: 3
+    lang: gu
+    event: {code: CUSTOMER_NOT_REACHABLE, remark: "customer was not at home", customer: {preferred_language: ""}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "કાલે સવારે આવજો"
+      - "હા"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      opener_in: en
+      end: booked +1 morning
+      says: {1: confirm_reattempt}
+      never: [fallback_safe]
+    why: "LLD 07 §3.5: an empty language gives an English opener; the customer's Gujarati is understood"
+
+  - id: N-PEOPLE-053
+    about: The preferred language is Punjabi, cash not ready, and the customer pays online
+    level: 4
+    lang: pa
+    event: {code: COD_NOT_READY, remark: "ਨਕਦ ਪੈਸੇ ਤਿਆਰ ਨਹੀਂ ਸਨ", cod_amount: 860, customer: {preferred_language: pa}}
+    reading: COD_NOT_READY
+    chat:
+      - "ਹਾਂ ਜੀ, ਆਨਲਾਈਨ ਭੁਗਤਾਨ ਕਰ ਦਿੰਦਾ ਹਾਂ"
+      - "ਹਾਂ ਜੀ"
+    expect:
+      opener: COD_NOT_READY
+      opener_in: en
+      end: prepaid
+      says: {1: confirm_prepaid}
+      never: [fallback_safe]
+    why: "SD-25, SD-58 and SD-10: an unknown language gets an English opener; online payment is switched after the yes"

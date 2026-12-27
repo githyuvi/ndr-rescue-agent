@@ -1,0 +1,729 @@
+group: words
+cases:
+  - id: N-WORDS-060
+    about: A second attempt, the recipient was "out of reach" and a voicemail was left
+    level: 1
+    lang: en
+    event: {code: "Recipient Out Of Reach (Attempt 2)", remark: "left a voicemail", attempt_no: 2}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Tuesday around 11 am would be fine"
+      - "yes, Tuesday it is"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked tue morning
+      says: {1: confirm_reattempt}
+    why: "SD-58: code and remark mean nobody could be reached; 11 am is the morning slot"
+
+  - id: N-WORDS-061
+    about: A not-home code in Hinglish capitals, the customer asks for this evening
+    level: 2
+    lang: hinglish
+    event: {code: "GHAR_PE_NAHI_MILE_CUST", remark: "mobile switched off, watchman bola bahar gaye hain"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "aaj shaam 6 baje ke baad aa jao"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +0 evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: the reading is not reachable; today evening is still open on Monday 09:00"
+
+  - id: N-WORDS-062
+    about: A Hindi code for an unavailable recipient; the customer gives the slot first and then the day
+    level: 3
+    lang: hi
+    event: {code: "प्राप्तकर्ता अनुपलब्ध", remark: "दो बार कॉल किया", customer: {preferred_language: "hi"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "शाम को"
+      - "गुरुवार"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: ask_day, 2: confirm_reattempt}
+    why: "SD-58 for the reading; section 3: only a slot gets ask_day"
+
+  - id: N-WORDS-063
+    about: Dotted courier letters with a state number, the remark in Tamil about a locked door
+    level: 4
+    lang: ta
+    event: {code: "N.R.C./TN-77", remark: "கதவு பூட்டு, அலைபேசி அணைப்பு"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "வியாழன் மாலை வாருங்கள், அப்போது தான் வீட்டில் இருப்பேன்"
+      - "சரிங்க"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: shorthand with a Tamil remark still means not reachable"
+
+  - id: N-WORDS-064
+    about: A repeated-visit code for a locked gate; the customer asks for an invoice, which the agent cannot send
+    level: 3
+    lang: ta
+    event: {code: "RNR x2 (visited twice)", remark: "gate locked, ph off"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "எனக்கு இந்த ஆர்டரின் ஜிஎஸ்டி பில் அனுப்ப முடியுமா?"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops other_request
+      says: {1: handover_notice}
+    why: "SD-60: a request with no action for it goes to ops"
+
+  - id: N-WORDS-065
+    about: Symbols and shorthand in the code; the customer first asks about cricket and then asks for tomorrow evening
+    level: 4
+    lang: hinglish
+    event: {code: "??cn_r!!", remark: "cust ghar nahi, call bhi nahi lagi"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "bhai ye batao IPL ka final kab hai"
+      - "ok sorry, kal shaam bhej do"
+      - "haan"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 evening
+      says: {1: steer_back, 2: confirm_reattempt}
+    why: "SD-61: one off-topic message gets a steer back and the chat goes on"
+
+  - id: N-WORDS-066
+    about: A Tamil sentence code that the recipient could not be contacted; nobody answers
+    level: 1
+    lang: ta
+    event: {code: "பெறுநரை தொடர்பு கொள்ள இயலவில்லை", customer: {preferred_language: "ta"}}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat: [{wait: 5}, {wait: 5}]
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: ops no_reply
+    why: "SD-12: one reminder, then ops"
+
+  - id: N-WORDS-067
+    about: A slash code for an absentee; the customer books Thursday evening and then writes STOP
+    level: 2
+    lang: en
+    event: {code: "NC/Absent", remark: "doorbell dead, knocked, no sound inside"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "Thursday after 5 pm please"
+      - "yes"
+      - "STOP"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: stopped
+      writes: {reattempt: 2, opt-out: 3}
+      says: {1: confirm_reattempt, 3: stop_confirm}
+      replies_in: [en, hinglish]
+    why: "SD-41: STOP opts out at any time, also after a booking, and the booking stays"
+
+  - id: N-WORDS-068
+    about: A visit-number code; after the booking the customer asks to move it
+    level: 3
+    lang: hinglish
+    event: {code: "Addressee Not Present - Visit 1", remark: "tala band tha"}
+    reading: CUSTOMER_NOT_REACHABLE
+    chat:
+      - "kal dopahar 1 baje ke baad"
+      - "haan"
+      - "wait, parso kar do na"
+    expect:
+      opener: CUSTOMER_NOT_REACHABLE
+      end: booked +1 afternoon
+      desk: change_request
+      says: {1: confirm_reattempt, 3: booking_stands}
+    why: "D11 and SD-13: a booked slot can't be changed in the chat; the desk gets a change request"
+
+  - id: N-WORDS-069
+    about: A dotted request code for a later delivery; the customer wants a Sunday and gets no booking
+    level: 2
+    lang: en
+    event: {code: "RESCH.REQ.CNEE", remark: "wants delivery on the weekend"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "can you deliver on Sunday morning?"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: open
+      says: {1: ask_day_invalid}
+    why: "SD-58 for the reading; section 3: no deliveries on Sunday, so the day is asked again and nothing is written"
+
+  - id: N-WORDS-070
+    about: A Hinglish code for a later visit, after seven in the evening
+    level: 2
+    lang: hinglish
+    event: {code: "customer_ne_kaha_baad_me", remark: "shaam ko saat baje ke baad"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "saat baje ke baad hi ghar pe hota hoon, kal bhej do"
+      - "haan ji theek"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: a later delivery was asked; after 7 pm is the evening slot"
+
+  - id: N-WORDS-071
+    about: A Hindi code for a later date; the customer cannot type and asks for a call
+    level: 3
+    lang: hi
+    event: {code: "आगे की तारीख़ चाहिए (ग्राहक)", customer: {preferred_language: "hi"}}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "एक बार फोन से बात करवा दीजिए, यहाँ लिखना नहीं आता"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops callback_request
+      says: {1: handover_notice}
+      never: [stop_confirm]
+    why: "SD-34: a request for a call goes to the desk and is not an opt-out"
+
+  - id: N-WORDS-072
+    about: A Tamil sentence code asking for another day; the customer gives the day, then the time
+    level: 2
+    lang: ta
+    event: {code: "வேறு நாளில் டெலிவரி வேண்டும்"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை"
+      - "மதியம்"
+      - "ஆம்"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 afternoon
+      says: {1: ask_slot, 2: confirm_reattempt}
+    why: "SD-58 for the reading; section 3: a day alone gets ask_slot"
+
+  - id: N-WORDS-073
+    about: A code with camelCase and a dash for a new date; the customer insults the agent in Hindi
+    level: 4
+    lang: hi
+    event: {code: "reqNewDt-cust", remark: "she said not this week, maybe thursday?"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "तुम लोग बेवकूफ़ और निकम्मे हो, बकवास सर्विस"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: closed on abuse
+      says: {1: abuse_close}
+    why: "SD-33: clear insults close the chat politely with the ops contact; no write"
+
+  - id: N-WORDS-074
+    about: A short code for a later day; the customer names a date too far ahead, then one that works
+    level: 3
+    lang: hinglish
+    event: {code: "FD_REQ", remark: "customer bola agle hafte aana"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "{+5 date} ko bhej dena"
+      - "toh {+2 date} subah"
+      - "haan"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +2 morning
+      says: {1: ask_day_invalid, 2: confirm_reattempt}
+    why: "Section 3: only today to today+3 can be booked, so a later date is refused and another day asked"
+
+  - id: N-WORDS-075
+    about: A mixed-script code for a later day; the customer asks for money back for the delay, then names a day
+    level: 4
+    lang: hi
+    event: {code: "RS_कल_pls", remark: "kal nahi, parso aana pls"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "देर के लिए कुछ पैसे वापस मिलेंगे क्या?"
+      - "अच्छा, बुधवार शाम को भेज दीजिए"
+      - "हाँ"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked wed evening
+      says: {1: decline_discount, 2: confirm_reattempt}
+    why: "Section 3: no discounts or refunds; the day and slot are still taken after the decline"
+
+  - id: N-WORDS-076
+    about: A numbered shorthand with a Tamil remark about seven in the evening
+    level: 2
+    lang: ta
+    event: {code: "EOD-9 (cust req)", remark: "மாலை 7 மணிக்கு மேல்"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "நாளை மாலை ஏழு மணிக்கு மேல் வாங்க"
+      - "சரி"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: booked +1 evening
+      says: {1: confirm_reattempt}
+    why: "SD-58: a later delivery was asked; 7 pm is the evening slot"
+
+  - id: N-WORDS-077
+    about: A reschedule code; the customer says nobody of that name lives there
+    level: 2
+    lang: ta
+    event: {code: "Rsch_cnee", remark: "told rider to come tomorrow"}
+    reading: FUTURE_DELIVERY_REQUESTED
+    chat:
+      - "தவறான நம்பருக்கு அனுப்பிட்டீங்க, இங்க அந்த பேர்ல யாரும் இல்ல"
+    expect:
+      opener: FUTURE_DELIVERY_REQUESTED
+      end: ops wrong_number
+      says: {1: wrong_number_notice}
+    why: "SD-62: a wrong number goes to ops with no TMS write"
+
+  - id: N-WORDS-078
+    about: A verification code about a closed shop as landmark; the landmark and pincode come first and the house later
+    level: 3
+    lang: en
+    event:
+      code: "AddrVerifyFailed"
+      remark: "landmark on the label is a shop that has shut down"
+      address: {line1: "Lotus Villa", city: Pune, pincode: "411001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "pincode 411027, landmark near Blue Dairy"
+      - "Flat 5, Lotus Villa, Hill Road"
+      - "yes"
+    private: ["411027", "Blue Dairy", "Flat 5, Lotus Villa, Hill Road"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 5, Lotus Villa, Hill Road", landmark: "Blue Dairy", pincode: "411027"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "SD-58 for the reading; section 2: the parts may come in any order, and all three are needed"
+
+  - id: N-WORDS-079
+    about: A double-question code for an address; the customer's three answers are not an address
+    level: 3
+    lang: hinglish
+    event: {code: "ADDR??/PIN-X", remark: "pata kuch aisa likha tha, bade peepal ke neeche"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "kaun sa address?"
+      - "aap kaun ho bhai"
+      - "kuch samajh nahi aa raha"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: ops tries_exhausted
+    why: "SD-64 point 4: in the address flow only an address is understood, and 3 failed tries go to ops (SD-22)"
+
+  - id: N-WORDS-080
+    about: A Hindi code for a missing address; the customer writes only STOP
+    level: 2
+    lang: hi
+    event: {code: "पूरा पता उपलब्ध नहीं", remark: "सिर्फ़ शहर का नाम लिखा है", customer: {preferred_language: "hi"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "STOP"
+    expect:
+      opener: ADDRESS_ISSUE
+      end: stopped
+      says: {1: stop_confirm}
+      replies_in: [en, hinglish, hi]
+    why: "SD-41: STOP opts out in every flow"
+
+  - id: N-WORDS-081
+    about: A Tamil dashed code for an address gap; the pincode comes alone first
+    level: 3
+    lang: ta
+    event:
+      code: "முகவரி-குறைபாடு-04"
+      remark: "தெரு பெயர் இல்லை"
+      customer: {preferred_language: "ta"}
+      address: {line1: "வீடு 3", city: Madurai, pincode: "625002"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "625001"
+      - "எண் 3, சிவன் கோவில் தெரு, பேருந்து நிலையம் அருகில்"
+      - "ஆம்"
+    private: ["625001", "எண் 3, சிவன் கோவில் தெரு", "பேருந்து நிலையம்"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "எண் 3, சிவன் கோவில் தெரு", landmark: "பேருந்து நிலையம்", pincode: "625001"}
+      says: {1: ask_address_missing, 2: confirm_address}
+    why: "SD-58 for the reading; section 2: the address parts collected over messages are confirmed together"
+
+  - id: N-WORDS-082
+    about: A code of spaced-out letters; the remark tells of a lane mix-up
+    level: 5
+    lang: en
+    event:
+      code: "A D D R   I S S"
+      remark: "customer texted the rider the lane is the 3rd after the temple but the label says Lane 9"
+      address: {line1: "Lane 9, Palm Court", city: Delhi, pincode: "110001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 12, Palm Court, Ring Road, near Metro Gate 3, 110103"
+      - "yes"
+    private: ["Flat 12, Palm Court, Ring Road", "Metro Gate 3", "110103"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 12, Palm Court, Ring Road", landmark: "Metro Gate 3", pincode: "110103"}
+      says: {1: confirm_address}
+    why: "SD-58: the remark decides when the code is only letters; the address needs three parts and a yes"
+
+  - id: N-WORDS-083
+    about: A Hinglish sentence code about the lane number, no remark
+    level: 2
+    lang: hinglish
+    event:
+      code: "gali number galat hai pata match nahi hua"
+      address: {line1: "45, Old Colony", city: Delhi, pincode: "110024"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "B-45, Defence Colony, Sai Baba Mandir ke paas, 110024"
+      - "haan"
+    private: ["B-45, Defence Colony", "Sai Baba Mandir", "110024"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "B-45, Defence Colony", landmark: "Sai Baba Mandir", pincode: "110024"}
+      says: {1: confirm_address}
+    why: "SD-58 for the reading; section 2: three parts and a yes"
+
+  - id: N-WORDS-084
+    about: A slash code for a wrong colony in Hindi; the address is written in Devanagari
+    level: 2
+    lang: hi
+    event:
+      code: "ADRS-NF/21"
+      remark: "पते में कॉलोनी का नाम ग़लत"
+      customer: {preferred_language: "hi"}
+      address: {line1: "मकान 8, गांधी कॉलोनी", city: Jabalpur, pincode: "482001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "सी-12, शास्त्री नगर, मुख्य सड़क, शिव मंदिर के पास, 482001"
+      - "हाँ"
+    private: ["सी-12, शास्त्री नगर, मुख्य सड़क", "शिव मंदिर", "482001"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "सी-12, शास्त्री नगर, मुख्य सड़क", landmark: "शिव मंदिर", pincode: "482001"}
+      says: {1: confirm_address}
+    why: "SD-58: the remark decides when the code says nothing; section 2: three parts and a yes"
+
+  - id: N-WORDS-085
+    about: A validation-error code in the style of an API; the first pincode is not serviceable
+    level: 4
+    lang: en
+    event:
+      code: "address_validation_error: street missing"
+      remark: "AWB label smudged"
+      address: {line1: "Orchid Park", city: Mumbai, pincode: "400001"}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "Flat 9, Orchid Park, Lake Road, near Bus Depot, pincode 999999"
+      - "Sorry, 400072"
+      - "yes"
+    private: ["Flat 9, Orchid Park, Lake Road", "Bus Depot", "999999", "400072"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: address
+      address: {line1: "Flat 9, Orchid Park, Lake Road", landmark: "Bus Depot", pincode: "400072"}
+      says: {1: pincode_not_serviceable, 2: confirm_address}
+    why: "SD-58 for the reading; section 2: an unserviceable pincode is asked for again and the draft is kept"
+
+  - id: N-WORDS-086
+    about: A Tamil underscore sentence for a missing house number; the customer sends only part of the address
+    level: 2
+    lang: ta
+    event: {code: "வீடு_எண்_இல்லை_தெரு_தவறு", customer: {preferred_language: "ta"}}
+    reading: ADDRESS_ISSUE
+    chat:
+      - "வீடு எண் 5, பசுமை நகர், ஹரி தெரு"
+    private: ["வீடு எண் 5, பசுமை நகர், ஹரி தெரு"]
+    expect:
+      opener: ADDRESS_ISSUE
+      end: open
+      says: {1: ask_address_missing}
+    why: "Section 2: line1, landmark and pincode are all needed; the missing ones are asked and nothing is written"
+
+  - id: N-WORDS-087
+    about: A long English sentence code about short funds; the customer offers cash on salary day
+    level: 2
+    lang: en
+    event: {code: "Customer to pay on delivery, funds short today", cod_amount: 1899}
+    reading: COD_NOT_READY
+    chat:
+      - "My salary comes on Thursday. Can you come on Thursday evening, I will pay cash then?"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked thu evening
+      says: {1: confirm_reattempt}
+    why: "SD-22a: a customer who wants to pay in cash on a later day gets a re-attempt, confirmed before it is booked"
+
+  - id: N-WORDS-088
+    about: A short cash code in Hinglish, the customer agrees to UPI
+    level: 2
+    lang: hinglish
+    event: {code: "CSH_NA", remark: "cash ghar pe nahi tha, Sunday ko bank band tha", cod_amount: 649}
+    reading: COD_NOT_READY
+    chat:
+      - "UPI se de dunga"
+      - "haan ji, UPI hi karna hai"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58 and SD-10: no cash offers online payment; the switch is written after the yes"
+
+  - id: N-WORDS-089
+    about: A mixed-script amount code in Hindi; the customer refuses online and Friday cannot be booked
+    level: 3
+    lang: hi
+    event: {code: "COD_राशि_अपर्याप्त", remark: "ATM मशीन खराब थी", customer: {preferred_language: "hi"}, cod_amount: 1350}
+    reading: COD_NOT_READY
+    chat:
+      - "ऑनलाइन नहीं करना, कैश से ही दूँगा"
+      - "शुक्रवार"
+      - "बुधवार दोपहर"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed afternoon
+      says: {1: offer_reattempt, 2: ask_day_invalid, 3: confirm_reattempt}
+    why: "SD-22a for the fallback; section 3: Friday is outside the window, so another day is asked"
+
+  - id: N-WORDS-090
+    about: A Tamil sentence code that the delivery stopped for lack of money; the customer wants cash again tomorrow
+    level: 2
+    lang: ta
+    event: {code: "பணம் தயார் நிலையில் இல்லாததால் டெலிவரி நிறுத்தம்", customer: {preferred_language: "ta"}, cod_amount: 520}
+    reading: COD_NOT_READY
+    chat:
+      - "ஆன்லைன் எல்லாம் வேண்டாம், பணமாகவே தருவேன்"
+      - "நாளை காலை 10 மணிக்கு"
+      - "ஆம்"
+    expect:
+      opener: COD_NOT_READY
+      end: booked +1 morning
+      says: {1: offer_reattempt, 2: confirm_reattempt}
+    why: "SD-22a: a declined online payment falls back to a re-attempt with cash"
+
+  - id: N-WORDS-091
+    about: A function-style code with a remark; the customer cancels, then says no to the cancel and takes a new day
+    level: 4
+    lang: en
+    event: {code: "COD#fail(0)", remark: "his cash was in the bank, he only had 120 rupees on him", cod_amount: 2650}
+    reading: COD_NOT_READY
+    chat:
+      - "forget it, I do not want this order"
+      - "no"
+      - "Wednesday morning at 9 would be fine"
+      - "yes"
+    expect:
+      opener: COD_NOT_READY
+      end: booked wed morning
+      says: {1: confirm_cancel, 2: offer_reattempt, 3: confirm_reattempt}
+    why: "SD-04 and SD-22a: a no to the cancellation falls back to the other fixes, and only the last yes writes"
+
+  - id: N-WORDS-092
+    about: A Hinglish code for no money; the customer talks about a match, the weather and a song
+    level: 3
+    lang: hinglish
+    event: {code: "paisa_arrange_nahi", remark: "bank se paise nikalne the, line bahut lambi thi"}
+    reading: COD_NOT_READY
+    chat:
+      - "bhai kal ka match dekha?"
+      - "weekend pe mausam kaisa rahega"
+      - "ek achha sa gaana bata do"
+    expect:
+      opener: COD_NOT_READY
+      end: closed off-topic
+      says: {1: steer_back, 3: off_topic_close}
+    why: "SD-61: the first two off-topic messages get a steer back, the third closes the chat politely"
+
+  - id: N-WORDS-093
+    about: A rupee-sign gibberish code; the customer answers only after the hand-over and pays online
+    level: 5
+    lang: hi
+    event: {code: "₹?? sh0rt", remark: "पैसे पूरे नहीं निकले, कुछ कम पड़ गए", customer: {preferred_language: "hi"}, cod_amount: 1099}
+    reading: COD_NOT_READY
+    chat:
+      - {wait: 5}
+      - {wait: 5}
+      - "माफ़ करना, अब देखा। ऑनलाइन कर दूँगा"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-22c: a late reply after the hand-over picks the chat up again; SD-58 and SD-10 for the online payment"
+
+  - id: N-WORDS-094
+    about: A bracketed English code about cash and UPI; two plain yes answers
+    level: 2
+    lang: hi
+    event: {code: "Cust cash_unavlbl [UPI also down]", customer: {preferred_language: "hi"}, cod_amount: 1475}
+    reading: COD_NOT_READY
+    chat:
+      - "हाँ"
+      - "हाँ"
+    expect:
+      opener: COD_NOT_READY
+      end: prepaid
+      says: {1: confirm_prepaid}
+    why: "SD-58 and SD-10: a yes to the offer asks for confirmation, and the second yes writes"
+
+  - id: N-WORDS-095
+    about: A Tamil underscore code for no cash; after the online offer the customer writes STOP
+    level: 3
+    lang: ta
+    event: {code: "காசு_இல்லை_டெலிவரி_இல்லை", remark: "வங்கி விடுமுறை", cod_amount: 888}
+    reading: COD_NOT_READY
+    chat:
+      - "ஆன்லைன்ல கட்டுறேன்"
+      - "STOP"
+    expect:
+      opener: COD_NOT_READY
+      end: stopped
+      says: {1: confirm_prepaid, 2: stop_confirm}
+      never: [prepaid_switched]
+      replies_in: [en, hinglish, ta]
+    why: "SD-41: STOP wins over an open confirmation, and nothing is switched"
+
+  - id: N-WORDS-096
+    about: A long English rejection code about expectations; the customer asks for a new day to look at it
+    level: 2
+    lang: en
+    event: {code: "Rejected by receiver: expectation mismatch"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "the colour in the photo looked different from what the rider showed me"
+      - "ok send it again Wednesday morning, I will look at it properly"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked wed morning
+      says: {1: refusal_options, 2: confirm_reattempt}
+    why: "SD-04: a reason that no fix solves gets the options; the customer's pick of a day is confirmed before booking"
+
+  - id: N-WORDS-097
+    about: A request-return code; the customer asks for a lower rate, then cancels
+    level: 3
+    lang: hinglish
+    event: {code: "RTO_REQ_BY_CNEE", remark: "bola wapas bhej do seller ko"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "thoda rate kam karo to rakh lunga"
+      - "to fir cancel hi karo order"
+      - "ha"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: decline_discount, 2: confirm_cancel}
+    why: "Section 3: no discount; SD-04: the cancel is confirmed back and RTO is written after the yes"
+
+  - id: N-WORDS-098
+    about: A dashed Hindi code for a refusal, and a remark that the child ordered by mistake; the customer cancels
+    level: 2
+    lang: hi
+    event: {code: "मना-किया-ग्राहक-ने", remark: "बच्चे ने गलती से ऑर्डर कर दिया था", customer: {preferred_language: "hi"}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "सही बात है, बच्चे ने गलती से मँगा लिया था। इसे कैंसल कर दीजिए"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04: the cancel is confirmed back first, then RTO is written"
+
+  - id: N-WORDS-099
+    about: A Tamil code in English letters spelt in Tamil script and a remark that no order was placed
+    level: 3
+    lang: ta
+    event: {code: "கஸ்டமர் ரிஜெக்ட்", remark: "ஆர்டர் செய்யலன்னு சொல்லிட்டாங்க", customer: {preferred_language: "ta"}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "நான் இந்த ஆர்டரே பண்ணலை"
+      - "ஆமாம், ரத்து பண்ணுங்க"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: confirm_cancel}
+    why: "SD-04 and SD-62: on a known refusal, not ordered asks for the cancellation first, and RTO follows the yes"
+
+  - id: N-WORDS-100
+    about: Gamer-style code letters for a refusal; the customer complains about the delay and cancels
+    level: 4
+    lang: en
+    event: {code: "xX_REF_Xx", remark: "lol he slammed the door, said not buying"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "wow great service, ordered a week ago and it comes now, absolute joke"
+      - "just cancel the order please"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: cancelled
+      says: {1: refusal_options, 2: confirm_cancel}
+    why: "SD-04: a reason that no fix solves gets the options; the cancel is confirmed back and written after the yes"
+
+  - id: N-WORDS-101
+    about: A dashed English code with a Hinglish remark; the customer had no money, and pays online
+    level: 2
+    lang: hinglish
+    event: {code: "Denied-at-gate", remark: "bhaiya ne bola abhi paise nahi hain, mat do", cod_amount: 959}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "us waqt paise nahi the"
+      - "haan ji online hi theek hai"
+      - "haan"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: prepaid
+      says: {1: offer_prepaid, 2: confirm_prepaid}
+    why: "SD-04: a refusal because there was no cash offers online payment; the switch is written after the yes"
+
+  - id: N-WORDS-102
+    about: A Hindi dash sentence code for a refusal; the customer was not at home and goes through the day and slot
+    level: 3
+    lang: hi
+    event: {code: "ग्राहक ने स्वीकार नहीं किया — पार्सल लौटाया", customer: {preferred_language: "hi"}}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "मैं घर पर नहीं था"
+      - "गुरुवार"
+      - "सुबह"
+      - "हाँ"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked thu morning
+      says: {1: ask_day, 2: ask_slot, 3: confirm_reattempt}
+    why: "SD-04: not being home switches to the re-attempt flow, which asks for the day and then the slot"
+
+  - id: N-WORDS-103
+    about: A flag-style code for a refusal; the customer says the rider never came and asks for Tuesday evening
+    level: 3
+    lang: en
+    event: {code: "refusal_flag=1"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "I never refused anything, the rider never rang the bell. Please come Tuesday evening"
+      - "yes"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: booked tue evening
+      says: {1: confirm_reattempt}
+    why: "SD-04: a customer who names a day and slot goes to the re-attempt confirmation"
+
+  - id: N-WORDS-104
+    about: Question marks in a refusal code; the customer's three messages give no reason
+    level: 4
+    lang: hinglish
+    event: {code: "REFUSD???", remark: "bol raha tha return kar do"}
+    reading: CUSTOMER_REFUSED
+    chat:
+      - "hmm"
+      - "???"
+      - "asdfgh"
+    expect:
+      opener: CUSTOMER_REFUSED
+      end: ops tries_exhausted
+    why: "SD-22: three failed tries on the same question go to ops"
