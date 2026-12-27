@@ -1564,3 +1564,35 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 - **Reviewed:** TBD
 - **Approval:** TBD
 
+## ACT-048: A script that drives demo usage, and forty demo desk users
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Sonnet 5.5
+
+### Human Request
+
+- A reproducible script that, on a fresh deployment, drives demo usage on the 2,000 NDRs: 40% chat with the agent, 30% never reply (reminder, handover, half write to ops once), 30% reply once after the reminder (40% of them worked by a desk user). Inputs: the platform URL, the reminder wait and the ops wait
+- Forty demo desk users instead of five
+- The desk-worked customers split into a new delivery, online payment, a new address, STOP, and a customer who ignores the desk user (10%, the chat stays open)
+
+### AI Execution
+
+- Wrote `scripts/demo_usage.py`: fixed split by a seeded shuffle, customer chats taken from the eval harness cases, console, chat and desk calls over HTTP only, a report in `local/demo_runs/`
+- Changed `seed-demo-users` to forty desk users (`demo_desk`, `demo_desk2` to `demo_desk40`)
+- Tried the script on a local run with a fake TMS and short waits, on a small share of the NDRs
+
+### AI Decisions / Recommendations
+
+- The script cannot change the platform's waits, so it takes them as inputs and only waits that long
+- It refuses a platform that has been used already, unless `--force`
+- Desk users book a re-delivery through the console action and then mark the conversation resolved
+
+### Human Decisions
+
+- The split of the NDRs, the inputs of the script, and forty desk users (SD-50 amended)
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD

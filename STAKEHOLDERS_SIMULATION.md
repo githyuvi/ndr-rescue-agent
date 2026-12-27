@@ -519,7 +519,7 @@ Rules (from `CLAUDE.md` §4): Claude may propose, but only the project owner mar
 - **Context and evidence:** The hackathon needs a live link that reviewers can sign in to. `seed-demo-users` refused to run with `APP_ENV=production`. The passwords are published in the README.
 - **Options:** (a) seed them in production; (b) keep production without demo accounts and share logins privately.
 - **Recommendation:** None recorded before the decision. Note the risk of (a): anyone who reads the README can sign in to the console, including as ops lead.
-- **Decision (stakeholder reply):** Demo users are needed for the hackathon, in production too: five desk users and one ops lead (2026-12-25).
+- **Decision (stakeholder reply):** Demo users are needed for the hackathon, in production too: five desk users and one ops lead (2026-12-25). Amended 2026-12-27: forty desk users and one ops lead, so the scripted demo run can work conversations in parallel.
 - **Applied in:** `app/cli.py`, README test logins, ARCHITECTURE.md, LLD 10.
 
 ### SD-51: Stress-test intensity — no spend cap, no load ceiling
