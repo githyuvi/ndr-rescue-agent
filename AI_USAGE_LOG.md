@@ -1254,3 +1254,40 @@ Entries up to ACT-022 were migrated on 2026-12-24 from the earlier README table,
 
 - **Reviewed:** TBD
 - **Approval:** TBD
+
+## ACT-041: Plan for an eval mode with our own TMS simulation, and a fix for lost house numbers
+
+- **Date:** 2026-12-27
+- **Tool:** Claude Code
+- **Model:** Opus 5.6; seven Haiku subagents for ideas only
+- **Activity Type:** Analysis | Implementation | Testing
+
+### Human Direction
+
+- Asked for a new eval mode: our own TMS simulation with 4,000 NDR events (2,000 existing, 2,000 new) and 1,500 test cases, half on each, run with the real LLM
+- Asked for more categories, from sensible to extreme gibberish, using Haiku subagents, and whether the code needs major changes
+- Asked that a later run starts from the same state, with all timestamps moved to the day of the run
+- Asked for implementation in a separate worktree
+
+### AI Execution
+
+- Seven Haiku subagents, each with its own angle and without the existing category list, returned 308 raw ideas; merged them into 16 groups
+- Ran 85 unusual chats through the existing harness with the live model on invented data, for about 0.015 US dollars. They showed six kinds of problems, the first being that a house number was lost when the address came in several messages
+- Showed that the gold results depend on the weekday of the start date: 299 of 300 pass from a Monday, about 250 from a Friday or Saturday
+- Fixed the lost house number in the address parser, with tests that failed before the fix
+- Artifacts: `app/domain/address.py`, `app/domain/data/`, `tests/`, `docs/lld/07-domain-rules.md`, `README.md`, `AI_USAGE_LOG.md`
+
+### AI Decisions / Recommendations
+
+- Recommended a pilot of 150 cases before the rest, and building it after phase 14 step 2, which changes the fake TMS
+- Recommended starting every run on a Monday, so that "tomorrow" never falls on a Sunday by chance
+- Joins address messages instead of replacing line 1; only a corrected number or a whole new address replaces what was sent
+
+### Human Decisions
+
+- Plan (a): fix the lost house number first, then the pilot, then the rest. Pass mark 90% overall, and 100% for STOP, no promises, polite close, no write before a yes and no customer data in a prompt
+
+### Human Review
+
+- **Reviewed:** TBD
+- **Approval:** TBD
